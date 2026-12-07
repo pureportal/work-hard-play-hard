@@ -19,3 +19,4 @@ apps/client/src-tauri/target/
 .env
 .env.*
 !.env.example
+/THIRD_PARTY_NOTICES.md

@@ -59,7 +59,9 @@
     "assets:seating": "node scripts/world-assets/seating/generate.mjs && pnpm assets:optimize",
     "assets:audit": "pnpm --filter @workhard/server exec tsx ../../scripts/images/audit.mjs",
     "assets:optimize": "node scripts/images/optimize.mjs",
-    "assets:optimize:check": "node --test scripts/images/sources.test.mjs && node scripts/images/optimize.mjs --check"
+    "assets:optimize:check": "node --test scripts/images/sources.test.mjs && node scripts/images/optimize.mjs --check",
+    "licenses:check": "node ../pureportal-kit/licensing/licenses.mjs check",
+    "licenses:notices": "node ../pureportal-kit/licensing/licenses.mjs notices --out THIRD_PARTY_NOTICES.md --cargo apps/client/src-tauri/Cargo.toml"
   },
   "devDependencies": {
     "concurrently": "^9.2.1",
