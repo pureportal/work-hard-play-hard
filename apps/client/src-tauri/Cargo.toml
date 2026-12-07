@@ -4,6 +4,8 @@ version = "12.2.0"
 description = "Northstar web, desktop, and mobile client"
 authors = ["PurePortal"]
 edition = "2024"
+license-file = "../../../LICENSE.md"
+publish = false
 
 [lib]
 name = "northstar_client_lib"

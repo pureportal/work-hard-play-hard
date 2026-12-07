@@ -2,6 +2,7 @@
   "name": "@workhard/server",
   "private": true,
   "version": "12.2.0",
+  "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "files": [
     "dist"

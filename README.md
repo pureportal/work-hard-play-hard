@@ -222,3 +222,7 @@ Release maintainers configure `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSW
 ## Help
 
 If Northstar is not starting, check `docker compose ps` and the relevant lines from `docker compose logs`. When opening a [GitHub issue](https://github.com/pureportal/work-hard-play-hard/issues), include those details, the client platform, and the Northstar version, but remove passwords, cookies, invitation links, and other secrets.
+
+## Licence
+
+Northstar is licensed under the [Fair Core License, Version 1.0, ALv2 Future License](LICENSE.md). Each release becomes available under the Apache License 2.0 two years after it is published. Paid features need a plan from PurePortal.
