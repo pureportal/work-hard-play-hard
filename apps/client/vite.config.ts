@@ -50,6 +50,7 @@ export default defineConfig({
       "src/server-url.test.ts",
       "src/workspace-state.test.ts",
       "src/components/whiteboard/whiteboard-merge.test.ts",
+      "src/components/admin/ServerAdminDialog.billing.test.tsx",
     ],
   },
 });

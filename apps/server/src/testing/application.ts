@@ -3,12 +3,14 @@ import { MemoryDatabase } from "../persistence/memory-database.js";
 import { WorkspaceStore } from "../store.js";
 import { WorldRuntime } from "../world/world-runtime.js";
 import { createTestData } from "./workspace-data.js";
+import { createTestBilling } from "./billing.js";
 
 export async function createTestApplication(
   { fixture = false, database = new MemoryDatabase(), ...options }: Omit<NonNullable<Parameters<typeof createApplication>[0]>, "database"> & { database?: MemoryDatabase; fixture?: boolean } = {},
 ) {
   if (fixture && !await database.loadWorkspaceState()) await populateTestWorkspace(database);
-  return createApplication({ exposeMagicLinks: true, exposeInvitationLinks: true, exposePasswordResetLinks: true, exposeRegistrationLinks: true, ...options, database });
+  const billing = options.billing ?? await createTestBilling();
+  return createApplication({ exposeMagicLinks: true, exposeInvitationLinks: true, exposePasswordResetLinks: true, exposeRegistrationLinks: true, ...options, billing, database });
 }
 
 export async function populateTestWorkspace(database: MemoryDatabase): Promise<void> {

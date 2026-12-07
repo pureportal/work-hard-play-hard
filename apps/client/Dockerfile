@@ -9,11 +9,11 @@ RUN npm install --global corepack@0.34.6 && corepack enable
 
 WORKDIR /workspace
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .npmrc ./
 COPY apps/client/package.json apps/client/package.json
 COPY packages/shared/package.json packages/shared/package.json
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter @workhard/client...
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=secret,id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN pnpm install --frozen-lockfile --filter @workhard/client...
 
 COPY apps/client apps/client
 COPY packages/shared packages/shared

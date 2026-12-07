@@ -146,6 +146,7 @@ export class WorkspaceStore {
   private githubAppSettings: GitHubAppSettingsRecord | null = null;
   private corporateIdentity = structuredClone(DEFAULT_CORPORATE_IDENTITY);
   private chessMatches: ChessMatchRecord[] = [];
+  private memberLimit: () => number | null = () => null;
   dirty = false;
 
   constructor(initialData: BootstrapData = createInitialData()) {
@@ -336,6 +337,15 @@ export class WorkspaceStore {
     return this.data.members;
   }
 
+  useMemberLimit(limit: () => number | null): void {
+    this.memberLimit = limit;
+  }
+
+  canAddMember(): boolean {
+    const limit = this.memberLimit();
+    return limit === null || this.data.members.length < limit;
+  }
+
   hasTeam(teamId: string): boolean {
     return this.data.team.id === teamId;
   }
@@ -453,6 +463,9 @@ export class WorkspaceStore {
   ): Member {
     if (this.getMember(user.id)) {
       throw new Error("USER_EXISTS");
+    }
+    if (!this.canAddMember()) {
+      throw new Error("MEMBER_LIMIT_REACHED");
     }
     const floor = this.data.floors[0]!;
     const member: Member = {
@@ -726,6 +739,9 @@ export class WorkspaceStore {
     const normalizedEmail = normalizeEmail(email);
     if (this.data.members.some((member) => normalizeEmail(member.email) === normalizedEmail)) {
       throw new Error("INVITATION_MEMBER_EXISTS");
+    }
+    if (!this.canAddMember()) {
+      throw new Error("MEMBER_LIMIT_REACHED");
     }
     const supersededInvitationIds: string[] = [];
     for (const invitation of this.data.invitations) {

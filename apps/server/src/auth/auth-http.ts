@@ -2,6 +2,7 @@ import type { FastifyReply } from "fastify";
 
 const SESSION_COOKIE_NAME = "whph_session";
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+export const MEMBER_LIMIT_MESSAGE = "This office is full. Upgrade to add more members.";
 
 export function getSessionToken(cookieHeader: string | undefined): string | undefined {
   const source = cookieHeader?.split(";").map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(`${SESSION_COOKIE_NAME}=`));
@@ -40,6 +41,7 @@ export function sendInvitationError(reply: FastifyReply, code: string): FastifyR
     INVITATION_ACCEPTED: { status: 409, message: "Invitation has already been used." },
     INVITATION_EMAIL_MISMATCH: { status: 403, message: "Sign in with the invited email." },
     INVITATION_MEMBER_EXISTS: { status: 409, message: "This person is already a member." },
+    MEMBER_LIMIT_REACHED: { status: 403, message: MEMBER_LIMIT_MESSAGE },
   };
   const error = errors[code] ?? errors.INVITATION_INVALID!;
   return reply.code(error.status).send({ code: errors[code] ? code : "INVITATION_INVALID", message: error.message });

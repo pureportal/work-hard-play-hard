@@ -16,7 +16,7 @@ export const spotifyAppSettingsSchema = z.object({
 });
 
 export function registerSpotifyAdminRoutes(app: FastifyInstance, options: {
-  store: WorkspaceStore; spotify: SpotifyService; encryptionKey: Buffer | undefined;
+  store: WorkspaceStore; spotify: SpotifyService; encryptionKey: Buffer | undefined; enabled: () => boolean;
   authenticate: (request: FastifyRequest) => string | undefined; persist: () => Promise<void>;
 }): void {
   const view = () => ({ ...(options.store.getSpotifyAppSettings() ?? { clientId: "", redirectUri: "" }), encryptionReady: Boolean(options.encryptionKey) });
@@ -31,6 +31,7 @@ export function registerSpotifyAdminRoutes(app: FastifyInstance, options: {
     });
     routes.get("/v1/admin/spotify", async () => view());
     routes.put("/v1/admin/spotify", async (request, reply) => {
+      if (!options.enabled()) return reply.code(403).send({ code: "UPGRADE_REQUIRED", message: "Upgrade to use this feature." });
       const parsed = spotifyAppSettingsSchema.safeParse(request.body);
       if (!parsed.success) return reply.code(400).send({ code: "SPOTIFY_SETTINGS_INVALID", message: "Enter a Client ID and an HTTPS redirect URI ending in /v1/spotify/callback." });
       if (updating) return reply.code(409).send({ code: "SETTINGS_BUSY", message: "Settings are being saved. Try again." });

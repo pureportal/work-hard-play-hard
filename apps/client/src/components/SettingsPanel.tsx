@@ -9,6 +9,7 @@ import { GitHubConnection } from "../github/GitHubConnection";
 import { PolicyEditor } from "./PolicyEditor";
 import { ServerConnectionForm } from "./ServerConnectionForm";
 import { getServerOrigin } from "../server-url";
+import { hasEntitlement, requestPlanTab, useServerPlan } from "../billing/use-server-plan";
 
 export function SettingsPanel({ onRescue, connected, members, currentUserId, playerSettings, onPlayerChange, onServerSettings, onServerChanged, onClose }: {
   onRescue: () => void; connected: boolean;
@@ -17,6 +18,7 @@ export function SettingsPanel({ onRescue, connected, members, currentUserId, pla
   onServerChanged?: (() => void) | undefined;
 }) {
   const [serverVersion, setServerVersion] = useState<string | null>();
+  const { plan } = useServerPlan();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,7 +41,10 @@ export function SettingsPanel({ onRescue, connected, members, currentUserId, pla
       </details>}
       {onServerSettings && <button className="secondary-button server-settings-entry" onClick={onServerSettings}><ServerCog size={18} />Server settings</button>}
       <button className="secondary-button" disabled={!connected} onClick={onRescue}>Rescue Me</button>
-      <SpotifySettings />
+      {hasEntitlement(plan, "integrations.spotify")
+        ? <SpotifySettings />
+        : plan && onServerSettings && <section className="settings-section" aria-label="Spotify"><h3>Spotify</h3>
+          <button type="button" className="primary-button" onClick={() => { requestPlanTab(); onServerSettings(); }}>Upgrade</button></section>}
       <GitHubConnection />
       <section className="settings-section"><h3>Interactions</h3><PolicyEditor label="Who can carry you" policy={playerSettings.carrierPolicy}
         members={members.filter((member) => member.id !== currentUserId)} onChange={(carrierPolicy) => onPlayerChange({ carrierPolicy })} /></section>

@@ -24,10 +24,14 @@ import type {
   GitHubMailroom,
   GitHubMailroomView,
 } from "@workhard/shared";
+import type { IntentStatus, PlanState } from "@pureportal/billing-react";
 import { resolveServerUrl } from "./server-url";
 import { isNativeClient } from "./native-client";
+import type { HubCheckoutChannel, PlanOffer } from "./billing/billing-channel";
 
 const REQUEST_TIMEOUT_MS = 10_000;
+const PLAN_REQUEST_TIMEOUT_MS = 30_000;
+const PAYMENTS_UNAVAILABLE = "Payments are unavailable right now. Try again later.";
 const EMAIL_DELIVERY_TIMEOUT_MS = 45_000;
 const UPLOAD_TIMEOUT_MS = 45_000;
 const SPOTIFY_REQUEST_TIMEOUT_MS = 30_000;
@@ -376,6 +380,37 @@ export async function uploadCorporateLogo(file: File): Promise<CorporateIdentity
 export async function removeCorporateLogo(): Promise<CorporateIdentity> {
   const response = await fetchWithTimeout("/v1/admin/corporate-identity/logo", { method: "DELETE" });
   return readResponse<CorporateIdentity>(response, "Logo could not be removed.");
+}
+
+export async function fetchPlan(): Promise<PlanState> {
+  return readResponse<PlanState>(await fetchWithTimeout("/v1/plan", { cache: "no-store" }), "Plan could not load.");
+}
+
+export async function refreshPlan(): Promise<PlanState> {
+  return readResponse<PlanState>(await fetchWithTimeout("/v1/plan/refresh", { method: "POST" }, PLAN_REQUEST_TIMEOUT_MS), "Plan could not load.");
+}
+
+export async function fetchPlanOffers(channel: HubCheckoutChannel): Promise<PlanOffer[]> {
+  const response = await fetchWithTimeout(`/v1/plan/offers?channel=${channel}`, { cache: "no-store" }, PLAN_REQUEST_TIMEOUT_MS);
+  return (await readResponse<{ offers: PlanOffer[] }>(response, PAYMENTS_UNAVAILABLE)).offers;
+}
+
+export async function startPlanCheckout(offerId: string, channel: HubCheckoutChannel): Promise<{ intentId: string; url: string }> {
+  const response = await fetchWithTimeout("/v1/plan/checkout", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ offerId, channel }),
+  }, PLAN_REQUEST_TIMEOUT_MS);
+  return readResponse(response, PAYMENTS_UNAVAILABLE);
+}
+
+export async function fetchPlanCheckoutStatus(intentId: string): Promise<IntentStatus> {
+  const response = await fetchWithTimeout(`/v1/plan/checkout/${encodeURIComponent(intentId)}`, { cache: "no-store" }, PLAN_REQUEST_TIMEOUT_MS);
+  return (await readResponse<{ status: IntentStatus }>(response, PAYMENTS_UNAVAILABLE)).status;
+}
+
+export async function startPlanRestore(): Promise<{ url: string }> {
+  return readResponse(await fetchWithTimeout("/v1/plan/restore", { method: "POST" }, PLAN_REQUEST_TIMEOUT_MS), PAYMENTS_UNAVAILABLE);
 }
 
 export async function uploadChatImage(conversationId: string, file: File): Promise<ChatMessage> {

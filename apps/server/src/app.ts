@@ -51,6 +51,10 @@ import { GitHubService } from "./github/github-service.js";
 import { registerGitHubRoutes } from "./github/github-routes.js";
 import { registerGameGuideRoutes } from "./guide/game-guide-routes.js";
 import { GITHUB_TRAY_ASSET_ID, canUseWorkObject } from "@workhard/shared";
+import type { FastifyReply } from "fastify";
+import { Billing, type NorthstarEntitlement } from "./billing/billing.js";
+import { readBillingEnvironment } from "./billing/billing-environment.js";
+import { registerPlanRoutes } from "./billing/plan-routes.js";
 
 const AUTH_WINDOW_MS = 15 * 60 * 1_000;
 const AUTHENTICATION_CLOSE_CODE = 4_401;
@@ -77,9 +81,11 @@ interface ApplicationOptions extends EmailLinkOptions, RegistrationOptions {
   deliverInvitation?: (email: string, link: string, applicationName: string) => Promise<void>;
   logger?: boolean;
   chessNow?: () => Date;
+  billing?: Billing;
 }
 
 export interface ApplicationContext {
+  billing: Billing;
   github: GitHubService;
   spotify: SpotifyService;
   app: FastifyInstance;
@@ -103,8 +109,15 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   if (store.getSpotifyAppSettings() === null && initialSpotifyConfig) {
     store.updateSpotifyAppSettings({ clientId: initialSpotifyConfig.clientId, redirectUri: initialSpotifyConfig.redirectUri });
   }
-  const spotifySettings = store.getSpotifyAppSettings();
-  const spotifyConfig = spotifySettings?.clientId && spotifyEncryptionKey ? { ...spotifySettings, encryptionKey: spotifyEncryptionKey } : undefined;
+  const billing = options.billing ?? await Billing.create({ ...readBillingEnvironment(), name: store.getCorporateIdentity().applicationName });
+  store.useMemberLimit(() => billing.memberLimit());
+  const currentSpotifyConfig = () => {
+    const spotifySettings = store.getSpotifyAppSettings();
+    return spotifySettings?.clientId && spotifyEncryptionKey && billing.has("integrations.spotify")
+      ? { ...spotifySettings, encryptionKey: spotifyEncryptionKey }
+      : undefined;
+  };
+  const spotifyConfig = currentSpotifyConfig();
   const initialGitHubConfig = options.githubConfig === null ? undefined : options.githubConfig
     ?? (store.getGitHubAppSettings() === null ? readGitHubConfig() : undefined);
   const githubEncryptionKey = initialGitHubConfig?.encryptionKey ?? (process.env.GITHUB_TOKEN_KEY ? readGitHubEncryptionKey(process.env.GITHUB_TOKEN_KEY) : undefined);
@@ -380,7 +393,20 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     }
   });
 
+  const upgradeRequired = (entitlement: NorthstarEntitlement) => !billing.has(entitlement);
+  const sendUpgradeRequired = (reply: FastifyReply) => reply.code(403).send({ code: "UPGRADE_REQUIRED", message: "Upgrade to use this feature." });
+  let spotifyEnabled = billing.has("integrations.spotify");
+  billing.onChange(() => {
+    if (spotifyEnabled === billing.has("integrations.spotify")) return;
+    spotifyEnabled = billing.has("integrations.spotify");
+    spotify.configure(currentSpotifyConfig()).catch((error: unknown) => app.log.error(error));
+  });
+  registerPlanRoutes(app, { billing, clientUrl, authenticate: (request) => getAuthenticatedUser(auth, request)?.id,
+    canManage: (userId) => store.canManageGlobalSettings(userId) });
+  app.addHook("onReady", async () => billing.start((error) => app.log.warn({ err: error }, "Plan refresh failed")));
+  app.addHook("onClose", async () => billing.stop());
   registerSpotifyAdminRoutes(app, { store, spotify, encryptionKey: spotifyEncryptionKey, persist,
+    enabled: () => billing.has("integrations.spotify"),
     authenticate: (request) => getAuthenticatedUser(auth, request)?.id });
   registerGitHubAdminRoutes(app, { store, github, encryptionKey: githubEncryptionKey, persist,
     authenticate: (request) => getAuthenticatedUser(auth, request)?.id });
@@ -404,6 +430,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     if (!store.canManageGlobalSettings(user.id)) {
       return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change registration settings." });
     }
+    if (upgradeRequired("registration.policies")) return sendUpgradeRequired(reply);
     const parsed = registrationSettingsBodySchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({
@@ -444,6 +471,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     if (!store.canManageGlobalSettings(user.id)) {
       return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change corporate identity." });
     }
+    if (upgradeRequired("branding")) return sendUpgradeRequired(reply);
     const parsed = corporateIdentityBodySchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({ code: "CORPORATE_IDENTITY_INVALID", message: "Check the corporate identity settings." });
@@ -462,6 +490,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     if (!store.canManageGlobalSettings(user.id)) {
       return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change the corporate logo." });
     }
+    if (upgradeRequired("branding")) return sendUpgradeRequired(reply);
     const retryAfter = authRateLimiter.consume("branding-logo-upload", user.id, 20, AUTH_WINDOW_MS);
     if (retryAfter) {
       return sendRateLimit(reply, retryAfter);
@@ -499,6 +528,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     if (!store.canManageGlobalSettings(user.id)) {
       return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change the corporate logo." });
     }
+    if (upgradeRequired("branding")) return sendUpgradeRequired(reply);
     await brandingLogo.remove();
     const corporateIdentity = store.updateCorporateIdentityLogo(undefined);
     await persist();
@@ -917,7 +947,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     }
   });
 
-  return { app, store, auth, runtime, spotify, github };
+  return { app, store, auth, runtime, spotify, github, billing };
 }
 
 async function initializePersistentState(database: ApplicationDatabase, chessNow?: () => Date) {

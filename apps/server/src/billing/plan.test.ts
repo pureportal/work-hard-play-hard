@@ -1,0 +1,140 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { MemoryDatabase } from "../persistence/memory-database.js";
+import { createTestApplication } from "../testing/application.js";
+import { createTestBilling, memoryLicenceStorage, signTestLicence } from "../testing/billing.js";
+
+type TestApplication = Awaited<ReturnType<typeof createTestApplication>>;
+
+const applications: TestApplication[] = [];
+const identity = { applicationName: "Acme Spaces", primaryColor: "#123abc", secondaryColor: "#f28c28", authenticationLayout: "centered" };
+const registration = { enabled: true, invitationRequired: false, whitelistedDomains: [], defaultRole: "member" };
+
+afterEach(async () => {
+  await Promise.all(applications.splice(0).map(({ app }) => app.close()));
+});
+
+async function start(options: Parameters<typeof createTestApplication>[0]): Promise<TestApplication> {
+  const context = await createTestApplication({ fixture: true, ...options });
+  applications.push(context);
+  return context;
+}
+
+async function signIn(context: TestApplication, identifier = "maya"): Promise<string> {
+  const response = await context.app.inject({ method: "POST", url: "/v1/auth/login", payload: { identifier, password: "northstar" } });
+  expect(response.statusCode).toBe(200);
+  const header = response.headers["set-cookie"];
+  return (Array.isArray(header) ? header[0]! : header!).split(";", 1)[0]!;
+}
+
+function invite(context: TestApplication, cookie: string, email: string) {
+  const teamId = context.store.getBootstrap(context.store.getMembers()[0]!.id).team.id;
+  return context.app.inject({ method: "POST", url: `/v1/teams/${teamId}/invitations`, headers: { cookie }, payload: { email, role: "member" } });
+}
+
+function fakeHub(options: { intentStatus: "open" | "completed" }) {
+  const calls: string[] = [];
+  const fetch = async (request: Request) => {
+    const url = new URL(request.url);
+    calls.push(`${request.method} ${url.pathname}`);
+    switch (`${request.method} ${url.pathname}`) {
+      case "POST /api/v1/holders/register":
+        return Response.json({ holderId: "hld_new", credential: "credential-1" }, { status: 201 });
+      case "GET /api/v1/catalog/apps/northstar":
+        return Response.json({
+          slug: "northstar", name: "Northstar", holder: "installation", channels: ["web"], freeLimits: { members: 10 }, plans: [],
+          web: { available: true, reason: null, vatExempt: true },
+          offers: [{ id: "northstar.pro.monthly.v1", plan: "pro", kind: "subscription", interval: "month", channel: "web", price: { amountMinor: 1900, currency: "EUR" }, seatPrice: null, product: { store: "stripe", product: "pp-northstar-pro", lookupKey: "northstar.pro.monthly.v1" } }],
+        });
+      case "POST /api/v1/checkout-intents":
+        return Response.json({ id: "ci_1", url: "https://account.pureportal.io/checkout/ci_1", status: "open", refusal: null, offerId: "northstar.pro.monthly.v1", expiresAt: new Date(Date.now() + 3_600_000).toISOString() }, { status: 201 });
+      case "GET /api/v1/checkout-intents/ci_1":
+        return Response.json({ id: "ci_1", url: "https://account.pureportal.io/checkout/ci_1", status: options.intentStatus, refusal: null, offerId: "northstar.pro.monthly.v1", expiresAt: new Date(Date.now() + 3_600_000).toISOString() });
+      case "POST /api/v1/holders/hld_new/token":
+        return Response.json({ token: signTestLicence("pro"), credential: "credential-2" });
+      default:
+        return Response.json({ code: "not_found", detail: "Unknown route" }, { status: 404 });
+    }
+  };
+  return { calls, fetch };
+}
+
+describe("Northstar plan", () => {
+  it("keeps a full office on Free and shows Upgrade only for adding members and paid settings", async () => {
+    const context = await start({ billing: await createTestBilling({ plan: "free" }) });
+    const cookie = await signIn(context);
+
+    const plan = await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } });
+    expect(plan.json()).toEqual({ plan: "free", entitlements: [], limits: { members: 10 }, validUntil: null });
+    expect(context.store.getMembers().length).toBeGreaterThan(10);
+    expect((await context.app.inject({ method: "GET", url: "/v1/bootstrap", headers: { cookie } })).statusCode).toBe(200);
+
+    const invited = await invite(context, cookie, "new@example.com");
+    expect(invited.statusCode).toBe(403);
+    expect(invited.json().code).toBe("MEMBER_LIMIT_REACHED");
+    for (const [url, payload] of [["/v1/admin/corporate-identity", identity], ["/v1/admin/registration-settings", registration], ["/v1/admin/spotify", { clientId: "", redirectUri: "" }]] as const) {
+      const response = await context.app.inject({ method: "PUT", url, headers: { cookie }, payload });
+      expect(response.statusCode, url).toBe(403);
+      expect(response.json().code).toBe("UPGRADE_REQUIRED");
+    }
+  });
+
+  it("unlocks members and settings with Pro", async () => {
+    const context = await start({ billing: await createTestBilling({ plan: "pro" }) });
+    const cookie = await signIn(context);
+
+    expect((await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json()).toMatchObject({ plan: "pro", limits: { members: null } });
+    expect((await invite(context, cookie, "new@example.com")).statusCode).toBe(201);
+    expect((await context.app.inject({ method: "PUT", url: "/v1/admin/corporate-identity", headers: { cookie }, payload: identity })).statusCode).toBe(200);
+    expect((await context.app.inject({ method: "PUT", url: "/v1/admin/registration-settings", headers: { cookie }, payload: registration })).statusCode).toBe(200);
+  });
+
+  it("falls back to Free with the office data intact when the licence expires", async () => {
+    const database = new MemoryDatabase();
+    const pro = await start({ database, billing: await createTestBilling({ plan: "pro" }) });
+    const proCookie = await signIn(pro);
+    expect((await pro.app.inject({ method: "PUT", url: "/v1/admin/corporate-identity", headers: { cookie: proCookie }, payload: identity })).statusCode).toBe(200);
+    expect((await invite(pro, proCookie, "new@example.com")).statusCode).toBe(201);
+    await pro.app.close();
+    applications.splice(applications.indexOf(pro), 1);
+
+    const expired = await start({ database, billing: await createTestBilling({ plan: "pro", expiresAt: Date.now() - 3_600_000 }) });
+    const cookie = await signIn(expired);
+
+    expect((await expired.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json().plan).toBe("free");
+    expect((await expired.app.inject({ method: "GET", url: "/v1/auth/session" })).json().corporateIdentity).toMatchObject(identity);
+    expect(expired.store.getBootstrap(expired.store.getMembers()[0]!.id).invitations.some((invitation) => invitation.email === "new@example.com")).toBe(true);
+    expect((await expired.app.inject({ method: "PUT", url: "/v1/admin/corporate-identity", headers: { cookie }, payload: identity })).json().code).toBe("UPGRADE_REQUIRED");
+  });
+
+  it("buys Pro through the hub checkout and refreshes the licence", async () => {
+    const hub = fakeHub({ intentStatus: "completed" });
+    const storage = memoryLicenceStorage();
+    const context = await start({ billing: await createTestBilling({ plan: "free", storage, fetch: hub.fetch }) });
+    const cookie = await signIn(context);
+
+    const offers = await context.app.inject({ method: "GET", url: "/v1/plan/offers?channel=web", headers: { cookie } });
+    expect(offers.json().offers).toEqual([{ offerId: "northstar.pro.monthly.v1", plan: "pro", kind: "subscription", interval: "month", price: { amountMinor: 1900, currency: "EUR" } }]);
+    expect(hub.calls).not.toContain("POST /api/v1/holders/register");
+
+    const checkout = await context.app.inject({ method: "POST", url: "/v1/plan/checkout", headers: { cookie }, payload: { offerId: "northstar.pro.monthly.v1", channel: "web" } });
+    expect(checkout.json()).toEqual({ intentId: "ci_1", url: "https://account.pureportal.io/checkout/ci_1" });
+    const status = await context.app.inject({ method: "GET", url: "/v1/plan/checkout/ci_1", headers: { cookie } });
+    expect(status.json()).toEqual({ status: "completed" });
+
+    expect(storage.value).toMatchObject({ holderId: "hld_new", credential: "credential-2" });
+    expect((await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json().plan).toBe("pro");
+    expect((await invite(context, cookie, "new@example.com")).statusCode).toBe(201);
+  });
+
+  it("reports an unavailable hub only where a purchase is attempted", async () => {
+    const context = await start({ billing: await createTestBilling({ plan: "free" }) });
+    const cookie = await signIn(context);
+    const member = await signIn(context, context.store.getMembers().find((candidate) => candidate.role === "member")!.email.split("@")[0]);
+
+    expect((await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).statusCode).toBe(200);
+    const offers = await context.app.inject({ method: "GET", url: "/v1/plan/offers?channel=web", headers: { cookie } });
+    expect(offers.statusCode).toBe(503);
+    expect(offers.json().message).toBe("Payments are unavailable right now. Try again later.");
+    expect((await context.app.inject({ method: "POST", url: "/v1/plan/restore", headers: { cookie: member } })).statusCode).toBe(403);
+  });
+});

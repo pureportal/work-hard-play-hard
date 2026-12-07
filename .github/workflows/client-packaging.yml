@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 defaults:
   run:
@@ -102,6 +103,8 @@ jobs:
             patchelf
 
       - name: Install dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
 
       - name: Create test updater signing key
@@ -178,6 +181,8 @@ jobs:
           echo "ANDROID_NDK_HOME=$ndk_home" >> "$GITHUB_ENV"
 
       - name: Install dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
 
       - name: Confirm clean Android project

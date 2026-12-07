@@ -2,7 +2,7 @@ import type { Member } from "@workhard/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AuthStore, RegisteredAccount } from "./auth-store.js";
 import { normalizeEmail } from "./auth-store.js";
-import { sendInvitationError, sendRateLimit, setSessionCookie } from "./auth-http.js";
+import { MEMBER_LIMIT_MESSAGE, sendInvitationError, sendRateLimit, setSessionCookie } from "./auth-http.js";
 import type { AuthRateLimiter } from "./rate-limiter.js";
 import type { WorkspaceStore } from "../store.js";
 import type { WorldRuntime } from "../world/world-runtime.js";
@@ -116,6 +116,7 @@ function sendRegistrationError(request: FastifyRequest, reply: FastifyReply, err
   if (code === "USERNAME_TAKEN") return reply.code(409).send({ code, message: "Username is already taken." });
   if (code === "EMAIL_TAKEN") return reply.code(409).send({ code, message: "Email is already registered." });
   if (code === "REGISTRATION_DISABLED") return reply.code(403).send({ code, message: "Registration is disabled." });
+  if (code === "MEMBER_LIMIT_REACHED") return reply.code(403).send({ code, message: MEMBER_LIMIT_MESSAGE });
   if (code === "REGISTRATION_CLOSED" || code === "INVITATION_REQUIRED") {
     return reply.code(403).send({ code: "INVITATION_REQUIRED", message: "An invitation is required." });
   }

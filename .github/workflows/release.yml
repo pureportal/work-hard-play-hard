@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 defaults:
   run:
@@ -69,6 +70,7 @@ jobs:
     needs: metadata
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/ci.yml
     with:
       delivery_gate: true
@@ -141,6 +143,8 @@ jobs:
             patchelf
 
       - name: Install dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
 
       - name: Build desktop package
@@ -191,6 +195,7 @@ jobs:
       attestations: write
       contents: read
       id-token: write
+      packages: read
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -294,6 +299,8 @@ jobs:
           echo "ANDROID_SIGNING_STORE_FILE=$signing_store" >> "$GITHUB_ENV"
 
       - name: Install dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
 
       - name: Confirm clean Android project
@@ -424,6 +431,7 @@ jobs:
           annotations: ${{ steps.image.outputs.annotations }}
           cache-from: type=gha,scope=northstar-${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=northstar-${{ matrix.component }}
+          secrets: NODE_AUTH_TOKEN=${{ secrets.GITHUB_TOKEN }}
           provenance: mode=max
           sbom: true
 

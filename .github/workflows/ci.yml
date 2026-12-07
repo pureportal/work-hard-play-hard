@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 defaults:
   run:
@@ -84,7 +85,12 @@ jobs:
             librsvg2-dev \
             libwebkit2gtk-4.1-dev
 
+      - name: Reject payment provider code
+        run: sh scripts/check-payment-providers.sh
+
       - name: Install dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
 
       - name: Validate workspace
@@ -114,6 +120,8 @@ jobs:
           docker compose --env-file .env.example --profile landing config --quiet
 
       - name: Build deployment images
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: docker compose --env-file .env.example build server client
 
       - name: Start deployment

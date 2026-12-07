@@ -40,6 +40,12 @@
 .admin-invitations { margin-top: 24px; }
 .admin-invitations h3 { font-size: 14px; }
 .server-settings-entry { justify-content: flex-start; width: 100%; }
+.plan-settings { display: grid; gap: 14px; }
+.plan-current { margin: 0; font-size: 18px; font-weight: 600; }
+.plan-offer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.plan-legal { display: flex; gap: 14px; font-size: 12px; }
+.plan-legal a { color: var(--muted); }
 @media (max-width: 600px) {
   .server-admin-dialog .dialog-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-user-row { flex-wrap: wrap; padding: 14px; gap: 10px; }

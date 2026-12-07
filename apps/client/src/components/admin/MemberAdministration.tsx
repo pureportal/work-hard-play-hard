@@ -5,7 +5,9 @@ import type { ServerAdminDialogProps } from "./ServerAdminDialog";
 import { Avatar } from "../Avatar";
 import { IconButton } from "../IconButton";
 
-export function MemberAdministration({ members, currentUser, invitations, invitationLinks, onAccessChange, onInvite, onCopyInvite, onRevokeInvite }: ServerAdminDialogProps) {
+export function MemberAdministration({ members, currentUser, invitations, invitationLinks, onAccessChange, onInvite, onCopyInvite, onRevokeInvite, canInvite, onUpgrade }: ServerAdminDialogProps & {
+  canInvite: boolean; onUpgrade: () => void;
+}) {
   const [query, setQuery] = useState("");
   const [inviting, setInviting] = useState(false);
   const [email, setEmail] = useState("");
@@ -21,8 +23,10 @@ export function MemberAdministration({ members, currentUser, invitations, invita
   const choices = <>{currentUser.role === "owner" && <option value="admin">Server administrator</option>}<option value="member">Member</option><option value="guest">Guest</option></>;
   return <div className="member-administration">
     <div className="admin-member-toolbar"><label className="panel-search"><Search size={16} /><input aria-label="Search users" placeholder="Search users" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-      <button className="secondary-button" aria-expanded={inviting} onClick={() => setInviting(!inviting)}><UserRoundPlus size={16} />Invite</button></div>
-    {inviting && <form className="admin-invite-form" onSubmit={(event) => {
+      {canInvite
+        ? <button className="secondary-button" aria-expanded={inviting} onClick={() => setInviting(!inviting)}><UserRoundPlus size={16} />Invite</button>
+        : <button className="primary-button" onClick={onUpgrade}>Upgrade</button>}</div>
+    {inviting && canInvite && <form className="admin-invite-form" onSubmit={(event) => {
       event.preventDefault();
       void update("invite", async () => { if (await onInvite(email, role)) { setEmail(""); setInviting(false); } });
     }}><label>Email<input type="email" value={email} required autoFocus onChange={(event) => setEmail(event.target.value)} /></label>

@@ -1,0 +1,82 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { PlanState } from "@pureportal/billing-react";
+import type { Member } from "@workhard/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchPlan, fetchPlanOffers, refreshPlan, startPlanCheckout } from "../../api";
+import { createTestCorporateIdentity } from "../../test-fixtures";
+import { ServerAdminDialog } from "./ServerAdminDialog";
+
+vi.mock("../../api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../api")>(),
+  fetchPlan: vi.fn(), refreshPlan: vi.fn(), fetchPlanOffers: vi.fn(), startPlanCheckout: vi.fn(), fetchPlanCheckoutStatus: vi.fn(), startPlanRestore: vi.fn(),
+}));
+vi.mock("../Avatar", () => ({ Avatar: () => null }));
+
+const free: PlanState = { plan: "free", entitlements: [], limits: { members: 10 }, validUntil: null };
+const pro: PlanState = { plan: "pro", entitlements: ["members.unlimited", "branding", "registration.policies", "roles.custom", "integrations.spotify"], limits: { members: null }, validUntil: "2027-01-07T00:00:00.000Z" };
+const members = Array.from({ length: 10 }, (_, index) => ({ id: `user-${index}`, name: `Person ${index}`, email: `person${index}@example.com`, role: index === 0 ? "owner" : "member" }) as Member);
+
+function renderDialog() {
+  const noop = vi.fn(async () => undefined);
+  return render(<ServerAdminDialog members={members} currentUser={members[0]!} invitations={[]} invitationLinks={{}} corporateIdentity={createTestCorporateIdentity()}
+    onInvite={vi.fn(async () => true)} onRevokeInvite={noop} onCopyInvite={noop} onAccessChange={noop} onRegistrationSettingsSave={noop}
+    onCorporateIdentitySave={noop} onCorporateLogoUpload={noop} onCorporateLogoRemove={noop} onClose={vi.fn()} />);
+}
+
+beforeEach(() => {
+  vi.mocked(fetchPlanOffers).mockResolvedValue([
+    { offerId: "northstar.pro.monthly.v1", plan: "pro", kind: "subscription", interval: "month", price: { amountMinor: 1900, currency: "EUR" } },
+    { offerId: "northstar.pro.lifetime.v1", plan: "pro", kind: "one_time", interval: null, price: { amountMinor: 29000, currency: "EUR" } },
+  ]);
+});
+afterEach(() => { cleanup(); vi.resetAllMocks(); vi.unstubAllGlobals(); });
+
+describe("server settings plan gating", () => {
+  it("shows Upgrade in place of a full office's invite and the paid settings", async () => {
+    vi.mocked(fetchPlan).mockResolvedValue(free);
+    vi.mocked(refreshPlan).mockResolvedValue(free);
+    renderDialog();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Upgrade" })).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
+    expect(screen.queryByRole("button", { name: "Upload logo" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Upgrade" }));
+
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Upgrade" })).toHaveLength(2));
+    expect(screen.getByText(/^Pro · \D*19\D* \/ month$/)).toBeTruthy();
+    expect(screen.getByText(/^Pro · \D*290\D* lifetime$/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restore purchase" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Cancel subscription" })).toBeNull();
+  });
+
+  it("opens the hub checkout from Upgrade", async () => {
+    vi.mocked(fetchPlan).mockResolvedValue(free);
+    vi.mocked(refreshPlan).mockResolvedValue(free);
+    vi.mocked(startPlanCheckout).mockResolvedValue({ intentId: "ci_1", url: "https://account.pureportal.io/checkout/ci_1" });
+    const open = vi.fn(() => ({ opener: window }));
+    vi.stubGlobal("open", open);
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Plan" }));
+    const [monthly] = await screen.findAllByRole("button", { name: "Upgrade" });
+    fireEvent.click(monthly!);
+
+    await waitFor(() => expect(open).toHaveBeenCalledWith("https://account.pureportal.io/checkout/ci_1", "_blank"));
+    expect(startPlanCheckout).toHaveBeenCalledWith("northstar.pro.monthly.v1", "web");
+  });
+
+  it("shows the paid settings and plan management with Pro", async () => {
+    vi.mocked(fetchPlan).mockResolvedValue(pro);
+    vi.mocked(refreshPlan).mockResolvedValue(pro);
+    renderDialog();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invite" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
+    expect(await screen.findByRole("button", { name: "Upload logo" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Plan" }));
+    expect(await screen.findByRole("link", { name: "Manage plan" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Cancel subscription" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Upgrade" })).toBeNull();
+  });
+});

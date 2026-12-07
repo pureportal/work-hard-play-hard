@@ -20,6 +20,8 @@
     "android:release": "pnpm android:build && pnpm android:sign"
   },
   "dependencies": {
+    "@pureportal/billing-catalog": "0.3.1",
+    "@pureportal/billing-react": "0.3.1",
     "@tauri-apps/api": "^2.12.0",
     "@tauri-apps/plugin-opener": "^2.5.5",
     "@workhard/shared": "workspace:*",
