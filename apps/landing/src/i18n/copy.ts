@@ -39,9 +39,9 @@ const en = {
   imprint: "Imprint",
   privacy: "Privacy",
   terms: "Terms",
-  imprintUrl: "https://pureportal.io/imprint",
-  privacyUrl: "https://pureportal.io/privacy",
-  termsUrl: "https://pureportal.io/terms",
+  imprintUrl: "https://account.pureportal.io/legal/imprint?lang=en",
+  privacyUrl: "https://account.pureportal.io/legal/privacy?lang=en",
+  termsUrl: "https://account.pureportal.io/legal/terms?lang=en",
 };
 
 export type Copy = typeof en;
@@ -87,9 +87,9 @@ const de: Copy = {
   imprint: "Impressum",
   privacy: "Datenschutz",
   terms: "Nutzungsbedingungen",
-  imprintUrl: "https://pureportal.io/de/imprint",
-  privacyUrl: "https://pureportal.io/de/privacy",
-  termsUrl: "https://pureportal.io/de/terms",
+  imprintUrl: "https://account.pureportal.io/legal/imprint?lang=de",
+  privacyUrl: "https://account.pureportal.io/legal/privacy?lang=de",
+  termsUrl: "https://account.pureportal.io/legal/terms?lang=de",
 };
 
 export const languages = ["en", "de"] as const;

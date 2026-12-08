@@ -17,8 +17,8 @@ const errors = [];
 const layouts = [];
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp", ".woff2": "font/woff2" };
 const pages = {
-  en: { path: "/", locale: "en-US", title: /^Northstar — Work/, heading: /^Work, with a little more/, switchName: "Deutsch", legal: { Imprint: "https://pureportal.io/imprint", Privacy: "https://pureportal.io/privacy", Terms: "https://pureportal.io/terms" } },
-  de: { path: "/de/", locale: "de-DE", title: /^Northstar — Arbeit/, heading: /^Arbeit, mit ein bisschen mehr/, switchName: "English", legal: { Impressum: "https://pureportal.io/de/imprint", Datenschutz: "https://pureportal.io/de/privacy", Nutzungsbedingungen: "https://pureportal.io/de/terms" } },
+  en: { path: "/", locale: "en-US", title: /^Northstar — Work/, heading: /^Work, with a little more/, switchName: "Deutsch", legal: { Imprint: "https://account.pureportal.io/legal/imprint?lang=en", Privacy: "https://account.pureportal.io/legal/privacy?lang=en", Terms: "https://account.pureportal.io/legal/terms?lang=en" } },
+  de: { path: "/de/", locale: "de-DE", title: /^Northstar — Arbeit/, heading: /^Arbeit, mit ein bisschen mehr/, switchName: "English", legal: { Impressum: "https://account.pureportal.io/legal/imprint?lang=de", Datenschutz: "https://account.pureportal.io/legal/privacy?lang=de", Nutzungsbedingungen: "https://account.pureportal.io/legal/terms?lang=de" } },
 };
 await mkdir(output, { recursive: true });
 
