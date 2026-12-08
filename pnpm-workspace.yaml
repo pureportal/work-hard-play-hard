@@ -8,6 +8,7 @@ syncInjectedDepsAfterScripts:
   - build
 
 overrides:
+  pg: ^8.23.1
   tsup>esbuild: 0.28.2
 
 onlyBuiltDependencies:
