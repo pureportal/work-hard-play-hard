@@ -16,7 +16,7 @@ export const BILLING_APP = "northstar";
 export const HUB_CHECKOUT_CHANNELS = ["web", "msstore"] as const;
 
 export type HubCheckoutChannel = typeof HUB_CHECKOUT_CHANNELS[number];
-export type NorthstarEntitlement = "members.unlimited" | "branding" | "registration.policies" | "roles.custom" | "integrations.spotify";
+export type NorthstarEntitlement = "members.unlimited" | "branding" | "registration.policies" | "integrations.spotify";
 export type HubOffer = CatalogApp["offers"][number];
 
 const MAX_TIMER_MS = 2 ** 31 - 1;

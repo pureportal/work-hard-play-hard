@@ -13,7 +13,7 @@ vi.mock("../../api", async (importOriginal) => ({
 vi.mock("../Avatar", () => ({ Avatar: () => null }));
 
 const free: PlanState = { plan: "free", entitlements: [], limits: { members: 10 }, validUntil: null };
-const pro: PlanState = { plan: "pro", entitlements: ["members.unlimited", "branding", "registration.policies", "roles.custom", "integrations.spotify"], limits: { members: null }, validUntil: "2027-01-07T00:00:00.000Z" };
+const pro: PlanState = { plan: "pro", entitlements: ["members.unlimited", "branding", "registration.policies", "integrations.spotify"], limits: { members: null }, validUntil: "2027-01-07T00:00:00.000Z" };
 const members = Array.from({ length: 10 }, (_, index) => ({ id: `user-${index}`, name: `Person ${index}`, email: `person${index}@example.com`, role: index === 0 ? "owner" : "member" }) as Member);
 
 function renderDialog() {
