@@ -22,6 +22,7 @@ RUN VITE_CLIENT_URL="$VITE_CLIENT_URL" pnpm --filter @workhard/landing build
 FROM nginxinc/nginx-unprivileged:1.29-alpine
 
 COPY --from=build /workspace/apps/landing/dist /usr/share/nginx/html
+COPY THIRD_PARTY_NOTICES.md /usr/share/doc/northstar/THIRD_PARTY_NOTICES.md
 
 EXPOSE 8080
 

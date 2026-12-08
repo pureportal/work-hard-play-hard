@@ -12,7 +12,7 @@
     "test": "vitest run",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build",
+    "desktop:build": "tauri build --config src-tauri/tauri.bundle.conf.json",
     "android:init": "tauri android init --ci --skip-targets-install && node scripts/configure-android.mjs",
     "android:dev": "tauri android dev",
     "android:build": "tauri android build --apk --target aarch64 armv7 x86_64 --ci",

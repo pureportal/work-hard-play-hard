@@ -55,7 +55,8 @@ Open `.env`, replace `POSTGRES_DB_PASSWORD`, and set `NORTHSTAR_PUBLIC_URL` to t
 Start the application:
 
 ```bash
-docker compose up --build --detach --wait
+docker compose pull
+docker compose up --detach --wait
 ```
 
 Open [http://localhost:8080](http://localhost:8080). The first account created on an empty installation becomes the owner.
@@ -65,7 +66,8 @@ Create the first owner account before making a new installation publicly accessi
 To run the optional public landing page as well, enable its Compose profile:
 
 ```bash
-docker compose --profile landing up --build --detach --wait
+docker compose --profile landing pull
+docker compose --profile landing up --detach --wait
 ```
 
 It is available on [http://localhost:8081](http://localhost:8081) by default.
@@ -173,6 +175,8 @@ pnpm build:desktop
 ```
 
 The browser build uses its current origin as the server unless `VITE_SERVER_URL` is set. Installed clients have no default server and ignore that browser setting. They require HTTPS with a trusted certificate and a production server, whose secure session cookies support requests from the app. The server already accepts the Tauri origins. The landing build reads `VITE_CLIENT_URL` for its web link and defaults to `/app/`; its download link points to this repository's latest GitHub release.
+
+Packaging needs `THIRD_PARTY_NOTICES.md` in the repository root, and every package fails without it. Generate it with `pnpm licenses:notices`, which needs `pureportal-kit` checked out next to this repository and `cargo-about`. Container images, desktop bundles and the Android release APK include it.
 
 Desktop packaging builds for the current operating system and requires Rust plus that platform's Tauri system dependencies.
 Native builds use `apps/client/dist-native`, independently of the web build in `apps/client/dist`, and package the optimized game images without their source PNGs. After `pnpm --filter @workhard/client build:native`, set `NORTHSTAR_CLIENT_DIST=apps/client/dist-native` when running `pnpm test:native-client` to check the packaged frontend.

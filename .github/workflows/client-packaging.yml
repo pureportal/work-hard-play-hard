@@ -14,6 +14,7 @@ on:
       - pnpm-workspace.yaml
       - .github/workflows/client-packaging.yml
       - .github/workflows/release.yml
+      - .github/workflows/third-party-notices.yml
       - scripts/validate-release.mjs
       - scripts/create-updater-manifest.mjs
       - scripts/create-updater-manifest.test.mjs
@@ -41,8 +42,14 @@ env:
   ANDROID_NDK_VERSION: 30.0.14904198
 
 jobs:
+  notices:
+    name: Third-party notices
+    uses: ./.github/workflows/third-party-notices.yml
+    secrets: inherit
+
   desktop:
     name: ${{ matrix.name }}
+    needs: notices
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -112,13 +119,18 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
 
+      - name: Download third-party notices
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: third-party-notices
+
       - name: Create test updater signing key
         run: |
           mkdir -p artifacts
           pnpm --filter @workhard/client tauri signer generate --ci --password '' --write-keys ../../artifacts/updater-test.key
 
       - name: Build desktop package
-        run: TAURI_SIGNING_PRIVATE_KEY="$(cat artifacts/updater-test.key)" pnpm --filter @workhard/client tauri build --bundles ${{ matrix.bundle }}
+        run: TAURI_SIGNING_PRIVATE_KEY="$(cat artifacts/updater-test.key)" pnpm --filter @workhard/client desktop:build --bundles ${{ matrix.bundle }}
 
       - name: Upload desktop package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -130,6 +142,7 @@ jobs:
 
   android:
     name: Android test-signed APK
+    needs: notices
     runs-on: ubuntu-24.04
     timeout-minutes: 60
 
@@ -194,6 +207,11 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
+
+      - name: Download third-party notices
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: third-party-notices
 
       - name: Confirm clean Android project
         run: test ! -e apps/client/src-tauri/gen/android

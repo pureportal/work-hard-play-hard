@@ -1,0 +1,68 @@
+name: Third-party notices
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  notices:
+    name: Generate third-party notices
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: app
+
+      - name: Checkout PurePortal kit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: pureportal/pureportal-kit
+          token: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+          path: pureportal-kit
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86
+        with:
+          package_json_file: app/package.json
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install cargo-about
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+
+      - name: Grant PurePortal kit access
+        env:
+          PUREPORTAL_KIT_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+        run: git config --global url."https://x-access-token:${PUREPORTAL_KIT_TOKEN}@github.com/pureportal/".insteadOf "https://github.com/pureportal/"
+
+      - name: Install dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: app
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Generate notices
+        working-directory: app
+        run: pnpm run licenses:notices
+
+      - name: Upload notices
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: third-party-notices
+          path: app/THIRD_PARTY_NOTICES.md
+          if-no-files-found: error
+          retention-days: 7

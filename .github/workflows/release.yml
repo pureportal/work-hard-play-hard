@@ -72,6 +72,7 @@ jobs:
       contents: read
       packages: read
     uses: ./.github/workflows/ci.yml
+    secrets: inherit
     with:
       delivery_gate: true
 
@@ -152,10 +153,15 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
 
+      - name: Download third-party notices
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: third-party-notices
+
       - name: Build desktop package
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: pnpm --filter @workhard/client tauri build --bundles ${{ matrix.bundle }}
+        run: pnpm --filter @workhard/client desktop:build --bundles ${{ matrix.bundle }}
 
       - name: Name macOS updater package
         if: runner.os == 'macOS'
@@ -313,6 +319,11 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
 
+      - name: Download third-party notices
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: third-party-notices
+
       - name: Confirm clean Android project
         run: test ! -e apps/client/src-tauri/gen/android
 
@@ -393,6 +404,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Download third-party notices
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: third-party-notices
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@96fe6ef7f33517b61c61be40b68a1882f3264fb8

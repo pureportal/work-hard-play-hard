@@ -31,6 +31,7 @@ ENV NORTHSTAR_DATA_DIR=/var/lib/northstar
 WORKDIR /workspace/apps/server
 
 COPY --from=build --chown=node:node /opt/server ./
+COPY THIRD_PARTY_NOTICES.md ./
 RUN install -d -o node -g node /var/lib/northstar
 
 USER node

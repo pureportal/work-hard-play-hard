@@ -20,6 +20,8 @@ const kitRepository = `        maven {
                 password = System.getenv("GITHUB_TOKEN") ?: providers.gradleProperty("gpr.key").orNull
             }
         }`;
+const appGradlePath = fileURLToPath(new URL("../src-tauri/gen/android/app/build.gradle.kts", import.meta.url));
+const noticesScript = 'apply(from = "../../../android/third-party-notices.gradle.kts")';
 const manifest = await readFile(manifestPath, "utf8");
 
 if (!manifest.includes(internetPermission)) {
@@ -60,6 +62,10 @@ if (!gradle.includes("pureportal/pureportal-kit")) {
     throw new Error("Generated Android Gradle build does not have the expected allprojects repositories.");
   }
   await writeFile(gradlePath, configuredGradle);
+}
+const appGradle = await readFile(appGradlePath, "utf8");
+if (!appGradle.includes(noticesScript)) {
+  await writeFile(appGradlePath, `${appGradle.trimEnd()}\n${noticesScript}\n`);
 }
 await cp(iconSourcePath, resourcePath, { recursive: true, force: true });
 await copyFile(
