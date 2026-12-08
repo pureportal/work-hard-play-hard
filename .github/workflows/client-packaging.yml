@@ -92,6 +92,11 @@ jobs:
         with:
           workspaces: apps/client/src-tauri -> target
 
+      - name: Grant PurePortal kit access
+        env:
+          PUREPORTAL_KIT_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+        run: git config --global url."https://x-access-token:${PUREPORTAL_KIT_TOKEN}@github.com/pureportal/".insteadOf "https://github.com/pureportal/"
+
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -154,6 +159,11 @@ jobs:
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
           workspaces: apps/client/src-tauri -> target
+
+      - name: Grant PurePortal kit access
+        env:
+          PUREPORTAL_KIT_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+        run: git config --global url."https://x-access-token:${PUREPORTAL_KIT_TOKEN}@github.com/pureportal/".insteadOf "https://github.com/pureportal/"
 
       - name: Set up JDK
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961

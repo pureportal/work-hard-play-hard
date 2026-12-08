@@ -77,6 +77,11 @@ jobs:
         with:
           workspaces: apps/client/src-tauri -> target
 
+      - name: Grant PurePortal kit access
+        env:
+          PUREPORTAL_KIT_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+        run: git config --global url."https://x-access-token:${PUREPORTAL_KIT_TOKEN}@github.com/pureportal/".insteadOf "https://github.com/pureportal/"
+
       - name: Install Tauri system dependencies
         run: |
           sudo apt-get update

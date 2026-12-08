@@ -27,7 +27,7 @@ import type {
 import type { IntentStatus, PlanState } from "@pureportal/billing-react";
 import { resolveServerUrl } from "./server-url";
 import { isNativeClient } from "./native-client";
-import type { HubCheckoutChannel, PlanOffer } from "./billing/billing-channel";
+import type { HubCheckoutChannel, PlanOffer, PlayPurchaseIds } from "./billing/billing-channel";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const PLAN_REQUEST_TIMEOUT_MS = 30_000;
@@ -411,6 +411,15 @@ export async function fetchPlanCheckoutStatus(intentId: string): Promise<IntentS
 
 export async function startPlanRestore(): Promise<{ url: string }> {
   return readResponse(await fetchWithTimeout("/v1/plan/restore", { method: "POST" }, PLAN_REQUEST_TIMEOUT_MS), PAYMENTS_UNAVAILABLE);
+}
+
+export async function fetchPlayPurchaseIds(offerId: string | null): Promise<PlayPurchaseIds> {
+  const response = await fetchWithTimeout("/v1/plan/google-play/purchase-ids", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ offerId }),
+  }, PLAN_REQUEST_TIMEOUT_MS);
+  return readResponse(response, PAYMENTS_UNAVAILABLE);
 }
 
 export async function uploadChatImage(conversationId: string, file: File): Promise<ChatMessage> {

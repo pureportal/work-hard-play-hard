@@ -12,6 +12,14 @@ const requiredPermissions = [
   '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
   '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
 ];
+const gradlePath = fileURLToPath(new URL("../src-tauri/gen/android/build.gradle.kts", import.meta.url));
+const kitRepository = `        maven {
+            url = uri("https://maven.pkg.github.com/pureportal/pureportal-kit")
+            credentials {
+                username = System.getenv("GITHUB_ACTOR") ?: providers.gradleProperty("gpr.user").orNull
+                password = System.getenv("GITHUB_TOKEN") ?: providers.gradleProperty("gpr.key").orNull
+            }
+        }`;
 const manifest = await readFile(manifestPath, "utf8");
 
 if (!manifest.includes(internetPermission)) {
@@ -42,6 +50,17 @@ if (configuredManifest.includes("leanback")) {
   throw new Error("Generated Android manifest still declares Android TV support.");
 }
 await writeFile(manifestPath, configuredManifest);
+const gradle = (await readFile(gradlePath, "utf8")).replace(/\r\n/g, "\n");
+if (!gradle.includes("pureportal/pureportal-kit")) {
+  const configuredGradle = gradle.replace(
+    /(allprojects \{\n\s*repositories \{\n\s*google\(\)\n\s*mavenCentral\(\)\n)/,
+    `$1${kitRepository}\n`,
+  );
+  if (!configuredGradle.includes("pureportal/pureportal-kit")) {
+    throw new Error("Generated Android Gradle build does not have the expected allprojects repositories.");
+  }
+  await writeFile(gradlePath, configuredGradle);
+}
 await cp(iconSourcePath, resourcePath, { recursive: true, force: true });
 await copyFile(
   new URL("../src-tauri/android/MainActivity.kt", import.meta.url),

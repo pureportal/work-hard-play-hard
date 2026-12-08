@@ -192,6 +192,14 @@ pnpm build:android:signed
 
 The required variables are `ANDROID_HOME`, `ANDROID_BUILD_TOOLS_VERSION`, `ANDROID_SIGNING_STORE_FILE`, `ANDROID_SIGNING_STORE_PASSWORD`, `ANDROID_SIGNING_KEY_ALIAS`, and `ANDROID_SIGNING_KEY_PASSWORD`.
 
+The Google Play edition buys Pro through Play for the server it is connected to. Build it with `VITE_BILLING_CHANNEL=google-play` and the `play` Cargo feature:
+
+```bash
+VITE_BILLING_CHANNEL=google-play pnpm --filter @workhard/client tauri android build --aab --features play --ci
+```
+
+Gradle loads the PurePortal Play Billing library from GitHub Packages. Set `GITHUB_ACTOR` and a `GITHUB_TOKEN` with `read:packages`, or `gpr.user` and `gpr.key` in `~/.gradle/gradle.properties`.
+
 ## Project structure
 
 | Path | Responsibility |

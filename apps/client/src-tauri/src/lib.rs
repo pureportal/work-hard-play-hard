@@ -1,5 +1,7 @@
 #[cfg(desktop)]
 mod desktop_updater;
+#[cfg(all(feature = "play", target_os = "android"))]
+mod play_billing;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -11,6 +13,14 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             desktop_updater::update_desktop,
             desktop_updater::cancel_desktop_update
+        ]);
+    #[cfg(all(feature = "play", target_os = "android"))]
+    let builder = builder
+        .plugin(play_billing::plugin())
+        .invoke_handler(tauri::generate_handler![
+            play_billing::play_offers,
+            play_billing::play_purchase,
+            play_billing::play_restore
         ]);
 
     builder
