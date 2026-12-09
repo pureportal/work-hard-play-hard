@@ -594,17 +594,21 @@ export class WorkspaceStore {
     return Boolean(member && this.canManageMembers(userId) && (member.role === "owner" || role !== "admin"));
   }
 
-  canChangeMemberAccess(
-    actorId: string,
-    memberId: string,
-    role: Exclude<MemberRole, "owner">,
-  ): boolean {
+  canManageMember(actorId: string, memberId: string): boolean {
     const actor = this.getMember(actorId);
     const member = this.getMember(memberId);
     if (!actor || !member || actor.id === member.id || member.role === "owner" || !this.canManageMembers(actorId)) {
       return false;
     }
-    return actor.role === "owner" || (member.role !== "admin" && role !== "admin");
+    return actor.role === "owner" || member.role !== "admin";
+  }
+
+  canChangeMemberAccess(
+    actorId: string,
+    memberId: string,
+    role: Exclude<MemberRole, "owner">,
+  ): boolean {
+    return this.canManageMember(actorId, memberId) && (this.getMember(actorId)!.role === "owner" || role !== "admin");
   }
 
   canInspectRoomAccess(userId: string): boolean {

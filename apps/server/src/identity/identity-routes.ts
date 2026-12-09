@@ -42,10 +42,18 @@ export async function registerIdentityRoutes(app: FastifyInstance, options: Iden
     return requested && memberId && store.canChangeMemberAccess(requested.viewer.user.id, memberId, requested.role) ? null : "forbidden";
   };
 
+  const rejectRemoval = async (request: FastifyRequest, userId: string): Promise<string | null> => {
+    const viewer = await viewers.viewer(request);
+    const memberId = await membership.memberId(userId);
+    return viewer && memberId && store.canManageMember(viewer.user.id, memberId) ? null : "forbidden";
+  };
+
   const rejectMembershipChange = async (request: FastifyRequest, path: string): Promise<string | null> => {
     if (request.method === "POST" && INVITATION_PATH.test(path)) return rejectInvitation(request);
-    const member = request.method === "PATCH" ? MEMBER_PATH.exec(path) : null;
-    return member ? rejectRoleChange(request, member[1]!) : null;
+    const member = MEMBER_PATH.exec(path);
+    if (!member) return null;
+    if (request.method === "PATCH") return rejectRoleChange(request, member[1]!);
+    return request.method === "DELETE" ? rejectRemoval(request, member[1]!) : null;
   };
 
   const handleAuth = async (request: FastifyRequest, reply: FastifyReply) => {

@@ -90,8 +90,10 @@ export function createWorkspaceIdentity(options: WorkspaceIdentityOptions): Work
         });
       },
       async userDeleting(user) {
+        if ((await membership.account(user.id))?.role === OWNER_ROLE) return { blockedBy: "owner" };
         await identity.oauth.revokeUser(user.id);
         await removeMember(user.id);
+        return undefined;
       },
       async sessionsRevoked({ userId, reason }) {
         if (!BROWSER_ONLY_REASONS.has(reason)) await identity.oauth.revokeUser(userId);

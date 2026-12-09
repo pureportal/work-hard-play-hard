@@ -181,6 +181,24 @@ describe("invitations", () => {
   });
 });
 
+describe("account deletion", () => {
+  it("keeps the owner account and removes a deleted member from the workspace", async () => {
+    const context = await start(true);
+    const deleteAccount = async (username: string) => context.app.inject({
+      method: "DELETE",
+      url: "/auth/account",
+      headers: authHeaders(await context.signIn(username)),
+    });
+
+    const owner = await deleteAccount("maya");
+    expect(owner.statusCode).toBe(409);
+    expect(owner.json()).toMatchObject({ error: "deletion_blocked", reason: "owner" });
+    expect(context.store.getMember("user-maya")).toBeDefined();
+    expect((await deleteAccount("jonas")).statusCode).toBeLessThan(300);
+    expect(context.store.getMember("user-jonas")).toBeUndefined();
+  });
+});
+
 describe("native app authorization", () => {
   it("grants the app a bearer token through the system browser and revokes it with the password", async () => {
     const context = await start(true);

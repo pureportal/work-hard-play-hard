@@ -368,6 +368,13 @@ describe("application API", () => {
     expect((await changeRole(owner, "user-maya", "member")).statusCode).toBe(403);
     expect(context.store.getMember("user-maya")?.role).toBe("owner");
     expect(await organizationRole(context, "user-jonas")).toBe("admin");
+    const adminRemoval = await context.app.inject({
+      method: "DELETE",
+      url: `/auth/organizations/${organizationId}/members/${await context.identity.membership.userId("user-jonas")}`,
+      headers: authHeaders(adminCookie),
+    });
+    expect(adminRemoval.statusCode).toBe(403);
+    expect(context.store.getMember("user-jonas")?.role).toBe("admin");
   });
 
   it("rejects access changes from ordinary members", async () => {
