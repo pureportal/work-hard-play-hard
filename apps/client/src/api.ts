@@ -1,3 +1,4 @@
+import type { Methods } from "@pureportal/auth-react";
 import type {
   GameGuideState,
   GameGuideStatus,
@@ -50,6 +51,13 @@ export class ApiError extends Error {
   ) {
     super(message);
     this.name = "ApiError";
+  }
+}
+
+export class StepUpRequiredError extends ApiError {
+  constructor(readonly methods: Methods) {
+    super("Confirm it's you, then try again.", 403, "STEP_UP_REQUIRED");
+    this.name = "StepUpRequiredError";
   }
 }
 
@@ -324,7 +332,8 @@ async function readResponse<T>(response: Response, fallback = "Request failed.")
       throw new Error("Server returned an invalid response.");
     }
   }
-  const error = await response.json().catch(() => undefined) as { code?: string; message?: string } | undefined;
+  const error = await response.json().catch(() => undefined) as { code?: string; message?: string; error?: string; methods?: Methods } | undefined;
+  if (error?.error === "step_up_required" && error.methods) throw new StepUpRequiredError(error.methods);
   throw new ApiError(error?.message ?? fallback, response.status, error?.code);
 }
 

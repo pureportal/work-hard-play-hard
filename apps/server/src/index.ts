@@ -11,7 +11,14 @@ const pool = new pg.Pool(readPostgreSqlConnection());
 const { app } = await createApplication({
   logger: true,
   ...(process.env.TRUST_PROXY ? { trustProxy: process.env.TRUST_PROXY } : {}),
-  identity: { pool, secret, previousSecret, mailer: createSmtpMailer(), breachCheck: readBreachCheck() },
+  identity: {
+    pool,
+    secret,
+    previousSecret,
+    mailer: createSmtpMailer(),
+    breachCheck: readBreachCheck(),
+    recoverAccountEmail: process.env.RECOVER_ACCOUNT_EMAIL?.trim() || undefined,
+  },
 });
 
 const close = async (): Promise<void> => {

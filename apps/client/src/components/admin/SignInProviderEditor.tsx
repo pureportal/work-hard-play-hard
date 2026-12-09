@@ -1,7 +1,7 @@
-import { StepUpDialog } from "@pureportal/auth-react";
+import { StepUpDialog, type Methods } from "@pureportal/auth-react";
 import type { CorporateIdentity, SignInConnection, SignInProviderTemplate } from "@workhard/shared";
 import { useEffect, useState } from "react";
-import { ApiError, fetchSignInConnection, removeSignInConnection, saveSignInConnection } from "../../api";
+import { fetchSignInConnection, StepUpRequiredError, removeSignInConnection, saveSignInConnection } from "../../api";
 import { AuthTheme } from "../../identity/AuthTheme";
 import { resolveServerUrl } from "../../server-url";
 
@@ -25,7 +25,7 @@ export function SignInProviderEditor({ identity }: { identity: CorporateIdentity
   const [newAccountRole, setNewAccountRole] = useState<NewAccountRole>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [confirm, setConfirm] = useState<() => Promise<void>>();
+  const [confirm, setConfirm] = useState<{ methods: Methods; operation: () => Promise<void> }>();
 
   const show = (connection: SignInConnection | null) => {
     setSaved(connection);
@@ -50,7 +50,7 @@ export function SignInProviderEditor({ identity }: { identity: CorporateIdentity
       await operation();
       show(await fetchSignInConnection());
     } catch (reason) {
-      if (reason instanceof ApiError && reason.code === "STEP_UP_REQUIRED") setConfirm(() => operation);
+      if (reason instanceof StepUpRequiredError) setConfirm({ methods: reason.methods, operation });
       else setError(reason instanceof Error ? reason.message : "Sign-in settings could not be saved.");
     } finally {
       setBusy(false);
@@ -76,8 +76,8 @@ export function SignInProviderEditor({ identity }: { identity: CorporateIdentity
     </fieldset>
     {error && <p role="alert">{error}</p>}
     {confirm && <AuthTheme identity={identity}>
-      <StepUpDialog methods={{ passkey: true, password: false, email: false }}
-        onVerified={() => { const operation = confirm; setConfirm(undefined); void run(operation); }}
+      <StepUpDialog methods={confirm.methods}
+        onVerified={() => { const { operation } = confirm; setConfirm(undefined); void run(operation); }}
         onCancel={() => setConfirm(undefined)} />
     </AuthTheme>}
   </form>;

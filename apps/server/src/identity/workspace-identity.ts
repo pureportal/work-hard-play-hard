@@ -15,6 +15,7 @@ export interface IdentitySettings {
   previousSecret?: string | undefined;
   mailer: Mailer | null;
   breachCheck: BreachCheck | null;
+  recoverAccountEmail?: string | undefined;
   now?: () => Date;
 }
 

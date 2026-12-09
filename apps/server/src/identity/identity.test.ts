@@ -181,6 +181,18 @@ describe("invitations", () => {
   });
 });
 
+describe("account recovery", () => {
+  it("signs an operator-recovered account into the workspace", async () => {
+    const context = await start(true);
+    const token = await context.identity.identity.auth.issueRecoveryToken("maya@northstar.studio");
+    const recovered = await context.app.inject({ method: "POST", url: "/auth/setup/recover", headers: authHeaders(), payload: { token } });
+    expect(recovered.statusCode).toBe(200);
+    const cookie = recovered.cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+    expect((await context.app.inject({ url: "/v1/bootstrap", headers: { cookie } })).json().currentUserId).toBe("user-maya");
+    expect((await context.app.inject({ method: "POST", url: "/auth/setup/recover", headers: authHeaders(), payload: { token } })).statusCode).toBe(400);
+  });
+});
+
 describe("account deletion", () => {
   it("keeps the owner account and removes a deleted member from the workspace", async () => {
     const context = await start(true);

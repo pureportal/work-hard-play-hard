@@ -12,7 +12,10 @@ import { ServerConnectionForm } from "./ServerConnectionForm";
 import { getServerOrigin } from "../server-url";
 import { hasEntitlement, requestPlanTab, useServerPlan } from "../billing/use-server-plan";
 import { AuthTheme } from "../identity/AuthTheme";
+import { SECURITY_QUERY } from "../identity/IdentityRoutes";
 import { isNativeClient } from "../native-client";
+
+const ownerDeletionBlocked = () => "The server owner's account can't be deleted.";
 
 export function SettingsPanel({ onRescue, connected, members, currentUserId, corporateIdentity, playerSettings, onPlayerChange, onServerSettings, onServerChanged, onSignedOut, onClose }: {
   onRescue: () => void; connected: boolean;
@@ -21,6 +24,7 @@ export function SettingsPanel({ onRescue, connected, members, currentUserId, cor
   onServerChanged?: (() => void) | undefined; onSignedOut: () => void;
 }) {
   const [serverVersion, setServerVersion] = useState<string | null>();
+  const [securityRequested] = useState(() => new URLSearchParams(window.location.search).has(SECURITY_QUERY));
   const { plan } = useServerPlan();
 
   useEffect(() => {
@@ -44,9 +48,9 @@ export function SettingsPanel({ onRescue, connected, members, currentUserId, cor
       </details>}
       {onServerSettings && <button className="secondary-button server-settings-entry" onClick={onServerSettings}><ServerCog size={18} />Server settings</button>}
       <button className="secondary-button" disabled={!connected} onClick={onRescue}>Rescue Me</button>
-      {!isNativeClient() && <details className="settings-section">
+      {!isNativeClient() && <details className="settings-section" open={securityRequested}>
         <summary>Account security</summary>
-        <AuthTheme identity={corporateIdentity}><SecuritySettings onSignedOut={onSignedOut} /></AuthTheme>
+        <AuthTheme identity={corporateIdentity}><SecuritySettings onSignedOut={onSignedOut} deletionBlocked={ownerDeletionBlocked} /></AuthTheme>
       </details>}
       {hasEntitlement(plan, "integrations.spotify")
         ? <SpotifySettings />

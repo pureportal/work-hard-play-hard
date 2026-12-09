@@ -5,6 +5,7 @@ import { FALLING_BLOCKS_DEFINITION_ID, type ClientCommand, type ServerEvent, typ
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import serverPackage from "../package.json" with { type: "json" };
 import { characterAppearanceSchema } from "./avatar/character-schema.js";
+import { ACTION_PAGE_PATH } from "./identity/identity.js";
 import { registerIdentityRoutes } from "./identity/identity-routes.js";
 import { registerSignInConnectionRoutes } from "./identity/sign-in-connection-routes.js";
 import type { Viewer } from "./identity/viewers.js";
@@ -749,6 +750,12 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     }, IDENTITY_MAINTENANCE_MS);
     const setupToken = await identity.auth.issueSetupToken();
     if (setupToken) app.log.warn({ setupToken }, `Create the first owner at ${publicOrigin} with this setup token`);
+    const recoverEmail = options.identity.recoverAccountEmail;
+    if (recoverEmail) {
+      const recoveryToken = await identity.auth.issueRecoveryToken(recoverEmail);
+      if (recoveryToken) app.log.warn(`Sign in as ${recoverEmail} within 24 hours: ${publicOrigin}${ACTION_PAGE_PATH}#action=recover&token=${recoveryToken}`);
+      else app.log.error(`RECOVER_ACCOUNT_EMAIL matches no active account: ${recoverEmail}`);
+    }
   });
 
   app.addHook("onClose", async () => {

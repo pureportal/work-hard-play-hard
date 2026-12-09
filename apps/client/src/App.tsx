@@ -99,7 +99,7 @@ import type { GuideScreen } from "./components/guide/guide-steps";
 import { DeferredContent } from "./components/DeferredContent";
 import { RoomKnockNotice } from "./components/RoomKnockNotice";
 import { IdentityScreen } from "./identity/IdentityScreen";
-import { IdentityRoute, isIdentityRoute, safeReturnTo } from "./identity/IdentityRoutes";
+import { IdentityRoute, isIdentityRoute, safeReturnTo, SECURITY_QUERY } from "./identity/IdentityRoutes";
 import { signOut as endSession } from "./identity/sign-out";
 import { useOrganizationAdmin } from "./identity/useOrganizationAdmin";
 import { ServerScreen } from "./components/ServerScreen";
@@ -503,7 +503,7 @@ export function Workspace({
   const pendingProjectEdit = useRef<string | undefined>(undefined);
   const pendingApprovalSubmission = useRef<string | undefined>(undefined);
   const [floorId, setFloorId] = useState(initialData.members.find((member) => member.id === initialData.currentUserId)?.floorId ?? initialData.floors[0]!.id);
-  const [activePanel, setActivePanel] = useState<WorkspacePanel>(() => ["spotify", "github"].some((key) => new URLSearchParams(window.location.search).has(key)) ? "settings" : window.innerWidth > 980 ? "people" : null);
+  const [activePanel, setActivePanel] = useState<WorkspacePanel>(() => ["spotify", "github", SECURITY_QUERY].some((key) => new URLSearchParams(window.location.search).has(key)) ? "settings" : window.innerWidth > 980 ? "people" : null);
   const [conversationId, setConversationId] = useState(initialData.conversations[0]!.id);
   const [editingTool, setEditingTool] = useState<LayoutTool | null>(null);
   const [editingAssetId, setEditingAssetId] = useState(DEFAULT_ASSET_ID);

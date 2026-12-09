@@ -2,7 +2,7 @@ import type { SignInConnection, SignInProviderTemplate } from "@workhard/shared"
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { clientInfo, toFetchRequest } from "./fetch-bridge.js";
+import { clientInfo, sendFetchResponse, toFetchRequest } from "./fetch-bridge.js";
 import type { Identity } from "./identity.js";
 import type { Viewers } from "./viewers.js";
 
@@ -51,9 +51,8 @@ export function registerSignInConnectionRoutes(app: FastifyInstance, options: Si
     }
     if (!confirm) return null;
     const signedIn = await identity.auth.signedIn(toFetchRequest(request, publicOrigin), clientInfo(request));
-    return signedIn?.stepUpFresh && signedIn.session.amr.includes("hwk")
-      ? null
-      : reply.code(403).send({ code: "STEP_UP_REQUIRED", message: "Confirm with your passkey, then try again." });
+    if (!signedIn) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
+    return signedIn.stepUpFresh ? null : sendFetchResponse(reply, await identity.auth.stepUpRequired(signedIn.user));
   };
 
   app.get("/v1/admin/sign-in-connection", async (request, reply) => {

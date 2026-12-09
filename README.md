@@ -108,6 +108,7 @@ The copied [`.env.example`](.env.example) contains the normal deployment setting
 | `AUTH_SECRET` | Secret for sessions and tokens, at least 32 random bytes. Compose requires this value. |
 | `AUTH_SECRET_PREVIOUS` | Previous `AUTH_SECRET` while rotating it, so existing sessions stay valid. |
 | `PASSWORD_BREACH_CHECK` | Reject passwords found in known breaches; set to `off` on servers without internet access. Defaults to `on`. |
+| `RECOVER_ACCOUNT_EMAIL` | Prints a one-time sign-in link for this account to the server log on start, valid for 24 hours. Use it when an account has lost all sign-in methods, then remove it. |
 | `TRUST_PROXY` | Proxy addresses whose forwarded headers are trusted; defaults to `uniquelocal`. |
 | `SMTP_HOST` | SMTP server hostname. Setting this with `SMTP_FROM` enables email delivery. |
 | `SMTP_PORT` | SMTP server port; defaults to `587`, or `465` when `SMTP_SECURE=true` and the port is empty. |

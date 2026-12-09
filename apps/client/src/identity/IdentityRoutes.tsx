@@ -7,6 +7,7 @@ import { LEGAL_LINKS } from "./legal-links";
 
 export const ACTION_PATH = "/sign-in/action";
 export const CONSENT_PATH = "/sign-in/consent";
+export const SECURITY_QUERY = "security";
 
 export function isIdentityRoute(pathname: string): boolean {
   return pathname === ACTION_PATH || pathname === CONSENT_PATH;
@@ -30,7 +31,7 @@ export function IdentityRoute({ pathname }: { pathname: string }) {
         <section className="auth-card">
           <span className="auth-brand"><BrandMark identity={DEFAULT_CORPORATE_IDENTITY} size={27} /></span>
           <AuthTheme identity={DEFAULT_CORPORATE_IDENTITY}>
-            <AuthActionPage signInUrl="/" legal={LEGAL_LINKS} onSignedIn={() => window.location.assign("/")} onComplete={() => window.location.assign("/")} />
+            <AuthActionPage signInUrl="/" securityUrl={`/?${SECURITY_QUERY}`} legal={LEGAL_LINKS} onSignedIn={() => window.location.assign("/")} onComplete={() => window.location.assign("/")} />
           </AuthTheme>
         </section>
       </div>
