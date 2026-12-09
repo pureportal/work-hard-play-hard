@@ -7,6 +7,7 @@ import { BrandMark } from "../components/BrandMark";
 import { ServerConnectionForm } from "../components/ServerConnectionForm";
 import { isNativeClient } from "../native-client";
 import { AuthTheme } from "./AuthTheme";
+import { safeReturnTo } from "./IdentityRoutes";
 import { signInWithBrowser } from "./native-auth";
 
 interface IdentityScreenProps {
@@ -50,6 +51,7 @@ function NativeSignIn({ corporateIdentity, error: initialError, onSignedIn, onSe
 
 export function IdentityScreen(props: IdentityScreenProps) {
   const { corporateIdentity, setupRequired, onSignedIn } = props;
+  const returnTo = safeReturnTo();
   return (
     <main className={`auth-shell ${corporateIdentity.authenticationLayout}`}>
       <div className="auth-layout">
@@ -61,7 +63,7 @@ export function IdentityScreen(props: IdentityScreenProps) {
           {isNativeClient()
             ? <NativeSignIn {...props} />
             : <AuthTheme identity={corporateIdentity}>
-              {setupRequired ? <SetupScreen onSignedIn={onSignedIn} /> : <SignInScreen onSignedIn={onSignedIn} />}
+              {setupRequired ? <SetupScreen onSignedIn={onSignedIn} /> : <SignInScreen onSignedIn={onSignedIn} {...returnTo ? { returnTo } : {}} />}
             </AuthTheme>}
         </section>
       </div>

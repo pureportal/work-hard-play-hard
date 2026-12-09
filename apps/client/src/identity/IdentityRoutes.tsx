@@ -11,9 +11,14 @@ export function isIdentityRoute(pathname: string): boolean {
   return pathname === ACTION_PATH || pathname === CONSENT_PATH;
 }
 
+const MAX_RETURN_TO_LENGTH = 2048;
+
 export function safeReturnTo(): string | null {
   const value = new URLSearchParams(window.location.search).get("returnTo");
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
+  if (!value?.startsWith("/") || value.length > MAX_RETURN_TO_LENGTH || value.includes("\\")) return null;
+  if ([...value].some((character) => character.charCodeAt(0) < 0x20)) return null;
+  const target = new URL(value, window.location.origin);
+  return target.origin === window.location.origin ? `${target.pathname}${target.search}${target.hash}` : null;
 }
 
 export function IdentityRoute({ pathname }: { pathname: string }) {
