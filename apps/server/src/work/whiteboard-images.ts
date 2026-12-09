@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import sharp, { type OutputInfo } from "sharp";
 import { WHITEBOARD_IMAGE_MAX_BYTES, canUseWorkObject, getAssetDefinition } from "@workhard/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { AuthRateLimiter } from "../auth/rate-limiter.js";
+import { RateLimiter } from "../security/rate-limiter.js";
 import { detectImageMimeType } from "../images/image-input.js";
 import type { WorkspaceStore } from "../store.js";
 import type { WorldRuntime } from "../world/world-runtime.js";
@@ -12,13 +12,13 @@ interface Options {
   database: ApplicationDatabase;
   store: WorkspaceStore;
   runtime: WorldRuntime;
-  authenticate: (request: FastifyRequest) => string | undefined;
+  authenticate: (request: FastifyRequest) => Promise<string | undefined>;
 }
 
 export function registerWhiteboardImageRoutes(app: FastifyInstance, { database, store, runtime, authenticate }: Options) {
-  const limiter = new AuthRateLimiter();
+  const limiter = new RateLimiter();
   app.post<{ Params: { objectId: string } }>("/v1/whiteboards/:objectId/images", async (request, reply) => {
-    const userId = authenticate(request);
+    const userId = await authenticate(request);
     if (!userId) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to upload an image." });
     const object = store.getObject(request.params.objectId);
     const layout = object && store.getLayout(object.floorId);
@@ -55,7 +55,7 @@ export function registerWhiteboardImageRoutes(app: FastifyInstance, { database, 
   });
 
   app.get<{ Params: { imageId: string } }>("/v1/whiteboards/images/:imageId", async (request, reply) => {
-    if (!authenticate(request)) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to view this image." });
+    if (!await authenticate(request)) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to view this image." });
     const { imageId } = request.params;
     if (!/^[a-f0-9]{64}$/.test(imageId)) return reply.code(404).send({ code: "IMAGE_NOT_FOUND", message: "Image not found." });
     const data = await database.readWhiteboardImage(imageId);

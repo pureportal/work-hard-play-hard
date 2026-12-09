@@ -68,7 +68,9 @@ if (!appGradle.includes(noticesScript)) {
   await writeFile(appGradlePath, `${appGradle.trimEnd()}\n${noticesScript}\n`);
 }
 await cp(iconSourcePath, resourcePath, { recursive: true, force: true });
-await copyFile(
-  new URL("../src-tauri/android/MainActivity.kt", import.meta.url),
-  new URL("../src-tauri/gen/android/app/src/main/java/io/pureportal/northstar/MainActivity.kt", import.meta.url),
-);
+for (const source of ["MainActivity.kt", "SecureStorePlugin.kt"]) {
+  await copyFile(
+    new URL(`../src-tauri/android/${source}`, import.meta.url),
+    new URL(`../src-tauri/gen/android/app/src/main/java/io/pureportal/northstar/${source}`, import.meta.url),
+  );
+}

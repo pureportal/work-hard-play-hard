@@ -1,6 +1,6 @@
 import { DEFAULT_CHARACTER_APPEARANCE } from "@workhard/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { acceptInvitation, ApiError, changeMemberAccess, fetchSession, inviteMember, isConnectionError, registerAccount, removeCorporateLogo, requestMagicLink, updateCorporateIdentity, updateRegistrationSettings, uploadCorporateLogo } from "./api";
+import { ApiError, changeMemberAccess, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updateRegistrationSettings, uploadCorporateLogo } from "./api";
 
 let online = true;
 
@@ -18,29 +18,23 @@ afterEach(() => {
 });
 
 describe("client requests", () => {
-  it("reads magic-link availability from the public session", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      user: null,
+  it("reads the signed-in session", async () => {
+    const session = {
       setupRequired: false,
-      registration: { enabled: false, invitationRequired: true },
-      magicLinkEnabled: true,
-      passwordResetEnabled: true,
-      corporateIdentity: {
-        applicationName: "Northstar",
-        primaryColor: "#7357ff",
-        secondaryColor: "#ff7a66",
-        authenticationLayout: "split",
-      },
-    }), {
+      user: { id: "user-one", name: "Person", email: "person@example.com" },
+      member: true,
+      organizationId: "organization-one",
+      corporateIdentity: { applicationName: "Northstar", primaryColor: "#7357ff", secondaryColor: "#ff7a66", authenticationLayout: "split" },
+    };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(session), {
       status: 200,
       headers: { "content-type": "application/json" },
-    })));
+    }));
+    vi.stubGlobal("fetch", fetchMock);
 
-    await expect(fetchSession()).resolves.toMatchObject({
-      user: undefined,
-      magicLinkEnabled: true,
-      passwordResetEnabled: true,
-    });
+    await expect(fetchSession()).resolves.toEqual(session);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/v1/session");
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ credentials: "include" });
   });
 
   it("distinguishes an offline browser from an unreachable server", async () => {
@@ -82,74 +76,6 @@ describe("client requests", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("not json", { status: 200 })));
 
     await expect(fetchSession()).rejects.toThrow("Server returned an invalid response.");
-  });
-
-  it("encodes identifiers used in request paths", async () => {
-    const invitation = {
-      id: "invitation-one",
-      teamId: "team/one",
-      email: "person@example.com",
-      role: "member" as const,
-      status: "pending" as const,
-      expiresAt: "2026-09-09T00:00:00.000Z",
-    };
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(invitation), {
-      status: 201,
-      headers: { "content-type": "application/json" },
-    }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(inviteMember("team/one", invitation.email)).resolves.toEqual(invitation);
-    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/v1/teams/team%2Fone/invitations");
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
-      email: invitation.email,
-      role: "member",
-    });
-  });
-
-  it("keeps invitation tokens in request bodies", async () => {
-    const token = "a".repeat(43);
-    const invitation = {
-      id: "invitation-one",
-      teamId: "team-one",
-      email: "person@example.com",
-      role: "member" as const,
-      status: "accepted" as const,
-      expiresAt: "2026-09-09T00:00:00.000Z",
-    };
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ message: "Check your email." }), {
-        status: 202,
-        headers: { "content-type": "application/json" },
-      }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(invitation), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        user: { id: "user-one", username: "person", email: invitation.email },
-      }), {
-        status: 201,
-        headers: { "content-type": "application/json" },
-      }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    await requestMagicLink(invitation.email, token);
-    await expect(acceptInvitation(token)).resolves.toEqual(invitation);
-    await registerAccount("person", invitation.email, "correct-horse", token);
-
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
-      email: invitation.email,
-      invitationToken: token,
-    });
-    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("/v1/invitations/accept");
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ token });
-    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({
-      username: "person",
-      email: invitation.email,
-      password: "correct-horse",
-      invitationToken: token,
-    });
   });
 
   it("sends the server role when access changes", async () => {

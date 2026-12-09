@@ -12,8 +12,8 @@ afterEach(async () => {
 async function setup(database = new MemoryDatabase()) {
   const context = await createTestApplication({ database, fixture: true, spotifyConfig: null, githubConfig: null });
   contexts.push(context);
-  const session = await context.auth.authenticate("maya", "northstar");
-  return { ...context, database, headers: { cookie: `whph_session=${session!.sessionToken}` } };
+  const session = await context.signIn("maya");
+  return { ...context, database, headers: { cookie: session } };
 }
 
 describe("Game guide state", () => {
@@ -32,10 +32,10 @@ describe("Game guide state", () => {
     contexts.splice(0, 1);
     const restarted = await setup(database);
     expect((await restarted.app.inject({ url: "/v1/me/game-guide", headers: restarted.headers })).json()).toEqual({ status: "completed" });
-  }, 15_000);
+  });
 
   it("requires authentication, rejects invalid state and prevents changing another player", async () => {
-    const { app, auth, database, headers } = await setup();
+    const { app, signIn, database, headers } = await setup();
     expect((await app.inject({ url: "/v1/me/game-guide" })).statusCode).toBe(401);
     expect((await app.inject({ method: "PUT", url: "/v1/me/game-guide", payload: { status: "skipped" } })).statusCode).toBe(401);
     for (const payload of [{ status: "unknown" }, { status: null }, {}, { status: "skipped", userId: "user-leo" }]) {
@@ -43,8 +43,8 @@ describe("Game guide state", () => {
     }
     expect((await app.inject({ method: "PUT", url: "/v1/me/game-guide", headers: { ...headers, origin: "https://attacker.example" }, payload: { status: "skipped" } })).statusCode).toBe(403);
     await app.inject({ method: "PUT", url: "/v1/me/game-guide", headers, payload: { status: "skipped" } });
-    const other = await auth.authenticate("leo", "northstar");
-    const response = await app.inject({ url: "/v1/me/game-guide", headers: { cookie: `whph_session=${other!.sessionToken}` } });
+    const other = await signIn("leo");
+    const response = await app.inject({ url: "/v1/me/game-guide", headers: { cookie: other } });
     expect(response.json()).toEqual({ status: null });
     expect(await database.loadGameGuideStatus("user-maya")).toBe("skipped");
   });

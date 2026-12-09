@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { GITHUB_MAILROOM_VIEWS } from "@workhard/shared";
-import { AuthRateLimiter } from "../auth/rate-limiter.js";
-import { BrowserAuthorization, connectionRequestSchema } from "../auth/browser-authorization.js";
+import { RateLimiter } from "../security/rate-limiter.js";
+import { BrowserAuthorization, connectionRequestSchema } from "../integrations/browser-authorization.js";
 import { GitHubError } from "./github-error.js";
 import { repositoryNameSchema } from "./github-mailroom.js";
 import type { GitHubService } from "./github-service.js";
@@ -16,17 +16,17 @@ export async function registerGitHubRoutes(app: FastifyInstance, options: {
   service: GitHubService;
   clientUrl: string;
   secureCookie: () => boolean;
-  authenticate: (request: FastifyRequest) => { userId: string; sessionToken: string } | undefined;
+  authenticate: (request: FastifyRequest) => Promise<{ userId: string; sessionId: string } | undefined>;
   canOpenTray: (userId: string, objectId: string) => boolean;
 }): Promise<void> {
   const browserAuthorization = new BrowserAuthorization(app, "github");
   await app.register(async (routes) => {
-    const limiter = new AuthRateLimiter();
+    const limiter = new RateLimiter();
     routes.addHook("onRequest", async (request, reply) => {
       reply.header("cache-control", "no-store").header("referrer-policy", "no-referrer");
       if (request.routeOptions.url === "/v1/github/callback"
         && browserAuthorization.has((request.query as { state?: unknown }).state)) return;
-      const session = options.authenticate(request);
+      const session = await options.authenticate(request);
       if (!session) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in and connect GitHub again." });
       if (request.method === "POST" && request.headers["content-type"]?.split(";")[0] !== "application/json") {
         return reply.code(415).send({ code: "JSON_REQUIRED", message: "Send a JSON request." });
@@ -45,13 +45,13 @@ export async function registerGitHubRoutes(app: FastifyInstance, options: {
     });
     const cookie = (value: string, age: number) => `${COOKIE}=${value}; Path=/v1/github/callback; HttpOnly; SameSite=Lax; Max-Age=${age}${options.secureCookie() ? "; Secure" : ""}`;
 
-    routes.get("/v1/github", async (request) => options.service.status(options.authenticate(request)!.userId));
+    routes.get("/v1/github", async (request) => options.service.status((await options.authenticate(request))!.userId));
     routes.post("/v1/github/connect", { logLevel: "silent" }, async (request, reply) => {
-      const session = options.authenticate(request)!;
+      const session = (await options.authenticate(request))!;
       const { native } = connectionRequestSchema.parse(request.body);
-      const result = options.service.beginConnection(session.userId, session.sessionToken);
+      const result = options.service.beginConnection(session.userId, session.sessionId);
       if (native) return { url: browserAuthorization.begin(result, session,
-        () => options.authenticate(request)?.sessionToken === session.sessionToken) };
+        async () => (await options.authenticate(request))?.sessionId === session.sessionId) };
       reply.header("set-cookie", cookie(result.state, 600));
       return { url: result.url };
     });
@@ -61,14 +61,14 @@ export async function registerGitHubRoutes(app: FastifyInstance, options: {
       try {
         const query = callbackSchema.parse(request.query);
         const stateCookie = request.headers.cookie?.split(";").map((value) => value.trim()).find((value) => value.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
-        const browser = native ? browserAuthorization.consume(query.state, stateCookie) : undefined;
-        const session = browser ? browser.session : options.authenticate(request)!;
-        const verifier = options.service.authorization.consume(query.state, stateCookie, session.userId, session.sessionToken);
+        const browser = native ? await browserAuthorization.consume(query.state, stateCookie) : undefined;
+        const session = browser ? browser.session : (await options.authenticate(request))!;
+        const verifier = options.service.authorization.consume(query.state, stateCookie, session.userId, session.sessionId);
         if (query.error === "access_denied") returnUrl.searchParams.set("github", "cancelled");
         else {
           if (!query.code || query.error) throw new GitHubError("GITHUB_AUTH_FAILED", "GitHub could not connect.", 400);
           await options.service.completeConnection(session.userId, query.code, verifier,
-            browser ? browser.isActive : () => options.authenticate(request)?.sessionToken === session.sessionToken);
+            browser ? browser.isActive : async () => (await options.authenticate(request))?.sessionId === session.sessionId);
           returnUrl.searchParams.set("github", "connected");
         }
       } catch {
@@ -80,22 +80,22 @@ export async function registerGitHubRoutes(app: FastifyInstance, options: {
         : "GitHub was not connected. Return to the app to try again.");
       return reply.redirect(returnUrl.toString());
     });
-    routes.delete("/v1/github", async (request) => options.service.disconnect(options.authenticate(request)!.userId));
+    routes.delete("/v1/github", async (request) => options.service.disconnect((await options.authenticate(request))!.userId));
     routes.get("/v1/github/repositories", { logLevel: "silent" }, async (request) => {
       const { page } = repositoriesSchema.parse(request.query);
-      const session = options.authenticate(request)!;
+      const session = (await options.authenticate(request))!;
       const result = await options.service.repositories(session.userId, page);
-      if (options.authenticate(request)?.sessionToken !== session.sessionToken) throw new GitHubError("AUTH_REQUIRED", "Sign in again.", 401);
+      if ((await options.authenticate(request))?.sessionId !== session.sessionId) throw new GitHubError("AUTH_REQUIRED", "Sign in again.", 401);
       return result;
     });
     routes.get<{ Params: { objectId: string } }>("/v1/github/trays/:objectId", { logLevel: "silent" }, async (request) => {
-      const session = options.authenticate(request)!;
-      const canOpen = () => options.authenticate(request)?.sessionToken === session.sessionToken
+      const session = (await options.authenticate(request))!;
+      const canOpen = async () => (await options.authenticate(request))?.sessionId === session.sessionId
         && options.canOpenTray(session.userId, request.params.objectId);
-      if (!canOpen()) throw new GitHubError("GITHUB_TRAY_UNAVAILABLE", "Move closer to the PR tray to open it.", 403);
+      if (!await canOpen()) throw new GitHubError("GITHUB_TRAY_UNAVAILABLE", "Move closer to the PR tray to open it.", 403);
       const { repository, view, cursor } = mailroomSchema.parse(request.query);
       const result = await options.service.mailroom(session.userId, repository, view, cursor);
-      if (!canOpen()) throw new GitHubError("GITHUB_TRAY_UNAVAILABLE", "Move closer to the PR tray to open it.", 403);
+      if (!await canOpen()) throw new GitHubError("GITHUB_TRAY_UNAVAILABLE", "Move closer to the PR tray to open it.", 403);
       return result;
     });
   });

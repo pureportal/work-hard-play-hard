@@ -10,7 +10,6 @@ import type {
 } from "../branding/branding-logo-record.js";
 import type {
   ApplicationDatabase,
-  AuthPersistenceState,
   WorkspacePersistenceState,
 } from "./application-database.js";
 
@@ -103,7 +102,6 @@ export class MemoryDatabase implements ApplicationDatabase {
     this.spotifyConnections.delete(userId);
   }
   private workspaceState: WorkspacePersistenceState | undefined;
-  private authState: AuthPersistenceState | undefined;
   private brandingLogo: StoredBrandingLogo | undefined;
 
   async isHealthy(): Promise<boolean> {
@@ -126,14 +124,6 @@ export class MemoryDatabase implements ApplicationDatabase {
       if (this.whiteboardImages.has(reference.imageId)) this.whiteboardReferences.set(JSON.stringify([reference.imageId, reference.objectId]), { ...reference, expiresAt: null });
     }
     await this.cleanupWhiteboardImages();
-  }
-
-  async loadAuthState(): Promise<AuthPersistenceState | undefined> {
-    return this.authState ? structuredClone(this.authState) : undefined;
-  }
-
-  async saveAuthState(state: AuthPersistenceState): Promise<void> {
-    this.authState = structuredClone(state);
   }
 
   async getBrandingLogoReference(): Promise<BrandingLogoReference | undefined> {
@@ -166,7 +156,6 @@ export class MemoryDatabase implements ApplicationDatabase {
     this.whiteboardReferences.clear();
     this.spotifyConnections.clear();
     this.workspaceState = undefined;
-    this.authState = undefined;
     this.brandingLogo = undefined;
   }
 

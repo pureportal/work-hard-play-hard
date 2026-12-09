@@ -17,7 +17,7 @@ export const spotifyAppSettingsSchema = z.object({
 
 export function registerSpotifyAdminRoutes(app: FastifyInstance, options: {
   store: WorkspaceStore; spotify: SpotifyService; encryptionKey: Buffer | undefined; enabled: () => boolean;
-  authenticate: (request: FastifyRequest) => string | undefined; persist: () => Promise<void>;
+  authenticate: (request: FastifyRequest) => Promise<string | undefined>; persist: () => Promise<void>;
 }): void {
   const view = () => ({ ...(options.store.getSpotifyAppSettings() ?? { clientId: "", redirectUri: "" }), encryptionReady: Boolean(options.encryptionKey) });
   let updating = false;
@@ -25,7 +25,7 @@ export function registerSpotifyAdminRoutes(app: FastifyInstance, options: {
   app.register(async (routes) => {
     routes.addHook("onRequest", async (request, reply) => {
       reply.header("cache-control", "no-store");
-      const userId = options.authenticate(request);
+      const userId = await options.authenticate(request);
       if (!userId) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
       if (!options.store.canManageGlobalSettings(userId)) return reply.code(403).send({ code: "FORBIDDEN", message: "Server administrator access is required." });
     });

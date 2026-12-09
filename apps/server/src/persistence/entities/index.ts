@@ -1,4 +1,4 @@
-import { authAccountSchema, authSessionSchema, magicLinkSchema, passwordResetSchema, registrationLinkSchema } from "./auth-entities.js";
+import { memberAccountSchema } from "./member-account-entity.js";
 import { brandingLogoSchema } from "./branding-logo-entity.js";
 import { chatImageSchema } from "./chat-image-entity.js";
 import { spotifyConnectionSchema } from "./spotify-entity.js";
@@ -14,7 +14,6 @@ import {
   economyAccountSchema,
   floorLayoutSchema,
   gameScoreSchema,
-  invitationSchema,
   meetingParticipantSchema,
   meetingSchema,
   memberSchema,
@@ -25,11 +24,7 @@ import {
 } from "./workspace-entities.js";
 
 export const databaseEntities = [
-  authAccountSchema,
-  authSessionSchema,
-  magicLinkSchema,
-  passwordResetSchema,
-  registrationLinkSchema,
+  memberAccountSchema,
   brandingLogoSchema,
   chatImageSchema,
   whiteboardImageSchema,
@@ -42,7 +37,6 @@ export const databaseEntities = [
   conversationSchema,
   conversationParticipantSchema,
   chatMessageSchema,
-  invitationSchema,
   meetingSchema,
   meetingParticipantSchema,
   gameScoreSchema,
@@ -55,6 +49,6 @@ export const databaseEntities = [
   worldPlayerSchema,
 ];
 
-export * from "./auth-entities.js";
+export * from "./member-account-entity.js";
 export * from "./branding-logo-entity.js";
 export * from "./workspace-entities.js";

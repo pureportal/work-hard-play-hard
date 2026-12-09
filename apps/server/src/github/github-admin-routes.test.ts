@@ -21,8 +21,8 @@ async function setup(configured = true) {
   applications.push(context);
   const sessions = new Map<string, string>();
   const headers = async (name = "maya") => {
-    if (!sessions.has(name)) sessions.set(name, (await context.auth.authenticate(name, "northstar"))!.sessionToken);
-    return { cookie: `whph_session=${sessions.get(name)}` };
+    if (!sessions.has(name)) sessions.set(name, await context.signIn(name));
+    return { cookie: sessions.get(name)! };
   };
   return { ...context, database, fetcher, headers };
 }

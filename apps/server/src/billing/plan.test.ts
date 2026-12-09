@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createTestApplication } from "../testing/application.js";
 import { createTestBilling, memoryLicenceStorage, signTestLicence } from "../testing/billing.js";
+import { authHeaders, signInWithPasskey } from "../testing/identity.js";
 
 type TestApplication = Awaited<ReturnType<typeof createTestApplication>>;
 
@@ -19,16 +20,23 @@ async function start(options: Parameters<typeof createTestApplication>[0]): Prom
   return context;
 }
 
-async function signIn(context: TestApplication, identifier = "maya"): Promise<string> {
-  const response = await context.app.inject({ method: "POST", url: "/v1/auth/login", payload: { identifier, password: "northstar" } });
-  expect(response.statusCode).toBe(200);
-  const header = response.headers["set-cookie"];
-  return (Array.isArray(header) ? header[0]! : header!).split(";", 1)[0]!;
+function signIn(context: TestApplication, identifier = "maya"): Promise<string> {
+  return context.signIn(identifier);
 }
 
-function invite(context: TestApplication, cookie: string, email: string) {
-  const teamId = context.store.getBootstrap(context.store.getMembers()[0]!.id).team.id;
-  return context.app.inject({ method: "POST", url: `/v1/teams/${teamId}/invitations`, headers: { cookie }, payload: { email, role: "member" } });
+async function invite(context: TestApplication, cookie: string, email: string) {
+  const { organizationId } = (await context.app.inject({ url: "/v1/session", headers: { cookie } })).json();
+  return context.app.inject({
+    method: "POST",
+    url: `/auth/organizations/${organizationId}/invitations`,
+    headers: authHeaders(cookie),
+    payload: { email, role: "member" },
+  });
+}
+
+async function invitedEmails(context: TestApplication): Promise<string[]> {
+  const { rows } = await context.identity.identity.auth.context.pool.query<{ email: string }>("select email from organization_invitations");
+  return rows.map((row) => row.email);
 }
 
 function fakeHub(options: { intentStatus: "open" | "completed" }) {
@@ -70,7 +78,7 @@ describe("Northstar plan", () => {
 
     const invited = await invite(context, cookie, "new@example.com");
     expect(invited.statusCode).toBe(403);
-    expect(invited.json().code).toBe("MEMBER_LIMIT_REACHED");
+    expect(invited.json().error).toBe("member_limit_reached");
     for (const [url, payload] of [["/v1/admin/corporate-identity", identity], ["/v1/admin/registration-settings", registration], ["/v1/admin/spotify", { clientId: "", redirectUri: "" }]] as const) {
       const response = await context.app.inject({ method: "PUT", url, headers: { cookie }, payload });
       expect(response.statusCode, url).toBe(403);
@@ -80,7 +88,7 @@ describe("Northstar plan", () => {
 
   it("unlocks members and settings with Pro", async () => {
     const context = await start({ billing: await createTestBilling({ plan: "pro" }) });
-    const cookie = await signIn(context);
+    const cookie = await signInWithPasskey(context.app, await signIn(context));
 
     expect((await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json()).toMatchObject({ plan: "pro", limits: { members: null } });
     expect((await invite(context, cookie, "new@example.com")).statusCode).toBe(201);
@@ -91,7 +99,7 @@ describe("Northstar plan", () => {
   it("falls back to Free with the office data intact when the licence expires", async () => {
     const database = new MemoryDatabase();
     const pro = await start({ database, billing: await createTestBilling({ plan: "pro" }) });
-    const proCookie = await signIn(pro);
+    const proCookie = await signInWithPasskey(pro.app, await signIn(pro, "leo"));
     expect((await pro.app.inject({ method: "PUT", url: "/v1/admin/corporate-identity", headers: { cookie: proCookie }, payload: identity })).statusCode).toBe(200);
     expect((await invite(pro, proCookie, "new@example.com")).statusCode).toBe(201);
     await pro.app.close();
@@ -101,8 +109,8 @@ describe("Northstar plan", () => {
     const cookie = await signIn(expired);
 
     expect((await expired.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json().plan).toBe("free");
-    expect((await expired.app.inject({ method: "GET", url: "/v1/auth/session" })).json().corporateIdentity).toMatchObject(identity);
-    expect(expired.store.getBootstrap(expired.store.getMembers()[0]!.id).invitations.some((invitation) => invitation.email === "new@example.com")).toBe(true);
+    expect((await expired.app.inject({ method: "GET", url: "/v1/session" })).json().corporateIdentity).toMatchObject(identity);
+    expect(await invitedEmails(expired)).toContain("new@example.com");
     expect((await expired.app.inject({ method: "PUT", url: "/v1/admin/corporate-identity", headers: { cookie }, payload: identity })).json().code).toBe("UPGRADE_REQUIRED");
   });
 
@@ -123,7 +131,8 @@ describe("Northstar plan", () => {
 
     expect(storage.value).toMatchObject({ holderId: "hld_new", credential: "credential-2" });
     expect((await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json().plan).toBe("pro");
-    expect((await invite(context, cookie, "new@example.com")).statusCode).toBe(201);
+    const admin = await signInWithPasskey(context.app, cookie);
+    expect((await invite(context, admin, "new@example.com")).statusCode).toBe(201);
   });
 
   it("reports an unavailable hub only where a purchase is attempted", async () => {

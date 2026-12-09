@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ServerCog } from "lucide-react";
-import type { Member, PlayerKidnappingSettings } from "@workhard/shared";
+import { SecuritySettings } from "@pureportal/auth-react";
+import type { CorporateIdentity, Member, PlayerKidnappingSettings } from "@workhard/shared";
 import { version as clientVersion } from "../../package.json";
 import { fetchServerVersion } from "../api";
 import { SurfaceHeader } from "./SurfaceHeader";
@@ -10,12 +11,14 @@ import { PolicyEditor } from "./PolicyEditor";
 import { ServerConnectionForm } from "./ServerConnectionForm";
 import { getServerOrigin } from "../server-url";
 import { hasEntitlement, requestPlanTab, useServerPlan } from "../billing/use-server-plan";
+import { AuthTheme } from "../identity/AuthTheme";
+import { isNativeClient } from "../native-client";
 
-export function SettingsPanel({ onRescue, connected, members, currentUserId, playerSettings, onPlayerChange, onServerSettings, onServerChanged, onClose }: {
+export function SettingsPanel({ onRescue, connected, members, currentUserId, corporateIdentity, playerSettings, onPlayerChange, onServerSettings, onServerChanged, onSignedOut, onClose }: {
   onRescue: () => void; connected: boolean;
-  members: Member[]; currentUserId: string; playerSettings: PlayerKidnappingSettings;
+  members: Member[]; currentUserId: string; corporateIdentity: CorporateIdentity; playerSettings: PlayerKidnappingSettings;
   onPlayerChange: (settings: PlayerKidnappingSettings) => void; onServerSettings?: (() => void) | undefined; onClose: () => void;
-  onServerChanged?: (() => void) | undefined;
+  onServerChanged?: (() => void) | undefined; onSignedOut: () => void;
 }) {
   const [serverVersion, setServerVersion] = useState<string | null>();
   const { plan } = useServerPlan();
@@ -41,6 +44,10 @@ export function SettingsPanel({ onRescue, connected, members, currentUserId, pla
       </details>}
       {onServerSettings && <button className="secondary-button server-settings-entry" onClick={onServerSettings}><ServerCog size={18} />Server settings</button>}
       <button className="secondary-button" disabled={!connected} onClick={onRescue}>Rescue Me</button>
+      {!isNativeClient() && <details className="settings-section">
+        <summary>Account security</summary>
+        <AuthTheme identity={corporateIdentity}><SecuritySettings onSignedOut={onSignedOut} /></AuthTheme>
+      </details>}
       {hasEntitlement(plan, "integrations.spotify")
         ? <SpotifySettings />
         : plan && onServerSettings && <section className="settings-section" aria-label="Spotify"><h3>Spotify</h3>

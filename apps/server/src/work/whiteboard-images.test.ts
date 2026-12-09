@@ -11,9 +11,7 @@ afterEach(async () => {
 async function fixture() {
   const context = await createTestApplication({ database: new MemoryDatabase(), fixture: true });
   applications.push(context);
-  const login = await context.app.inject({ method: "POST", url: "/v1/auth/login", payload: { identifier: "maya", password: "northstar" } });
-  expect(login.statusCode).toBe(200);
-  const cookie = login.cookies.map((value) => `${value.name}=${value.value}`).join("; ");
+  const cookie = await context.signIn("maya");
   const board = context.store.getObject("object-daily-board")!;
   const layout = context.store.getLayout(board.floorId)!;
   context.store.replaceLayout({ ...layout, revision: layout.revision + 1, rooms: [], walls: [], openings: [], objects: [board] });

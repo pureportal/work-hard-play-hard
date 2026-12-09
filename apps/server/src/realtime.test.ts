@@ -2,12 +2,13 @@ import type { AddressInfo } from "node:net";
 import { FALLING_BLOCKS_DEFINITION_ID, type ServerEvent } from "@workhard/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
-import type { ApplicationContext } from "./app.js";
+import { authHeaders, TEST_ORIGIN } from "./testing/identity.js";
 import { createTestApplication, populateTestWorkspace } from "./testing/application.js";
 import { MemoryDatabase } from "./persistence/memory-database.js";
 import { PublicEconomyStore } from "./economy/public-economy-store.js";
 
-const applications: ApplicationContext[] = [];
+type TestApplication = Awaited<ReturnType<typeof createTestApplication>>;
+const applications: TestApplication[] = [];
 const sockets: WebSocket[] = [];
 
 afterEach(async () => {
@@ -216,15 +217,16 @@ describe("realtime transport", () => {
 
     const logout = await context.app.inject({
       method: "POST",
-      url: "/v1/auth/logout",
-      headers: { cookie },
+      url: "/auth/sign-out",
+      headers: authHeaders(cookie),
+      payload: {},
     });
 
-    expect(logout.statusCode).toBe(200);
-    await expect(Promise.all(closed)).resolves.toEqual([1000, 1000]);
+    expect(logout.statusCode).toBe(204);
+    await expect(Promise.all(closed)).resolves.toEqual([4_401, 4_401]);
   });
 
-  it("closes every session's realtime connection when the password is reset", async () => {
+  it("closes other sessions' realtime connections when the password changes", async () => {
     const context = await listeningApplication();
     const firstCookie = await loginCookie(context);
     const secondCookie = await loginCookie(context);
@@ -234,13 +236,18 @@ describe("realtime transport", () => {
       waitForEvent(firstSocket, (event) => event.type === "session.synced"),
       waitForEvent(secondSocket, (event) => event.type === "session.synced"),
     ]);
-    const closed = [firstSocket, secondSocket].map((socket) => new Promise<number>((resolve) => {
-      socket.once("close", (code) => resolve(code));
-    }));
-    const reset = await context.auth.createPasswordReset("maya@northstar.studio");
-    const response = await context.app.inject({ method: "POST", url: "/v1/auth/reset-password", payload: { token: reset!.token, password: "new-password" } });
-    expect(response.statusCode).toBe(200);
-    await expect(Promise.all(closed)).resolves.toEqual([4_401, 4_401]);
+    const closed = new Promise<number>((resolve) => {
+      secondSocket.once("close", (code) => resolve(code));
+    });
+    const response = await context.app.inject({
+      method: "PUT",
+      url: "/auth/password",
+      headers: authHeaders(firstCookie),
+      payload: { password: "a different long passphrase" },
+    });
+    expect(response.statusCode).toBe(204);
+    await expect(closed).resolves.toBe(4_401);
+    expect(firstSocket.readyState).toBe(WebSocket.OPEN);
   });
 
   it("starts and records one Falling Blocks round for players gathered over realtime", async () => {
@@ -311,33 +318,23 @@ describe("realtime transport", () => {
   });
 });
 
-async function listeningApplication(database = new MemoryDatabase()): Promise<ApplicationContext> {
+async function listeningApplication(database = new MemoryDatabase()): Promise<TestApplication> {
   const context = await createTestApplication({ database, fixture: true });
   applications.push(context);
   await context.app.listen({ host: "127.0.0.1", port: 0 });
   return context;
 }
 
-async function loginCookie(context: ApplicationContext, identifier = "maya"): Promise<string> {
-  const response = await context.app.inject({
-    method: "POST",
-    url: "/v1/auth/login",
-    payload: { identifier, password: "northstar" },
-  });
-  const header = response.headers["set-cookie"];
-  const source = Array.isArray(header) ? header[0] : header;
-  if (!source) {
-    throw new Error("Session cookie is missing");
-  }
-  return source.split(";", 1)[0]!;
+async function loginCookie(context: TestApplication, identifier = "maya"): Promise<string> {
+  return context.signIn(identifier);
 }
 
-function connect(context: ApplicationContext, cookie?: string): WebSocket {
+function connect(context: TestApplication, cookie?: string): WebSocket {
   const address = context.app.server.address() as AddressInfo;
   const socket = new WebSocket(
     `ws://127.0.0.1:${address.port}/v1/realtime?floorId=floor-studio`,
     {
-      origin: "http://127.0.0.1:5173",
+      origin: TEST_ORIGIN,
       ...(cookie ? { headers: { cookie } } : {}),
     },
   );

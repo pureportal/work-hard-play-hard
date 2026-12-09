@@ -83,7 +83,7 @@ describe("GitHub credentials and failures", () => {
     let resolveToken!: (response: Response) => void;
     fetcher.mockImplementationOnce(() => new Promise((resolve) => { resolveToken = resolve; }));
     service.beginConnection("user-maya", "session");
-    const connection = service.completeConnection("user-maya", "code", "verifier", () => true);
+    const connection = service.completeConnection("user-maya", "code", "verifier", async () => true);
     const rejected = expect(connection).rejects.toMatchObject({ code: "GITHUB_CANCELLED" });
     await vi.waitFor(() => expect(resolveToken).toBeTypeOf("function"));
     const disconnect = service.disconnect("user-maya");
@@ -107,9 +107,9 @@ describe("GitHub credentials and failures", () => {
     const { service, fetcher, database } = await setup();
     service.beginConnection("user-maya", "session");
     fetcher.mockResolvedValueOnce(Response.json({ access_token: "gho_broad", token_type: "bearer", scope: "repo" }));
-    await expect(service.completeConnection("user-maya", "code", "verifier", () => true)).rejects.toMatchObject({ code: "GITHUB_APP_REQUIRED" });
+    await expect(service.completeConnection("user-maya", "code", "verifier", async () => true)).rejects.toMatchObject({ code: "GITHUB_APP_REQUIRED" });
     vi.spyOn(database, "saveGitHubConnection").mockRejectedValueOnce(new Error("storage failed"));
-    await expect(service.completeConnection("user-maya", "code", "verifier", () => true)).rejects.toThrow("storage failed");
+    await expect(service.completeConnection("user-maya", "code", "verifier", async () => true)).rejects.toThrow("storage failed");
     expect((await database.loadGitHubConnections())[0]!.encryptedTokens).not.toBeNull();
   });
 
@@ -133,7 +133,7 @@ describe("GitHub credentials and failures", () => {
     let resolveToken!: (response: Response) => void;
     fetcher.mockImplementationOnce(() => new Promise((resolve) => { resolveToken = resolve; }));
     service.beginConnection("user-maya", "session");
-    const connection = service.completeConnection("user-maya", "code", "verifier", () => true);
+    const connection = service.completeConnection("user-maya", "code", "verifier", async () => true);
     const connectionRejected = expect(connection).rejects.toMatchObject({ code: "GITHUB_CANCELLED" });
     await vi.waitFor(() => expect(resolveToken).toBeTypeOf("function"));
     const disabling = service.configure(undefined);
@@ -161,7 +161,7 @@ describe("GitHub credentials and failures", () => {
     const { service, database } = await setup();
     const before = await database.loadGitHubConnections();
     service.beginConnection("user-maya", "session");
-    await expect(service.completeConnection("user-maya", "code", "verifier", () => false)).rejects.toMatchObject({ code: "GITHUB_CANCELLED" });
+    await expect(service.completeConnection("user-maya", "code", "verifier", async () => false)).rejects.toMatchObject({ code: "GITHUB_CANCELLED" });
     expect(await database.loadGitHubConnections()).toEqual(before);
     const expired = await setup(true);
     expired.fetcher.mockResolvedValueOnce(Response.json({ error: "bad_refresh_token" }));

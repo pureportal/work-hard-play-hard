@@ -12,10 +12,8 @@ import type {
 } from "../branding/branding-logo-record.js";
 import type {
   ApplicationDatabase,
-  AuthPersistenceState,
   WorkspacePersistenceState,
 } from "./application-database.js";
-import { PostgreSqlAuthRepository } from "./postgresql-auth-repository.js";
 import { PostgreSqlBrandingLogoRepository } from "./postgresql-branding-logo-repository.js";
 import { createDatabaseConfig, type PostgreSqlEnvironment } from "./database-config.js";
 import { PostgreSqlWorkspaceRepository } from "./postgresql-workspace-repository.js";
@@ -87,12 +85,10 @@ export class PostgreSqlDatabase implements ApplicationDatabase {
   async removeSpotifyConnection(userId: string): Promise<void> {
     await this.orm.em.fork().nativeDelete(SpotifyConnectionEntity, { userId });
   }
-  private readonly authRepository: PostgreSqlAuthRepository;
   private readonly brandingLogoRepository: PostgreSqlBrandingLogoRepository;
   private readonly workspaceRepository: PostgreSqlWorkspaceRepository;
 
   private constructor(private readonly orm: MikroORM) {
-    this.authRepository = new PostgreSqlAuthRepository(orm);
     this.brandingLogoRepository = new PostgreSqlBrandingLogoRepository(orm);
     this.workspaceRepository = new PostgreSqlWorkspaceRepository(orm);
   }
@@ -120,14 +116,6 @@ export class PostgreSqlDatabase implements ApplicationDatabase {
     return this.workspaceRepository.save(state);
   }
 
-  loadAuthState(): Promise<AuthPersistenceState | undefined> {
-    return this.authRepository.load();
-  }
-
-  saveAuthState(state: AuthPersistenceState): Promise<void> {
-    return this.authRepository.save(state);
-  }
-
   getBrandingLogoReference(): Promise<BrandingLogoReference | undefined> {
     return this.brandingLogoRepository.getReference();
   }
@@ -152,7 +140,6 @@ export class PostgreSqlDatabase implements ApplicationDatabase {
       await entityManager.nativeDelete(WhiteboardImageEntity, {});
       await entityManager.nativeDelete(SpotifyConnectionEntity, {});
       await this.brandingLogoRepository.clear(entityManager);
-      await this.authRepository.clear(entityManager);
       await this.workspaceRepository.clear(entityManager);
     });
   }

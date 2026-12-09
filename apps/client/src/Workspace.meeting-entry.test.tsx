@@ -121,7 +121,6 @@ const workspace: BootstrapData = {
   economy,
   gameSettings: createTestGameSettings(),
   kidnapping: createTestKidnappingConfiguration(),
-  invitations: [],
   meetings: [meeting],
   conversations: [
     { id: "team-chat", name: "Team", type: "team", unread: 0 },
@@ -215,7 +214,7 @@ describe("meeting area entry", () => {
     layout.rooms[0]!.meetingRoom = true;
     act(() => {
       realtime.handler!({ type: "layout.updated", layout });
-      realtime.handler!({ type: "workspace.access_updated", access: { meetings: [roomMeeting], conversations: data.conversations, messages: [], invitations: [] } });
+      realtime.handler!({ type: "workspace.access_updated", access: { meetings: [roomMeeting], conversations: data.conversations, messages: [] } });
     });
     fireEvent.click(screen.getByRole("button", { name: "Open Small" }));
     expect(realtime.send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "meeting.join", meetingId: roomMeeting.id }));

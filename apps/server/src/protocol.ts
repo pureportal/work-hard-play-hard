@@ -256,19 +256,6 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("chess.draw_respond"), requestId, matchId: chessMatchId, accept: z.boolean() }).strict(),
 ]);
 
-const emailAddressSchema = z.string().trim().max(254).pipe(z.email());
-
-export const invitationBodySchema = z.object({
-  email: emailAddressSchema,
-  role: z.enum(["admin", "member", "guest"]).default("member"),
-}).strict();
-
-const invitationTokenSchema = z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/);
-
-export const invitationAcceptBodySchema = z.object({
-  token: invitationTokenSchema,
-}).strict();
-
 export const memberAccessBodySchema = z.object({
   role: z.enum(["admin", "member", "guest"]),
 }).strict();
@@ -297,42 +284,4 @@ export const corporateIdentityBodySchema = z.object({
 
 export const directConversationBodySchema = z.object({
   targetUserId: z.string().min(1).max(100),
-}).strict();
-
-const usernameSchema = z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9._-]+$/);
-const passwordSchema = z.string().min(8).max(128);
-
-export const registerBodySchema = z.object({
-  username: usernameSchema,
-  email: emailAddressSchema,
-  password: passwordSchema,
-  invitationToken: invitationTokenSchema.optional(),
-}).strict();
-
-export const registrationRequirementsBodySchema = z.object({
-  email: emailAddressSchema,
-}).strict();
-
-export const loginBodySchema = z.object({
-  identifier: z.string().trim().min(1).max(254),
-  password: z.string().min(1).max(128),
-}).strict();
-
-export const magicLinkRequestBodySchema = z.object({
-  email: emailAddressSchema,
-  invitationToken: invitationTokenSchema.optional(),
-}).strict();
-
-export const magicLinkVerifyBodySchema = z.object({
-  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-}).strict();
-
-export const passwordResetRequestBodySchema = z.object({
-  email: emailAddressSchema,
-  invitationToken: invitationTokenSchema.optional(),
-}).strict();
-
-export const passwordResetBodySchema = z.object({
-  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  password: passwordSchema,
 }).strict();

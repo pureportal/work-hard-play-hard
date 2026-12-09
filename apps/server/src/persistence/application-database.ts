@@ -1,4 +1,4 @@
-import type { AuthUser, GameGuideStatus, WorldPlayer } from "@workhard/shared";
+import type { GameGuideStatus, WorldPlayer } from "@workhard/shared";
 import type { SpotifyConnectionRecord } from "../spotify/spotify-record.js";
 import type { GitHubConnectionRecord } from "../github/github-record.js";
 import type {
@@ -8,33 +8,6 @@ import type {
 } from "../branding/branding-logo-record.js";
 import type { MutableStoreState } from "../store.js";
 import type { WhiteboardImageWrite } from "../work/whiteboard-image-record.js";
-
-export interface PersistedAuthAccount extends AuthUser {
-  passwordHash: string;
-  createdAt: string;
-}
-
-export interface PersistedAuthToken {
-  tokenHash: string;
-  userId: string;
-  expiresAt: string;
-}
-
-export interface PersistedRegistrationLink {
-  tokenHash: string;
-  username: string;
-  email: string;
-  passwordHash: string;
-  expiresAt: string;
-}
-
-export interface AuthPersistenceState {
-  accounts: PersistedAuthAccount[];
-  sessions: PersistedAuthToken[];
-  magicLinks: PersistedAuthToken[];
-  passwordResets: PersistedAuthToken[];
-  registrationLinks: PersistedRegistrationLink[];
-}
 
 export interface WorkspacePersistenceState {
   players: WorldPlayer[];
@@ -60,8 +33,6 @@ export interface ApplicationDatabase {
   isHealthy(): Promise<boolean>;
   loadWorkspaceState(): Promise<WorkspacePersistenceState | undefined>;
   saveWorkspaceState(state: WorkspacePersistenceState): Promise<void>;
-  loadAuthState(): Promise<AuthPersistenceState | undefined>;
-  saveAuthState(state: AuthPersistenceState): Promise<void>;
   getBrandingLogoReference(): Promise<BrandingLogoReference | undefined>;
   saveBrandingLogo(logo: BrandingLogoWrite): Promise<BrandingLogoReference>;
   readBrandingLogo(): Promise<StoredBrandingLogo | undefined>;

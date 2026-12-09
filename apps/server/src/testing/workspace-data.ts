@@ -3,7 +3,6 @@ import type {
   ChatMessage,
   Conversation,
   GameScore,
-  Invitation,
   Meeting,
   Member,
   MiniGameDefinition,
@@ -259,14 +258,6 @@ function createMessages(now: Date): ChatMessage[] {
   ];
 }
 
-function createInvitations(now: Date): Invitation[] {
-  return [
-    { id: "invite-ana", teamId: team.id, email: "ana@example.com", role: "member", status: "pending", expiresAt: shiftedIso(now, 7 * 24 * 60) },
-    { id: "invite-guest", teamId: team.id, email: "guest@example.com", role: "guest", status: "pending", expiresAt: shiftedIso(now, 3 * 24 * 60) },
-    { id: "invite-revoked", teamId: team.id, email: "former@example.com", role: "member", status: "revoked", expiresAt: shiftedIso(now, 2 * 24 * 60) },
-  ];
-}
-
 function createMeetings(now: Date): Meeting[] {
   return [
     { id: "meeting-product-crit", title: "Product crit", location: { type: "room", roomId: "room-daily" }, startsAt: shiftedIso(now, -12), durationMinutes: 30, status: "live", participantIds: ["user-amara", "user-leo"] },
@@ -328,7 +319,6 @@ export function createTestData(currentUserId = "user-maya", now = new Date()): B
     layouts,
     conversations,
     messages: createMessages(now),
-    invitations: createInvitations(now),
     meetings: createMeetings(now),
     miniGames,
     scores,

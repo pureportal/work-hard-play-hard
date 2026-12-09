@@ -21,7 +21,7 @@ Northstar is a self-hosted virtual office for distributed teams. It combines a p
 
 ## Use Northstar
 
-Open the web address supplied by the person hosting your office. On the sign-in screen you can use a password or email sign-in link, create an account when registration permits it, or choose **Server** to connect a packaged client to another Northstar installation.
+Open the web address supplied by the person hosting your office. Sign in with a passkey or password, or with an email link when the server sends email. Packaged clients open the server's sign-in page in your system browser; choose **Server** there to connect to another Northstar installation.
 
 Installed clients ask for your private server's HTTPS origin, such as `https://office.example.com`, on first launch. The address is saved on the device and can be changed on the sign-in screen, in Settings, or after a connection error. Switching servers disconnects the current office. Desktop installers for Windows and macOS, Linux DEB and AppImage packages, and the Android APK are published on the [latest release](https://github.com/pureportal/work-hard-play-hard/releases/latest). Android 7.0 or newer is required. Packaged clients do not include a server or database.
 
@@ -50,7 +50,7 @@ On Windows PowerShell, copy the settings file with:
 Copy-Item .env.example .env
 ```
 
-Open `.env`, replace `POSTGRES_DB_PASSWORD`, and set `NORTHSTAR_PUBLIC_URL` to the exact HTTPS origin people will use. The default `http://localhost:8080` is suitable for local use. Set `SMTP_HOST` and `SMTP_FROM` to enable email sign-in, password recovery, registration verification, and invitations.
+Open `.env`, replace `POSTGRES_DB_PASSWORD` and `AUTH_SECRET` (for example with `openssl rand -base64 48`), and set `NORTHSTAR_PUBLIC_URL` to the exact HTTPS origin people will use. The default `http://localhost:8080` is suitable for local use. Set `SMTP_HOST` and `SMTP_FROM` to enable email sign-in, account recovery, and invitation emails.
 
 Start the application:
 
@@ -59,9 +59,13 @@ docker compose pull
 docker compose up --detach --wait
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The first account created on an empty installation becomes the owner.
+An empty installation has no accounts and no default credentials. The server prints a one-time setup token to its log:
 
-Create the first owner account before making a new installation publicly accessible. Subsequent registrations require an invitation by default. Public registration, including domain exemptions, verifies the email address before granting access. Configure SMTP to send verification, invitation, sign-in, and password-reset emails.
+```bash
+docker compose logs server | grep "setup token"
+```
+
+Open [http://localhost:8080](http://localhost:8080) and enter the token to create the owner account. A new token is printed on each start until the owner exists. Later accounts join through invitations, registration settings, or the instance sign-in connection an owner can configure under **Server settings → Sign-in**.
 
 To run the optional public landing page as well, enable its Compose profile:
 
@@ -101,6 +105,10 @@ The copied [`.env.example`](.env.example) contains the normal deployment setting
 | `NORTHSTAR_LANDING_PORT` | Host port for the optional landing site; defaults to `8081`. |
 | `NORTHSTAR_VERSION` | Tag used for the published Northstar container images; defaults to `latest`. |
 | `CLIENT_ORIGINS` | Comma-separated additional HTTP or HTTPS client origins allowed by the API. |
+| `AUTH_SECRET` | Secret for sessions and tokens, at least 32 random bytes. Compose requires this value. |
+| `AUTH_SECRET_PREVIOUS` | Previous `AUTH_SECRET` while rotating it, so existing sessions stay valid. |
+| `PASSWORD_BREACH_CHECK` | Reject passwords found in known breaches; set to `off` on servers without internet access. Defaults to `on`. |
+| `TRUST_PROXY` | Proxy addresses whose forwarded headers are trusted; defaults to `uniquelocal`. |
 | `SMTP_HOST` | SMTP server hostname. Setting this with `SMTP_FROM` enables email delivery. |
 | `SMTP_PORT` | SMTP server port; defaults to `587`, or `465` when `SMTP_SECURE=true` and the port is empty. |
 | `SMTP_SECURE` | Use TLS from connection start; set to `true` for port `465`. Otherwise STARTTLS is required. |
@@ -108,11 +116,11 @@ The copied [`.env.example`](.env.example) contains the normal deployment setting
 | `SMTP_PASSWORD` | SMTP password. |
 | `SMTP_FROM` | Sender address, optionally with a display name, such as `Northstar <office@example.com>`. |
 
-When running the server directly, `HOST` defaults to `127.0.0.1`, `PORT` to `3001`, and `CLIENT_URL` to `http://127.0.0.1:5173`. In production, non-loopback client URLs must use HTTPS. Authentication links are delivered by email; direct links are exposed only when explicitly enabled by a non-production test fixture.
+When running the server directly, `HOST` defaults to `127.0.0.1`, `PORT` to `3001`, and `CLIENT_URL` to `http://127.0.0.1:5173`. In production, non-loopback client URLs must use HTTPS.
 
 ## Current scope
 
-Each Northstar server hosts one team and one persistent office. New installations start with an empty floor. Create the first account to set up the office.
+Each Northstar server hosts one team and one persistent office. New installations start with an empty floor.
 
 Open calls form around coworkers; room meetings provide private conversations. Meeting scheduling is not implemented.
 
@@ -159,7 +167,6 @@ For an intentionally populated workplace, see [Workplace seeding](docs/workplace
 | `pnpm dev:landing` | Start the public landing site. |
 | `pnpm dev:desktop` | Start the server and Tauri desktop client. |
 | `pnpm check` | Validate release metadata, lint, type-check, test, build, and run static UI checks. |
-| `pnpm e2e:auth` | Build the client and run the self-contained account and invitation browser flow. |
 | `pnpm e2e:chess` | Build the client and verify chess with three browser sessions, controlled clocks, and an isolated test application. Screenshots go to `artifacts/`. |
 | `pnpm e2e` | Verify empty-workspace registration, building, and reload with an isolated test application. |
 | `pnpm e2e:building` | Run building-system browser checks with an isolated test application. |

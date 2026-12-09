@@ -7,8 +7,8 @@ export const connectionRequestSchema = z.object({ native: z.boolean().default(fa
 interface BrowserAttempt {
   ticket: string | null;
   url: string;
-  session: { userId: string; sessionToken: string };
-  isActive: () => boolean;
+  session: { userId: string; sessionId: string };
+  isActive: () => Promise<boolean>;
   expiresAt: number;
 }
 
@@ -20,7 +20,7 @@ export class BrowserAuthorization {
       reply.header("cache-control", "no-store").header("referrer-policy", "no-referrer");
       this.prune();
       const entry = [...this.attempts].find(([, attempt]) => attempt.ticket && attempt.ticket === request.query.ticket);
-      if (!entry || !entry[1].isActive()) return reply.code(400).type("text/plain").send("Connection expired. Return to the app and try again.");
+      if (!entry || !await entry[1].isActive()) return reply.code(400).type("text/plain").send("Connection expired. Return to the app and try again.");
       const [state, attempt] = entry;
       attempt.ticket = null;
       const secure = new URL(attempt.url).searchParams.get("redirect_uri")!.startsWith("https:");
@@ -29,7 +29,7 @@ export class BrowserAuthorization {
     });
   }
 
-  begin(result: { state: string; url: string }, session: BrowserAttempt["session"], isActive: () => boolean): string {
+  begin(result: { state: string; url: string }, session: BrowserAttempt["session"], isActive: BrowserAttempt["isActive"]): string {
     this.prune();
     for (const [state, attempt] of this.attempts) {
       if (attempt.session.userId === session.userId) this.attempts.delete(state);
@@ -47,10 +47,10 @@ export class BrowserAuthorization {
     return typeof state === "string" && this.attempts.has(state);
   }
 
-  consume(state: string, cookie: string | undefined): Pick<BrowserAttempt, "session" | "isActive"> {
+  async consume(state: string, cookie: string | undefined): Promise<Pick<BrowserAttempt, "session" | "isActive">> {
     this.prune();
     const attempt = this.attempts.get(state);
-    if (!attempt || attempt.ticket !== null || state !== cookie || !attempt.isActive()) {
+    if (!attempt || attempt.ticket !== null || state !== cookie || !await attempt.isActive()) {
       throw new Error("Connection expired. Return to the app and try again.");
     }
     this.attempts.delete(state);

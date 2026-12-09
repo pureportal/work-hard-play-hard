@@ -80,7 +80,6 @@ const workspace: BootstrapData = {
   economy: createTestEconomy(),
   gameSettings: createTestGameSettings(),
   kidnapping: createTestKidnappingConfiguration(),
-  invitations: [],
   meetings: [],
   conversations: [{ id: "team-chat", name: "Team", type: "team", unread: 0 }],
   messages: [],

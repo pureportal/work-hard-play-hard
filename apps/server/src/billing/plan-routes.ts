@@ -20,14 +20,14 @@ export function planView(snapshot: EntitlementSnapshot) {
 export function registerPlanRoutes(app: FastifyInstance, options: {
   billing: Billing;
   clientUrl: string;
-  authenticate: (request: FastifyRequest) => string | undefined;
+  authenticate: (request: FastifyRequest) => Promise<string | undefined>;
   canManage: (userId: string) => boolean;
 }): void {
   const { billing } = options;
   app.register(async (routes) => {
     routes.addHook("onRequest", async (request, reply) => {
       reply.header("cache-control", "no-store");
-      const userId = options.authenticate(request);
+      const userId = await options.authenticate(request);
       if (!userId) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
       if (request.routeOptions.url !== "/v1/plan" && !options.canManage(userId)) {
         return reply.code(403).send({ code: "FORBIDDEN", message: "Server administrator access is required." });

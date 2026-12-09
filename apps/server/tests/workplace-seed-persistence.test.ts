@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { MikroORM } from "@mikro-orm/postgresql";
+import pg from "pg";
 import { describe, expect, it } from "vitest";
 import { createApplication } from "../src/app.js";
-import { createDatabaseConfig } from "../src/persistence/database-config.js";
+import { createDatabaseConfig, readPostgreSqlConnection } from "../src/persistence/database-config.js";
 import { PostgreSqlDatabase } from "../src/persistence/postgresql-database.js";
-import { PostgreSqlAuthRepository } from "../src/persistence/postgresql-auth-repository.js";
 import { PostgreSqlWorkspaceRepository } from "../src/persistence/postgresql-workspace-repository.js";
 import { assertEmptyWorkplaceDatabase, persistSimulatedWorkplace } from "../src/seeding/persist-workplace.js";
 import { createSimulatedWorkplace, createWorkplaceAccounts } from "../src/seeding/workplace.js";
@@ -30,35 +30,42 @@ describe("simulated workplace persistence", () => {
       await expect(assertEmptyWorkplaceDatabase(orm.em.fork())).resolves.toBeUndefined();
       await orm.migrator.up();
       const workspace = createSimulatedWorkplace();
-      const { auth } = await createWorkplaceAccounts(workspace);
-      const invalid = structuredClone(auth);
-      invalid.accounts[1]!.username = invalid.accounts[0]!.username;
+      const { accounts } = await createWorkplaceAccounts(workspace);
+      const invalid = structuredClone(accounts);
+      invalid[1]!.email = invalid[0]!.email;
       await expect(persistSimulatedWorkplace(orm, workspace, invalid)).rejects.toThrow();
       expect(await new PostgreSqlWorkspaceRepository(orm).load()).toBeUndefined();
-      expect(await new PostgreSqlAuthRepository(orm).load()).toBeUndefined();
-      await persistSimulatedWorkplace(orm, workspace, auth);
+      expect(await orm.em.fork().execute("select count(*)::int as count from users")).toEqual([{ count: 0 }]);
+      await persistSimulatedWorkplace(orm, workspace, accounts);
       await expect(assertEmptyWorkplaceDatabase(orm.em.fork())).rejects.toThrow("empty database");
       expect(await new PostgreSqlWorkspaceRepository(orm).load()).toEqual(workspace);
-      await expect(persistSimulatedWorkplace(orm, workspace, auth)).rejects.toThrow("empty database");
+      await expect(persistSimulatedWorkplace(orm, workspace, accounts)).rejects.toThrow("empty database");
       expect(await new PostgreSqlWorkspaceRepository(orm).load()).toEqual(workspace);
       const database = await PostgreSqlDatabase.connect(environment);
-      const application = await createApplication({ database });
+      const pool = new pg.Pool(readPostgreSqlConnection(environment));
+      const application = await createApplication({ database, clientUrl: "http://localhost:5173",
+        identity: { pool, secret: "workplace-seed-test-secret-with-32-bytes", mailer: null, breachCheck: null } });
       try {
-        for (const username of ["owner", "admin", "member", "guest", "rich"]) {
-          const response = await application.app.inject({ method: "POST", url: "/v1/auth/login",
-            payload: { identifier: username, password: "password" } });
+        for (const account of accounts) {
+          const response = await application.app.inject({ method: "POST", url: "/auth/password/sign-in",
+            headers: { origin: "http://localhost:5173", "content-type": "application/json" },
+            payload: { email: account.email, password: "password" } });
           expect(response.statusCode).toBe(200);
-          const { user } = response.json();
-          expect(user.username).toBe(username);
-          expect(application.store.getMembers().find(({ id }) => id === user.id)?.role).toBe(username === "rich" ? "member" : username);
-          if (username === "rich") expect(application.store.getPlayerEconomy(user.id).coinBalance).toBe(1_000_000);
+          const cookie = response.cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+          const bootstrap = (await application.app.inject({ url: "/v1/bootstrap", headers: { cookie } })).json();
+          expect(bootstrap.currentUserId).toBe(account.memberId);
+          expect(application.store.getMember(account.memberId)?.role).toBe(account.role);
         }
+        expect(application.store.getPlayerEconomy("person-rich").coinBalance).toBe(1_000_000);
         expect(application.store.getMembers()).toHaveLength(17);
         expect(application.store.getFloors()).toHaveLength(3);
         expect(application.store.getOrganisation().units).toHaveLength(9);
         expect(application.runtime.serializePlayers()).toHaveLength(17);
         expect(application.store.needsSetup()).toBe(false);
-      } finally { await application.app.close(); }
+      } finally {
+        await application.app.close();
+        await pool.end();
+      }
     } finally {
       await orm?.close(true);
       if (created) await admin.em.getConnection().execute(`drop database "${databaseName}" with (force)`);

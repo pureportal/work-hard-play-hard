@@ -1,9 +1,9 @@
 import { characterAppearanceKey, DEFAULT_CHARACTER_APPEARANCE, randomCharacterAppearance } from "@workhard/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApplication } from "../app.js";
 import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createInitialData } from "../initial-data.js";
 import { createTestData } from "../testing/workspace-data.js";
+import { createFirstOwner, createTestApplication } from "../testing/application.js";
 import { WorkspaceStore } from "../store.js";
 import { WorldRuntime } from "../world/world-runtime.js";
 import { characterAppearanceSchema } from "./character-schema.js";
@@ -21,13 +21,12 @@ describe("initial character appearance", () => {
     expect(first).not.toBe(second);
   });
 
-  it("creates characters for the first owner, registrations and invited members", () => {
+  it("creates characters for every new member", () => {
     const store = new WorkspaceStore(createInitialData());
-    const owner = store.addInitialMember({ id: "owner", username: "owner", email: "owner@example.com" });
-    store.updateRegistrationSettings({ enabled: true, invitationRequired: false, whitelistedDomains: [], defaultRole: "member" });
-    const registered = store.addRegisteredMember({ id: "registered", username: "registered", email: "registered@example.com" });
-    const invited = store.addMember({ id: "invited", username: "invited", email: "invited@example.com" });
-    for (const member of [owner, registered, invited]) expect(characterAppearanceSchema.safeParse(member.character).success).toBe(true);
+    const owner = store.addMember({ id: "owner", name: "owner", email: "owner@example.com" }, "owner");
+    const member = store.addMember({ id: "member", name: "member", email: "member@example.com" }, "member");
+    const guest = store.addMember({ id: "guest", name: "guest", email: "guest@example.com" }, "guest");
+    for (const created of [owner, member, guest]) expect(characterAppearanceSchema.safeParse(created.character).success).toBe(true);
     const restored = new WorkspaceStore(createInitialData());
     restored.restoreMutableState(store.exportMutableState());
     expect(restored.getMembers()).toEqual(store.getMembers());
@@ -50,17 +49,17 @@ describe("initial character appearance", () => {
     }
   });
 
-  it("persists registration appearance before returning and keeps later customization after restart", async () => {
+  it("persists a new member's appearance on first use and keeps later customization after restart", async () => {
     const database = new MemoryDatabase();
-    const first = await createApplication({ database });
-    const registration = await first.app.inject({ method: "POST", url: "/v1/auth/register", payload: { username: "new-player", email: "new@example.com", password: "correct-horse" } });
+    const first = await createTestApplication({ database });
+    const cookie = await createFirstOwner(first, "new@example.com");
     try {
-      expect(registration.statusCode).toBe(201);
-      const userId = registration.json().user.id as string;
+      const session = await first.app.inject({ url: "/v1/session", headers: { cookie } });
+      expect(session.json().member).toBe(true);
+      const userId = session.json().user.id as string;
       const character = first.store.getMember(userId)!.character;
       expect(characterAppearanceSchema.safeParse(character).success).toBe(true);
       expect((await database.loadWorkspaceState())?.store.members.find((member) => member.id === userId)?.character).toEqual(character);
-      const cookie = registration.cookies.map((item) => `${item.name}=${item.value}`).join("; ");
       for (let reload = 0; reload < 3; reload++) {
         const bootstrap = await first.app.inject({ method: "GET", url: "/v1/bootstrap", headers: { cookie } });
         expect(bootstrap.json().members.find((member: { id: string }) => member.id === userId).character).toEqual(character);
@@ -68,7 +67,7 @@ describe("initial character appearance", () => {
       const customized = { ...DEFAULT_CHARACTER_APPEARANCE, hairstyle: "swept", headwear: "cap" };
       expect((await first.app.inject({ method: "PUT", url: "/v1/members/me/character", headers: { cookie }, payload: customized })).statusCode).toBe(200);
       await first.app.close();
-      const restored = await createApplication({ database });
+      const restored = await createTestApplication({ database });
       try {
         expect(restored.store.getMember(userId)?.character).toEqual(customized);
       } finally {

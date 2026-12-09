@@ -35,7 +35,6 @@ function data(conversations: Conversation[], messages: ChatMessage[]): Bootstrap
     economy: createTestEconomy(),
     gameSettings: createTestGameSettings(),
     kidnapping: createTestKidnappingConfiguration(),
-    invitations: [],
     meetings: [],
     conversations,
     messages,

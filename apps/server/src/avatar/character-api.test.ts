@@ -9,8 +9,7 @@ afterEach(async () => { await Promise.all(applications.splice(0).map(({ app }) =
 async function application(database = new MemoryDatabase()) {
   const context = await createTestApplication({ database, fixture: true });
   applications.push(context);
-  const login = await context.app.inject({ method: "POST", url: "/v1/auth/login", payload: { identifier: "maya", password: "northstar" } });
-  return { context, database, cookie: login.cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ") };
+  return { context, database, cookie: await context.signIn("maya") };
 }
 
 describe("character appearance API", () => {

@@ -29,7 +29,6 @@ export function createInitialData(now = new Date()): BootstrapData {
     publicEconomy: createPublicEconomy(),
     conversations: [{ id: "conversation-team", name: "Team", type: "team", unread: 0 }],
     messages: [],
-    invitations: [],
     meetings: [],
     miniGames: [
       { id: FALLING_BLOCKS_DEFINITION_ID, name: "Falling Blocks", accent: "#ff7a66", assetId: "equipment-falling-blocks" },

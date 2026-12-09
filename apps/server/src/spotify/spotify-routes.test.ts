@@ -9,7 +9,6 @@ import { SPOTIFY_SCOPES } from "./spotify-client.js";
 import { playbackBody, spotifyRecord, spotifyTestConfig, testTrackId } from "./spotify-test-fixtures.js";
 
 const contexts: ApplicationContext[] = [];
-vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 });
 const sockets: WebSocket[] = [];
 afterEach(async () => {
   for (const socket of sockets.splice(0)) socket.terminate();
@@ -27,8 +26,8 @@ async function setup(connected = false) {
     : String(url).endsWith("/play") ? new Response(null, { status: 204 }) : Response.json(playbackBody()));
   const context = await createTestApplication({ database, fixture: true, spotifyConfig: spotifyTestConfig, spotifyFetch: fetcher });
   contexts.push(context);
-  const session = await context.auth.authenticate("maya", "northstar");
-  const cookie = `whph_session=${session!.sessionToken}`;
+  const session = await context.signIn("maya");
+  const cookie = session;
   return { ...context, database, fetcher, cookie };
 }
 
@@ -44,7 +43,7 @@ describe("Spotify account routes", () => {
     const callback = `/v1/spotify/callback?state=${authorize.searchParams.get("state")}&code=test-code`;
     const callbackCookie = `${cookie}; ${start.cookies[0]!.name}=${start.cookies[0]!.value}`;
     const result = await app.inject({ url: callback, headers: { cookie: callbackCookie } });
-    expect(result.headers.location).toBe("http://127.0.0.1:5173/?spotify=connected");
+    expect(result.headers.location).toBe("http://localhost:5173/?spotify=connected");
     const exchange = fetcher.mock.calls[0]![1]!.body as URLSearchParams;
     expect(createHash("sha256").update(exchange.get("code_verifier")!).digest("base64url")).toBe(authorize.searchParams.get("code_challenge"));
     expect(exchange.has("client_secret")).toBe(false);
@@ -62,15 +61,15 @@ describe("Spotify account routes", () => {
   });
 
   it("rejects missing cookie, wrong session, CSRF, and a callback after disconnect", async () => {
-    const { app, auth, cookie, fetcher } = await setup();
+    const { app, signIn, cookie, fetcher } = await setup();
     expect((await app.inject({ method: "POST", url: "/v1/spotify/connect", payload: {} })).statusCode).toBe(401);
     expect((await app.inject({ method: "POST", url: "/v1/spotify/connect", headers: { cookie, origin: "https://attacker.example" }, payload: {} })).statusCode).toBe(403);
     const start = await app.inject({ method: "POST", url: "/v1/spotify/connect", headers: { cookie }, payload: {} });
     const state = new URL(start.json().url).searchParams.get("state");
     const callback = `/v1/spotify/callback?state=${state}&code=test-code`;
     expect((await app.inject({ url: callback, headers: { cookie } })).headers.location).toContain("spotify=error");
-    const otherSession = await auth.authenticate("maya", "northstar");
-    expect((await app.inject({ url: callback, headers: { cookie: `whph_session=${otherSession!.sessionToken}; whph_spotify_state=${state}` } })).headers.location).toContain("spotify=error");
+    const otherSession = await signIn("maya");
+    expect((await app.inject({ url: callback, headers: { cookie: `${otherSession}; whph_spotify_state=${state}` } })).headers.location).toContain("spotify=error");
     await app.inject({ method: "DELETE", url: "/v1/spotify", headers: { cookie } });
     expect((await app.inject({ url: callback, headers: { cookie: `${cookie}; whph_spotify_state=${state}` } })).headers.location).toContain("spotify=error");
     expect(fetcher).not.toHaveBeenCalled();
@@ -85,19 +84,19 @@ describe("Spotify account routes", () => {
     expect(fetcher).not.toHaveBeenCalled();
     const disabled = await createTestApplication({ database: new MemoryDatabase(), fixture: true, spotifyConfig: null });
     contexts.push(disabled);
-    const login = await disabled.auth.authenticate("maya", "northstar");
-    const response = await disabled.app.inject({ method: "POST", url: "/v1/spotify/connect", headers: { cookie: `whph_session=${login!.sessionToken}` }, payload: {} });
+    const login = await disabled.signIn("maya");
+    const response = await disabled.app.inject({ method: "POST", url: "/v1/spotify/connect", headers: { cookie: login }, payload: {} });
     expect(response.statusCode).toBe(503);
     expect(response.json().code).toBe("SPOTIFY_NOT_CONFIGURED");
   });
 
   it("broadcasts updates to two players, shares one poll across tabs, and controls the listener’s device", async () => {
-    const { app, spotify, auth, fetcher, cookie } = await setup(true);
+    const { app, spotify, signIn, fetcher, cookie } = await setup(true);
     await spotify.setSharing("user-maya", false);
     await app.listen({ host: "127.0.0.1", port: 0 });
     const address = app.server.address() as AddressInfo;
-    const leo = await auth.authenticate("leo", "northstar");
-    const leoCookie = `whph_session=${leo!.sessionToken}`;
+    const leo = await signIn("leo");
+    const leoCookie = leo;
     const events: unknown[][] = [[], [], []];
     for (const [index, loginCookie] of [cookie, cookie, leoCookie].entries()) {
       const socket = new WebSocket(`ws://127.0.0.1:${address.port}/v1/realtime?floorId=floor-studio`, { headers: { cookie: loginCookie } });

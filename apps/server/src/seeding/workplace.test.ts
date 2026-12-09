@@ -5,7 +5,7 @@ import {
   type Floor, type FloorLayout, type Position,
 } from "@workhard/shared";
 import { beforeAll, describe, expect, it } from "vitest";
-import { verifyPassword } from "../auth/passwords.js";
+import { verifyPassword } from "@pureportal/auth";
 import { createInitialData } from "../initial-data.js";
 import type { WorkspacePersistenceState } from "../persistence/application-database.js";
 import { WorkspaceStore } from "../store.js";
@@ -48,7 +48,7 @@ describe("workplace seeds", () => {
       return requireAssetDefinition(object.assetId).kind !== "floor-tile" && isPointInRoom(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, room);
     })).toBe(true);
     expect(layout.rooms.every((room) => room.access.mode === "open" && !room.organisationUnitId && !room.access.knockable)).toBe(true);
-    for (const records of [data.members, data.messages, data.invitations, data.scores, data.organisation.units, data.organisation.assignments]) {
+    for (const records of [data.members, data.messages, data.scores, data.organisation.units, data.organisation.assignments]) {
       expect(records).toEqual([]);
     }
     expect(data.meetings).toEqual([expect.objectContaining({ status: "idle", participantIds: [], location: { type: "room", roomId: "room-meeting" } })]);
@@ -123,21 +123,19 @@ describe("workplace seeds", () => {
     }
   });
 
-  it("creates role usernames and the shared seed password without active sessions", async () => {
-    const { auth, credentials } = await createWorkplaceAccounts(simulation);
-    expect(auth.accounts.map(({ id }) => id)).toEqual(simulation.store.members.map(({ id }) => id));
+  it("creates role-labelled accounts with the shared seed password", async () => {
+    const { accounts, credentials } = await createWorkplaceAccounts(simulation);
+    expect(accounts.map(({ memberId }) => memberId)).toEqual(simulation.store.members.map(({ id }) => id));
     expect(credentials.map(({ username }) => username)).toEqual([
       "owner", "admin", "member", "member2", "member3", "member4", "member5", "member6",
       "member7", "member8", "member9", "admin2", "member10", "member11", "member12", "guest", "rich",
     ]);
     expect(new Set(credentials.map(({ password }) => password))).toEqual(new Set(["password"]));
-    expect(auth.sessions).toEqual([]);
-    expect(auth.magicLinks).toEqual([]);
-    for (const [index, account] of auth.accounts.entries()) {
-      expect(account.username).toBe(credentials[index]!.username);
-      expect(account.email).toBe(simulation.store.members[index]!.email);
-      expect(await verifyPassword("password", account.passwordHash)).toBe(true);
-      expect(await verifyPassword("northstar", account.passwordHash)).toBe(false);
+    for (const [index, account] of accounts.entries()) {
+      expect(account.email).toBe(credentials[index]!.email);
+      expect(account.role).toBe(simulation.store.members[index]!.role);
+      expect((await verifyPassword("password", account.passwordHash)).valid).toBe(true);
+      expect((await verifyPassword("northstar", account.passwordHash)).valid).toBe(false);
     }
   }, 60_000);
 });

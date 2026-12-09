@@ -21,8 +21,8 @@ const edit = (state: OrganisationState, actor: string, change: OrganisationEdit)
 describe("organisation proposals", () => {
   it("starts as an equal team without assigning CEO authority to the creator", () => {
     const store = new WorkspaceStore(createInitialData());
-    store.addInitialMember({ id: "first", username: "first", email: "first@example.test" });
-    store.addMember({ id: "next", username: "next", email: "next@example.test" });
+    store.addMember({ id: "first", name: "first", email: "first@example.test" }, "owner");
+    store.addMember({ id: "next", name: "next", email: "next@example.test" }, "member");
     expect(store.getOrganisation().ceoIds).toEqual([]);
     expect(store.getPublicEconomy().funds[0]!.mode).toBe("equal");
     expect(store.getOrganisation().assignments).toEqual([]);

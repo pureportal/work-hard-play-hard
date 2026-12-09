@@ -11,7 +11,7 @@ async function setup() {
   await database.saveSpotifyConnection(spotifyRecord());
   const context = await createTestApplication({ fixture: true, database, spotifyConfig: spotifyTestConfig });
   applications.push(context);
-  const cookie = async (name: string) => ({ cookie: `whph_session=${(await context.auth.authenticate(name, "northstar"))!.sessionToken}` });
+  const cookie = async (name: string) => ({ cookie: await context.signIn(name) });
   return { ...context, database, cookie };
 }
 

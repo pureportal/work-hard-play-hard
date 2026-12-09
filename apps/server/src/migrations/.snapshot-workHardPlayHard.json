@@ -5,45 +5,11 @@
   ],
   "tables": [
     {
-      "name": "auth_accounts",
+      "name": "member_accounts",
       "schema": "public",
       "columns": {
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "email": {
-          "name": "email",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": true,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "id": {
-          "name": "id",
+        "member_id": {
+          "name": "member_id",
           "type": "varchar(255)",
           "unsigned": false,
           "autoincrement": false,
@@ -59,69 +25,42 @@
           "enumItems": [],
           "mappedType": "string"
         },
-        "password_hash": {
-          "name": "password_hash",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "username": {
-          "name": "username",
-          "type": "varchar(255)",
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": false,
           "unique": true,
-          "length": 255,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "string"
+          "mappedType": "uuid"
         }
       },
       "indexes": [
         {
           "columnNames": [
-            "email"
+            "member_id"
           ],
           "composite": false,
           "constraint": true,
-          "keyName": "auth_accounts_email_unique",
-          "primary": false,
-          "unique": true
-        },
-        {
-          "columnNames": [
-            "id"
-          ],
-          "composite": false,
-          "constraint": true,
-          "keyName": "auth_accounts_pkey",
+          "keyName": "member_accounts_pkey",
           "primary": true,
           "unique": true
         },
         {
           "columnNames": [
-            "username"
+            "user_id"
           ],
           "composite": false,
           "constraint": true,
-          "keyName": "auth_accounts_username_unique",
+          "keyName": "member_accounts_user_id_unique",
           "primary": false,
           "unique": true
         }
@@ -129,452 +68,6 @@
       "checks": [],
       "triggers": [],
       "foreignKeys": {},
-      "comment": null
-    },
-    {
-      "name": "auth_magic_links",
-      "schema": "public",
-      "columns": {
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        }
-      },
-      "indexes": [
-        {
-          "columnNames": [
-            "expires_at"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "auth_magic_links_expires_at_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": [
-            "token_hash"
-          ],
-          "composite": false,
-          "constraint": true,
-          "keyName": "auth_magic_links_pkey",
-          "primary": true,
-          "unique": true
-        },
-        {
-          "columnNames": [
-            "user_id"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "auth_magic_links_user_id_index",
-          "primary": false,
-          "unique": false
-        }
-      ],
-      "checks": [],
-      "triggers": [],
-      "foreignKeys": {
-        "auth_magic_links_user_id_foreign": {
-          "columnNames": [
-            "user_id"
-          ],
-          "constraintName": "auth_magic_links_user_id_foreign",
-          "localTableName": "public.auth_magic_links",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.auth_accounts",
-          "deleteRule": "cascade"
-        }
-      },
-      "comment": null
-    },
-    {
-      "name": "auth_password_resets",
-      "schema": "public",
-      "columns": {
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        }
-      },
-      "indexes": [
-        {
-          "columnNames": [
-            "expires_at"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "auth_password_resets_expires_at_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": [
-            "token_hash"
-          ],
-          "composite": false,
-          "constraint": true,
-          "keyName": "auth_password_resets_pkey",
-          "primary": true,
-          "unique": true
-        },
-        {
-          "columnNames": [
-            "user_id"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "auth_password_resets_user_id_index",
-          "primary": false,
-          "unique": false
-        }
-      ],
-      "checks": [],
-      "triggers": [],
-      "foreignKeys": {
-        "auth_password_resets_user_id_foreign": {
-          "columnNames": [
-            "user_id"
-          ],
-          "constraintName": "auth_password_resets_user_id_foreign",
-          "localTableName": "public.auth_password_resets",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.auth_accounts",
-          "updateRule": "cascade",
-          "deleteRule": "cascade"
-        }
-      },
-      "comment": null
-    },
-    {
-      "name": "auth_registration_links",
-      "schema": "public",
-      "columns": {
-        "email": {
-          "name": "email",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": true,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "password_hash": {
-          "name": "password_hash",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "username": {
-          "name": "username",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        }
-      },
-      "indexes": [
-        {
-          "columnNames": [
-            "email"
-          ],
-          "composite": false,
-          "constraint": true,
-          "keyName": "auth_registration_links_email_unique",
-          "primary": false,
-          "unique": true
-        },
-        {
-          "columnNames": [
-            "expires_at"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "auth_registration_links_expires_at_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": [
-            "token_hash"
-          ],
-          "composite": false,
-          "constraint": true,
-          "keyName": "auth_registration_links_pkey",
-          "primary": true,
-          "unique": true
-        }
-      ],
-      "checks": [],
-      "triggers": [],
-      "foreignKeys": {},
-      "comment": null
-    },
-    {
-      "name": "auth_sessions",
-      "schema": "public",
-      "columns": {
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        }
-      },
-      "indexes": [
-        {
-          "columnNames": [
-            "expires_at"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "auth_sessions_expires_at_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": [
-            "token_hash"
-          ],
-          "composite": false,
-          "constraint": true,
-          "keyName": "auth_sessions_pkey",
-          "primary": true,
-          "unique": true
-        },
-        {
-          "columnNames": [
-            "user_id"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "auth_sessions_user_id_index",
-          "primary": false,
-          "unique": false
-        }
-      ],
-      "checks": [],
-      "triggers": [],
-      "foreignKeys": {
-        "auth_sessions_user_id_foreign": {
-          "columnNames": [
-            "user_id"
-          ],
-          "constraintName": "auth_sessions_user_id_foreign",
-          "localTableName": "public.auth_sessions",
-          "referencedColumnNames": [
-            "id"
-          ],
-          "referencedTableName": "public.auth_accounts",
-          "deleteRule": "cascade"
-        }
-      },
       "comment": null
     },
     {
@@ -2141,9 +1634,9 @@
           "constraintName": "game_guide_states_user_id_foreign",
           "localTableName": "public.game_guide_states",
           "referencedColumnNames": [
-            "id"
+            "member_id"
           ],
-          "referencedTableName": "public.auth_accounts",
+          "referencedTableName": "public.member_accounts",
           "updateRule": "cascade",
           "deleteRule": "cascade"
         }
@@ -2585,211 +2078,13 @@
           "constraintName": "github_connections_user_id_foreign",
           "localTableName": "public.github_connections",
           "referencedColumnNames": [
-            "id"
+            "member_id"
           ],
-          "referencedTableName": "public.auth_accounts",
+          "referencedTableName": "public.member_accounts",
           "updateRule": "cascade",
           "deleteRule": "cascade"
         }
       },
-      "comment": null
-    },
-    {
-      "name": "invitations",
-      "schema": "public",
-      "columns": {
-        "email": {
-          "name": "email",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamptz(6)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 6,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "datetime"
-        },
-        "id": {
-          "name": "id",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": true,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "role": {
-          "name": "role",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [
-            "admin",
-            "member",
-            "guest"
-          ],
-          "mappedType": "enum"
-        },
-        "sort_order": {
-          "name": "sort_order",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "integer"
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [
-            "pending",
-            "accepted",
-            "revoked"
-          ],
-          "mappedType": "enum"
-        },
-        "team_id": {
-          "name": "team_id",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        }
-      },
-      "indexes": [
-        {
-          "columnNames": [
-            "email"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "invitations_email_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": [
-            "expires_at"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "invitations_expires_at_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": [
-            "id"
-          ],
-          "composite": false,
-          "constraint": true,
-          "keyName": "invitations_pkey",
-          "primary": true,
-          "unique": true
-        },
-        {
-          "columnNames": [
-            "team_id"
-          ],
-          "composite": false,
-          "constraint": false,
-          "keyName": "invitations_team_id_index",
-          "primary": false,
-          "unique": false
-        }
-      ],
-      "checks": [
-        {
-          "name": "invitations_role_check",
-          "expression": "\"role\" in ('admin', 'member', 'guest')",
-          "definition": "check (\"role\" in ('admin', 'member', 'guest'))",
-          "columnName": "role"
-        },
-        {
-          "name": "invitations_sort_order_check",
-          "expression": "sort_order >= 0",
-          "definition": "CHECK ((sort_order >= 0))",
-          "columnName": "sort_order"
-        },
-        {
-          "name": "invitations_status_check",
-          "expression": "\"status\" in ('pending', 'accepted', 'revoked')",
-          "definition": "check (\"status\" in ('pending', 'accepted', 'revoked'))",
-          "columnName": "status"
-        }
-      ],
-      "triggers": [],
-      "foreignKeys": {},
       "comment": null
     },
     {
@@ -3919,9 +3214,9 @@
           "constraintName": "spotify_connections_user_id_foreign",
           "localTableName": "public.spotify_connections",
           "referencedColumnNames": [
-            "id"
+            "member_id"
           ],
-          "referencedTableName": "public.auth_accounts",
+          "referencedTableName": "public.member_accounts",
           "updateRule": "cascade",
           "deleteRule": "cascade"
         }

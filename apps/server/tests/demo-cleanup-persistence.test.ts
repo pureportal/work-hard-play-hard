@@ -3,7 +3,6 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { describe, expect, it } from "vitest";
 import { createDatabaseConfig } from "../src/persistence/database-config.js";
 import { PostgreSqlWorkspaceRepository } from "../src/persistence/postgresql-workspace-repository.js";
-import { PostgreSqlAuthRepository } from "../src/persistence/postgresql-auth-repository.js";
 import { MemoryDatabase } from "../src/persistence/memory-database.js";
 import { populateTestWorkspace } from "../src/testing/application.js";
 import { WorkspaceStore } from "../src/store.js";
@@ -20,7 +19,7 @@ describe("demo data cleanup", () => {
       created = true;
       const config = createDatabaseConfig({ ...process.env, POSTGRES_DB_NAME: databaseName });
       orm = await MikroORM.init({ ...config, migrations: { ...config.migrations, snapshot: false } });
-      await orm.migrator.up();
+      await orm.migrator.up({ to: "Migration20261002120000" });
       const database = new MemoryDatabase();
       await populateTestWorkspace(database);
       const state = (await database.loadWorkspaceState())!;
@@ -34,13 +33,13 @@ describe("demo data cleanup", () => {
       store.replaceLayout({ ...layout, revision: layout.revision + 1 });
       store.updateFloorSpawn("floor-studio", { x: 416, y: 864 });
       const repository = new PostgreSqlWorkspaceRepository(orm);
-      const authRepository = new PostgreSqlAuthRepository(orm);
       await repository.save({ players: state.players, store: store.exportMutableState() });
-      const auth = (await database.loadAuthState())!;
-      auth.accounts.push({ ...auth.accounts[0]!, id: "real-user", username: "alex", email: "alex@example.test" });
-      await authRepository.save(auth);
 
       const em = orm.em.fork();
+      for (const member of store.getMembers()) {
+        await em.execute("insert into auth_accounts (id, username, email, password_hash, created_at) values (?, ?, ?, 'hash', now())",
+          [member.id, member.email.split("@")[0], member.email]);
+      }
       await em.execute("insert into spotify_connections (user_id, encrypted_tokens, sharing) values ('user-maya', 'encrypted-test-connection', true), ('user-jonas', null, false)");
       await em.transactional(async (transaction) => {
         const migration = new Migration20260916020000(orm!.em.getDriver(), orm!.config);
@@ -63,7 +62,6 @@ describe("demo data cleanup", () => {
       expect(restored.getOrganisation()).toMatchObject({ ceoIds: ["real-user"], units: [], assignments: [] });
       expect(cleaned.store.messages.map((message) => message.body)).toEqual(["Actual project update"]);
       expect(cleaned.store.meetings).toEqual([]);
-      expect(cleaned.store.invitations).toEqual([]);
       expect(cleaned.store.scores).toEqual([]);
       expect(cleaned.store.gameStatistics).toEqual([]);
       expect(cleaned.players).toEqual([]);
@@ -71,7 +69,7 @@ describe("demo data cleanup", () => {
       expect(restored.getObject(board.id)!.workState).toEqual(board.workState);
       expect(restored.getObject("object-desk-maya")!.label).toBeUndefined();
       expect(cleaned.store.floors).toEqual(store.exportMutableState().floors);
-      expect((await authRepository.load())!.accounts.map((account) => account.id)).toEqual(["real-user"]);
+      expect(await em.execute("select id from auth_accounts")).toEqual([{ id: "real-user" }]);
     } finally {
       await orm?.close(true);
       try {

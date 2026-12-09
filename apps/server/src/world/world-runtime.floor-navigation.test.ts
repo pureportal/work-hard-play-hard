@@ -196,7 +196,6 @@ function navigationData(): BootstrapData {
   data.conversations = [];
   data.messages = [];
   data.meetings = [];
-  data.invitations = [];
   data.miniGames = [];
   data.scores = [];
   data.gameStatistics = [];

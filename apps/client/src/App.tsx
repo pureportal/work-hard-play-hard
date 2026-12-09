@@ -22,7 +22,6 @@ import {
   Play,
   Radio,
   RotateCw,
-  ServerCog,
   Trash2,
   Video,
   X,
@@ -86,13 +85,13 @@ import type {
   PlayerGameStatistics,
   PlayerRoomAccessibility,
   ReactionKind,
-  RegistrationAvailability,
   RegistrationSettings,
+  SessionState,
   ServerEvent,
   WorldObject,
   WorldPlayer,
 } from "@workhard/shared";
-import { acceptInvitation, ApiError, changeMemberAccess, createDirectConversation, fetchBootstrap, fetchSession, inviteMember, isConnectionError, logout, removeCorporateLogo, revokeInvitation, updateCorporateIdentity, updatePlayerCharacter, updateRegistrationSettings, uploadChatImage, uploadCorporateLogo, uploadWhiteboardImage, verifyMagicLink, verifyRegistrationLink } from "./api";
+import { ApiError, changeMemberAccess, createDirectConversation, fetchBootstrap, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updatePlayerCharacter, updateRegistrationSettings, uploadChatImage, uploadCorporateLogo, uploadWhiteboardImage } from "./api";
 import { applyCorporateIdentity } from "./branding";
 import { Avatar } from "./components/Avatar";
 import { GameGuide } from "./components/guide/GameGuide";
@@ -100,7 +99,10 @@ import { DailyBonusDialog } from "./components/economy/DailyBonusDialog";
 import type { GuideScreen } from "./components/guide/guide-steps";
 import { DeferredContent } from "./components/DeferredContent";
 import { RoomKnockNotice } from "./components/RoomKnockNotice";
-import { AuthScreen } from "./components/AuthScreen";
+import { IdentityScreen } from "./identity/IdentityScreen";
+import { IdentityRoute, isIdentityRoute, safeReturnTo } from "./identity/IdentityRoutes";
+import { signOut as endSession } from "./identity/sign-out";
+import { useInvitations } from "./identity/useInvitations";
 import { ServerScreen } from "./components/ServerScreen";
 import { getServerOrigin } from "./server-url";
 import { isNativeClient } from "./native-client";
@@ -186,69 +188,21 @@ const OFFLINE_RECOVERY_PROBE_MS = 30_000;
 const DEFAULT_ASSET = ASSET_CATALOG.assets.find((asset) => asset.buildable)!;
 const DEFAULT_ASSET_ID = DEFAULT_ASSET.id;
 const DEFAULT_ASSET_VARIANT_ID = getDefaultAssetVariantId(DEFAULT_ASSET);
-const AUTH_TOKENS_HISTORY_KEY = "northstarAuthTokens";
-
-interface AuthTokens {
-  magic?: string;
-  invitation?: string;
-  reset?: string;
-  registration?: string;
-}
-
 interface InitialWorkspaceState {
+  session: SessionState;
   data: BootstrapData | undefined;
-  corporateIdentity: CorporateIdentity;
-  registration: RegistrationAvailability;
-  magicLinkEnabled: boolean;
-  passwordResetEnabled: boolean;
-  setupRequired: boolean;
 }
+
+type AuthState = "loading" | "signed-out" | "no-access" | "signed-in";
 
 let initialWorkspacePromise: Promise<InitialWorkspaceState> | undefined;
-let initialMagicToken: string | undefined;
-let initialInvitationToken: string | undefined;
-let initialResetToken: string | undefined;
-let initialRegistrationToken: string | undefined;
-let initialAuthTokensRead = false;
 
 function restoreInitialWorkspace(): Promise<InitialWorkspaceState> {
-  if (!initialAuthTokensRead) {
-    const tokens = takeAuthTokens();
-    initialMagicToken = tokens.magic;
-    initialInvitationToken = tokens.invitation;
-    initialResetToken = tokens.reset;
-    initialRegistrationToken = tokens.registration;
-    initialAuthTokensRead = true;
-  }
   if (!initialWorkspacePromise) {
     const pending = (async () => {
-      const magicToken = initialMagicToken;
-      if (magicToken) {
-        await verifyMagicLink(magicToken);
-        discardInitialMagicToken();
-      }
-      if (initialRegistrationToken) {
-        await verifyRegistrationLink(initialRegistrationToken);
-        initialRegistrationToken = undefined;
-        synchronizeAuthTokenHistory();
-      }
       const session = await fetchSession();
-      const user = initialResetToken ? undefined : session.user;
-      if (user) {
-        preloadWorldCanvas();
-      }
-      if (user && initialInvitationToken) {
-        await acceptInvitation(initialInvitationToken);
-        clearInitialInvitationToken();
-      }
-      return {
-        data: user ? await fetchBootstrap() : undefined,
-        corporateIdentity: session.corporateIdentity,
-        registration: session.registration,
-        magicLinkEnabled: session.magicLinkEnabled,
-        passwordResetEnabled: session.passwordResetEnabled,
-        setupRequired: session.setupRequired,
-      };
+      if (session.member) preloadWorldCanvas();
+      return { session, data: session.member ? await fetchBootstrap() : undefined };
     })();
     initialWorkspacePromise = pending;
     void pending.then(
@@ -265,37 +219,16 @@ function clearInitialWorkspacePromise(pending: Promise<InitialWorkspaceState>): 
   }
 }
 
-function discardInitialMagicToken(): void {
-  initialMagicToken = undefined;
-  synchronizeAuthTokenHistory();
-}
-
-function discardInitialInvitationToken(reason: unknown): void {
-  if (
-    reason instanceof ApiError
-    && reason.code?.startsWith("INVITATION_")
-    && reason.code !== "INVITATION_EMAIL_MISMATCH"
-  ) {
-    clearInitialInvitationToken();
-  }
-}
-
-function clearInitialInvitationToken(): void {
-  initialInvitationToken = undefined;
-  synchronizeAuthTokenHistory();
-}
-
 export function App() {
+  const pathname = window.location.pathname;
+  return isIdentityRoute(pathname) ? <IdentityRoute pathname={pathname} /> : <ServerApp />;
+}
+
+function ServerApp() {
   const [server, setServer] = useState(getServerOrigin);
   const [connectionVersion, setConnectionVersion] = useState(0);
   const changeServer = () => {
     initialWorkspacePromise = undefined;
-    initialMagicToken = undefined;
-    initialInvitationToken = undefined;
-    initialResetToken = undefined;
-    initialRegistrationToken = undefined;
-    initialAuthTokensRead = true;
-    writeAuthTokenHistory({}, window.location.pathname);
     setServer(getServerOrigin());
     setConnectionVersion((current) => current + 1);
   };
@@ -312,16 +245,10 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
   const [colorTheme, setColorTheme] = useState<ColorTheme>(getInitialColorTheme);
   const [corporateIdentity, setCorporateIdentity] = useState<CorporateIdentity>(() => structuredClone(DEFAULT_CORPORATE_IDENTITY));
   const [bootstrap, setBootstrap] = useState<BootstrapData>();
-  const [authState, setAuthState] = useState<"loading" | "signed-out" | "signed-in">("loading");
-  const [registration, setRegistration] = useState<RegistrationAvailability>({
-    enabled: false,
-    invitationRequired: true,
-  });
-  const [magicLinkEnabled, setMagicLinkEnabled] = useState(false);
-  const [passwordResetEnabled, setPasswordResetEnabled] = useState(false);
+  const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [authState, setAuthState] = useState<AuthState>("loading");
   const [setupRequired, setSetupRequired] = useState(false);
   const [error, setError] = useState<string>();
-  const [invitationEmailMismatch, setInvitationEmailMismatch] = useState(false);
   const [restoreVersion, setRestoreVersion] = useState(0);
   const retryTimer = useRef<number | undefined>(undefined);
   const recoveryAttempt = useRef(0);
@@ -375,34 +302,35 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
     setRestoreVersion((current) => current + 1);
   }, []);
 
-  const loadWorkspace = useCallback(async (invitationAccepted = false) => {
+  const applySession = useCallback((session: SessionState, data: BootstrapData | undefined) => {
+    setOrganizationId(session.organizationId);
+    setSetupRequired(session.setupRequired);
+    setCorporateIdentity(data?.corporateIdentity ?? session.corporateIdentity);
+    setBootstrap(data);
+    setAuthState(data ? "signed-in" : session.user ? "no-access" : "signed-out");
+  }, []);
+
+  const loadWorkspace = useCallback(async () => {
+    const returnTo = safeReturnTo();
+    if (returnTo) {
+      window.location.assign(returnTo);
+      return;
+    }
     setAuthState("loading");
     setError(undefined);
-    setInvitationEmailMismatch(false);
     try {
       preloadWorldCanvas();
-      if (invitationAccepted) {
-        clearInitialInvitationToken();
-      }
-      if (initialInvitationToken) {
-        await acceptInvitation(initialInvitationToken);
-        clearInitialInvitationToken();
-      }
-      const data = await fetchBootstrap();
+      const session = await fetchSession();
+      const data = session.member ? await fetchBootstrap() : undefined;
       finishRecovery();
-      setSetupRequired(false);
-      setCorporateIdentity(data.corporateIdentity);
-      setBootstrap(data);
-      setAuthState("signed-in");
+      applySession(session, data);
     } catch (reason) {
-      discardInitialInvitationToken(reason);
-      setInvitationEmailMismatch(reason instanceof ApiError && reason.code === "INVITATION_EMAIL_MISMATCH");
       setError(reason instanceof Error ? reason.message : "Office could not be loaded.");
       if (isConnectionError(reason)) {
         scheduleRecovery();
       }
     }
-  }, [finishRecovery, scheduleRecovery]);
+  }, [applySession, finishRecovery, scheduleRecovery]);
 
   useEffect(() => {
     let active = true;
@@ -413,60 +341,26 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
           return;
         }
         finishRecovery();
-        setInvitationEmailMismatch(false);
         setError(undefined);
-        setRegistration(restored.registration);
-        setMagicLinkEnabled(restored.magicLinkEnabled);
-        setPasswordResetEnabled(restored.passwordResetEnabled);
-        setCorporateIdentity(restored.data?.corporateIdentity ?? restored.corporateIdentity);
-        setSetupRequired(restored.setupRequired);
-        if (!restored.data) {
-          setAuthState("signed-out");
-          return;
-        }
-        setBootstrap(restored.data);
-        setAuthState("signed-in");
+        applySession(restored.session, restored.data);
       } catch (reason) {
         if (!active) {
           return;
         }
-        setError(reason instanceof Error ? reason.message : "Authentication failed.");
+        setError(reason instanceof Error ? reason.message : "Office could not be loaded.");
         if (isConnectionError(reason)) {
           scheduleRecovery();
           return;
         }
         finishRecovery();
-        discardInitialInvitationToken(reason);
-        setInvitationEmailMismatch(reason instanceof ApiError && reason.code === "INVITATION_EMAIL_MISMATCH");
-        const authenticationFailed = initialMagicToken !== undefined || initialRegistrationToken !== undefined
-          || (reason instanceof ApiError && reason.status === 401);
-        discardInitialMagicToken();
-        initialRegistrationToken = undefined;
-        synchronizeAuthTokenHistory();
-        if (authenticationFailed) {
-          try {
-            const session = await fetchSession();
-            if (!active) return;
-            setRegistration(session.registration);
-            setMagicLinkEnabled(session.magicLinkEnabled);
-            setPasswordResetEnabled(session.passwordResetEnabled);
-            setCorporateIdentity(session.corporateIdentity);
-            setSetupRequired(session.setupRequired);
-          } catch (failure) {
-            if (!active) return;
-            setError(failure instanceof Error ? failure.message : "Authentication failed.");
-            scheduleRecovery();
-            return;
-          }
-        }
-        setAuthState(authenticationFailed ? "signed-out" : "loading");
+        setAuthState(reason instanceof ApiError && reason.status === 401 ? "signed-out" : "loading");
       }
     };
     void restore();
     return () => {
       active = false;
     };
-  }, [finishRecovery, restoreVersion, scheduleRecovery]);
+  }, [applySession, finishRecovery, restoreVersion, scheduleRecovery]);
 
   useEffect(() => {
     const handleOnline = () => retryRecovery();
@@ -501,60 +395,44 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
     };
   }, [retryRecovery, scheduleRecovery]);
 
+  const signOut = async () => {
+    await endSession();
+    setBootstrap(undefined);
+    setError(undefined);
+    setAuthState("signed-out");
+  };
+
   if (authState === "signed-out") {
     return (
-      <AuthScreen
-        initialError={error}
-        invitationToken={initialInvitationToken}
-        resetToken={initialResetToken}
-        onResetTokenCleared={() => {
-          initialResetToken = undefined;
-          synchronizeAuthTokenHistory();
-        }}
-        registrationsEnabled={registration.enabled}
-        invitationRequired={registration.invitationRequired}
-        magicLinkEnabled={magicLinkEnabled}
-        passwordResetEnabled={passwordResetEnabled}
+      <IdentityScreen
+        error={error}
         setupRequired={setupRequired}
         corporateIdentity={corporateIdentity}
-        onAuthenticated={loadWorkspace}
+        onSignedIn={() => void loadWorkspace()}
         onServerChanged={onServerChanged}
       />
     );
   }
 
-  const switchInvitationAccount = async () => {
-    try {
-      await logout();
-      setBootstrap(undefined);
-      setSetupRequired(false);
-      setError(undefined);
-      setInvitationEmailMismatch(false);
-      setAuthState("signed-out");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not sign out.");
-    }
-  };
+  if (authState === "no-access") {
+    return (
+      <main className="load-state error-state">
+        <span className="load-mark"><LockKeyhole size={22} /></span>
+        <h1>No access to {corporateIdentity.applicationName}</h1>
+        <button onClick={() => void signOut()}><DoorOpen size={16} />Sign out</button>
+      </main>
+    );
+  }
 
   if (error) {
-    if (isNativeClient() && !invitationEmailMismatch) {
+    if (isNativeClient()) {
       return <ServerScreen error={error} onConnected={onServerChanged} />;
     }
     return (
       <main className="load-state error-state">
         <span className="load-mark"><X size={22} /></span>
         <h1>{error}</h1>
-        {invitationEmailMismatch
-          ? <button onClick={() => void switchInvitationAccount()}><DoorOpen size={16} />Sign out</button>
-          : (
-            <>
-              <button onClick={() => recoveryPending.current ? retryRecovery() : window.location.reload()}><RotateCw size={16} />Retry</button>
-              <button onClick={() => {
-                finishRecovery();
-                setAuthState("signed-out");
-              }}><ServerCog size={16} />Server</button>
-            </>
-          )}
+        <button onClick={() => recoveryPending.current ? retryRecovery() : window.location.reload()}><RotateCw size={16} />Retry</button>
       </main>
     );
   }
@@ -567,16 +445,8 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
     );
   }
 
-  const signOut = async () => {
-    await logout();
-    setBootstrap(undefined);
-    setSetupRequired(false);
-    setAuthState("signed-out");
-  };
-
   const handleSessionExpired = () => {
     setBootstrap(undefined);
-    setSetupRequired(false);
     setError("Session expired. Sign in again.");
     setAuthState("signed-out");
   };
@@ -585,11 +455,9 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
     <Workspace
       key={bootstrap.currentUserId}
       initialData={bootstrap}
+      organizationId={organizationId}
       colorTheme={colorTheme}
       onColorThemeChange={setColorTheme}
-      onRegistrationSettingsChange={({ enabled, invitationRequired }) => {
-        setRegistration({ enabled, invitationRequired });
-      }}
       onCorporateIdentityChange={setCorporateIdentity}
       onSignOut={signOut}
       onSessionExpired={handleSessionExpired}
@@ -600,18 +468,18 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
 
 export function Workspace({
   initialData,
+  organizationId = null,
   colorTheme = "light",
   onColorThemeChange = () => undefined,
-  onRegistrationSettingsChange = () => undefined,
   onCorporateIdentityChange = () => undefined,
   onSignOut,
   onSessionExpired,
   onServerChanged,
 }: {
   initialData: BootstrapData;
+  organizationId?: string | null;
   colorTheme?: ColorTheme;
   onColorThemeChange?: (theme: ColorTheme) => void;
-  onRegistrationSettingsChange?: (settings: RegistrationSettings) => void;
   onCorporateIdentityChange?: (identity: CorporateIdentity) => void;
   onSignOut: () => Promise<void>;
   onSessionExpired: () => void;
@@ -709,7 +577,6 @@ export function Workspace({
   const [avatarDialogOpen, setAvatarDialogOpen] = useState(false);
   const [guideScreen, setGuideScreen] = useState<GuideScreen>();
   const guidePreviousScreen = useRef<{ panel: WorkspacePanel; buildView: BuildView } | undefined>(undefined);
-  const [invitationLinks, setInvitationLinks] = useState<Record<string, string>>({});
   const toastTimer = useRef<number | undefined>(undefined);
   const callDismissTimer = useRef<number | undefined>(undefined);
   const reactionTimers = useRef(new Map<string, number>());
@@ -733,6 +600,7 @@ export function Workspace({
   const canBuild = buildView === "shared";
   const equalTeam = data.publicEconomy.funds.find((fund) => fund.id === "workspace")!.mode === "equal";
   const canManageMembers = hasMemberPermission(currentUser, "manage_members");
+  const invitations = useInvitations(organizationId, canManageMembers, data.corporateIdentity);
   const floor = data.floors.find((item) => item.id === floorId) ?? data.floors[0]!;
   const savedLayout = data.layouts.find((item) => item.floorId === floor.id) ?? data.layouts[0]!;
   const preview = reviewingProject ?? projectDraft;
@@ -1928,60 +1796,6 @@ export function Workspace({
     setFocusTarget({ userId, requestId: requestId() });
   };
 
-  const addInvitation = async (
-    email: string,
-    role: Exclude<MemberRole, "owner">,
-  ): Promise<boolean> => {
-    try {
-      const invitation = await inviteMember(data.team.id, email, role);
-      setData((current) => ({
-        ...current,
-        invitations: [
-          ...current.invitations
-            .filter((item) => item.id !== invitation.id)
-            .map((item) => item.email === invitation.email && item.status === "pending"
-              ? { ...item, status: "revoked" as const }
-              : item),
-          invitation,
-        ],
-      }));
-      if (invitation.inviteLink) {
-        setInvitationLinks((current) => ({ ...current, [invitation.id]: invitation.inviteLink! }));
-      }
-      showToast(`Invited ${invitation.email}.`);
-      return true;
-    } catch (reason) {
-      throw reason instanceof Error ? reason : new Error("Invitation could not be sent. Try again.");
-    }
-  };
-
-  const removeInvitation = async (invitationId: string) => {
-    try {
-      const invitation = await revokeInvitation(data.team.id, invitationId);
-      setData((current) => ({ ...current, invitations: current.invitations.map((item) => item.id === invitation.id ? invitation : item) }));
-      setInvitationLinks((current) => {
-        const next = { ...current };
-        delete next[invitationId];
-        return next;
-      });
-    } catch (reason) {
-      throw reason instanceof Error ? reason : new Error("Invitation could not be revoked. Try again.");
-    }
-  };
-
-  const copyInvitationLink = async (invitationId: string) => {
-    const link = invitationLinks[invitationId];
-    if (!link) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(link);
-      showToast("Invite link copied.");
-    } catch {
-      throw new Error("Invite link could not be copied. Try again.");
-    }
-  };
-
   const updateMemberAccess = async (
     memberId: string,
     role: Exclude<MemberRole, "owner">,
@@ -1997,7 +1811,6 @@ export function Workspace({
   const saveRegistrationSettings = async (settings: RegistrationSettings) => {
     const updated = await updateRegistrationSettings(settings);
     setData((current) => ({ ...current, registrationSettings: updated }));
-    onRegistrationSettingsChange(updated);
   };
 
   const saveCorporateIdentity = async (settings: CorporateIdentitySettings) => {
@@ -3241,10 +3054,11 @@ export function Workspace({
           onMessage={messageMember}
           onCall={callMember}
           onLocate={locateMember}
-          {...(currentUser.role === "owner" ? { onInvite: () => setPeopleInviteOpen(true) } : {})}
+          {...(invitations.available && currentUser.role === "owner" ? { onInvite: () => setPeopleInviteOpen(true) } : {})}
         />
       )}
-      {activePanel === "people" && peopleInviteOpen && <InviteMemberDialog onInvite={addInvitation} onClose={() => setPeopleInviteOpen(false)} />}
+      {activePanel === "people" && peopleInviteOpen && <InviteMemberDialog onInvite={invitations.invite} onClose={() => setPeopleInviteOpen(false)} />}
+      {invitations.dialog}
       {activePanel === "chat" && (
         <ChatPanel
           conversations={visibleConversations}
@@ -3262,9 +3076,8 @@ export function Workspace({
         <MeetingsPanel meetings={visibleMeetings} rooms={allRooms} members={data.members} openingMeetingId={openingMeeting?.meetingId} onJoin={(meeting) => openMeeting(meeting, "full")} onClose={() => setActivePanel(null)} />
       )}
       {activePanel === "admin" && canManageMembers && <DeferredContent onClose={() => openPanel(null)}>
-        <ServerAdminDialog members={data.members} currentUser={currentUser} invitations={data.invitations} invitationLinks={invitationLinks}
-          corporateIdentity={data.corporateIdentity}
-          onInvite={addInvitation} onRevokeInvite={removeInvitation} onCopyInvite={copyInvitationLink} onAccessChange={updateMemberAccess}
+        <ServerAdminDialog members={data.members} currentUser={currentUser} invitations={invitations}
+          corporateIdentity={data.corporateIdentity} onAccessChange={updateMemberAccess}
           onRegistrationSettingsSave={saveRegistrationSettings} onCorporateIdentitySave={saveCorporateIdentity}
           onCorporateLogoUpload={updateCorporateLogo} onCorporateLogoRemove={removeCorporateIdentityLogo} onClose={() => openPanel(null)} />
       </DeferredContent>}
@@ -3275,6 +3088,8 @@ export function Workspace({
             connected={connection === "online"}
             members={data.members}
             currentUserId={data.currentUserId}
+            corporateIdentity={data.corporateIdentity}
+            onSignedOut={onSessionExpired}
             playerSettings={data.kidnapping.player}
             onServerSettings={canManageMembers ? () => openPanel("admin") : undefined}
             onServerChanged={onServerChanged}
@@ -3615,71 +3430,6 @@ export function Workspace({
       )}
     </main>
   );
-}
-
-function takeAuthTokens(): AuthTokens {
-  const parameters = new URLSearchParams(window.location.hash.slice(1));
-  const hashMagic = parameters.get("magic") ?? undefined;
-  const hashInvitation = parameters.get("invite") ?? undefined;
-  const hashReset = parameters.get("reset") ?? undefined;
-  const hashRegistration = parameters.get("registration") ?? undefined;
-  const fromHash = Boolean(hashMagic || hashInvitation || hashReset || hashRegistration);
-  const saved = readAuthTokenHistory();
-  const tokens: AuthTokens = fromHash
-    ? {
-      ...(hashMagic ? { magic: hashMagic } : {}),
-      ...(hashInvitation ? { invitation: hashInvitation } : {}),
-      ...(hashReset ? { reset: hashReset } : {}),
-      ...(hashRegistration ? { registration: hashRegistration } : {}),
-    }
-    : saved;
-  if (fromHash) {
-    writeAuthTokenHistory(tokens, "/");
-  }
-  return tokens;
-}
-
-function synchronizeAuthTokenHistory(): void {
-  writeAuthTokenHistory({
-    ...(initialMagicToken ? { magic: initialMagicToken } : {}),
-    ...(initialInvitationToken ? { invitation: initialInvitationToken } : {}),
-    ...(initialResetToken ? { reset: initialResetToken } : {}),
-    ...(initialRegistrationToken ? { registration: initialRegistrationToken } : {}),
-  });
-}
-
-function readAuthTokenHistory(): AuthTokens {
-  const state = window.history.state;
-  if (typeof state !== "object" || state === null) {
-    return {};
-  }
-  const candidate = (state as Record<string, unknown>)[AUTH_TOKENS_HISTORY_KEY];
-  if (typeof candidate !== "object" || candidate === null) {
-    return {};
-  }
-  const source = candidate as Record<string, unknown>;
-  return {
-    ...(typeof source.magic === "string" ? { magic: source.magic } : {}),
-    ...(typeof source.invitation === "string" ? { invitation: source.invitation } : {}),
-    ...(typeof source.reset === "string" ? { reset: source.reset } : {}),
-    ...(typeof source.registration === "string" ? { registration: source.registration } : {}),
-  };
-}
-
-function writeAuthTokenHistory(tokens: AuthTokens, url?: string): void {
-  const state = typeof window.history.state === "object" && window.history.state !== null
-    ? { ...window.history.state as Record<string, unknown> }
-    : {};
-  if (tokens.magic || tokens.invitation || tokens.reset || tokens.registration) {
-    state[AUTH_TOKENS_HISTORY_KEY] = tokens;
-  } else {
-    delete state[AUTH_TOKENS_HISTORY_KEY];
-  }
-  if (url) {
-    window.history.replaceState(state, "", url);
-  } else {
-    window.history.replaceState(state, "");
-  }
 }
 
 function mergeGameStatistics(

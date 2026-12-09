@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientCommand, ServerEvent, WorldSnapshot } from "@workhard/shared";
 import { resolveRealtimeUrl } from "../server-url";
+import { realtimeProtocols } from "../identity/native-auth";
 
 export type ConnectionState = "connecting" | "online" | "offline";
 
@@ -46,6 +47,7 @@ export function useRealtime({ floorId, onEvent, onUnauthorized }: UseRealtimeOpt
     let latestSnapshot: WorldSnapshot | undefined;
     let synchronizedFloorId: string | undefined;
     let workspaceSnapshotReceived = false;
+    let connecting = false;
 
     const clearReconnectTimer = () => {
       if (reconnectTimer !== undefined) {
@@ -103,7 +105,8 @@ export function useRealtime({ floorId, onEvent, onUnauthorized }: UseRealtimeOpt
         return;
       }
       if (
-        currentSocket?.readyState === WebSocket.OPEN
+        connecting
+        || currentSocket?.readyState === WebSocket.OPEN
         || currentSocket?.readyState === WebSocket.CONNECTING
       ) {
         return;
@@ -118,9 +121,21 @@ export function useRealtime({ floorId, onEvent, onUnauthorized }: UseRealtimeOpt
         markUnavailable();
       }
 
+      connecting = true;
+      void realtimeProtocols().then((protocols) => {
+        connecting = false;
+        if (active && reconnectEnabled) openSocket(protocols);
+      }, () => {
+        connecting = false;
+        markUnavailable();
+        scheduleReconnect();
+      });
+    };
+
+    const openSocket = (protocols: string[]) => {
       let socket: WebSocket;
       try {
-        socket = new WebSocket(resolveRealtimeUrl(`/v1/realtime?floorId=${encodeURIComponent(floorIdRef.current)}`));
+        socket = new WebSocket(resolveRealtimeUrl(`/v1/realtime?floorId=${encodeURIComponent(floorIdRef.current)}`), protocols);
       } catch {
         markUnavailable();
         scheduleReconnect();

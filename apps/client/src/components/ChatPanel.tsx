@@ -1,9 +1,11 @@
 import { ArrowDown, Copy, Hash, Image, ImagePlus, LoaderCircle, Send, UserRound, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import type { ChatMessage, Conversation, Member } from "@workhard/shared";
+import { isNativeClient } from "../native-client";
 import { resolveServerUrl } from "../server-url";
 import { useHorizontalWheelScroll } from "../hooks/useHorizontalWheelScroll";
 import { Avatar } from "./Avatar";
+import { ChatImage } from "./ChatImage";
 import { MessageInput } from "./MessageInput";
 import { MessageMarkdown } from "./MessageMarkdown";
 import { SurfaceHeader } from "./SurfaceHeader";
@@ -291,7 +293,7 @@ export function ChatPanel({
                       }
                     })();
                   } });
-                  if (message.attachments?.length) actions.push({ label: "Open image", icon: Image, onSelect: () => {
+                  if (message.attachments?.length && !isNativeClient()) actions.push({ label: "Open image", icon: Image, onSelect: () => {
                     window.open(resolveServerUrl(message.attachments![0]!.url), "_blank", "noopener,noreferrer");
                   } });
                   return actions;
@@ -307,9 +309,7 @@ export function ChatPanel({
                     </span>
                   )}
                   {message.attachments?.map((attachment) => (
-                    <a className="chat-image" href={resolveServerUrl(attachment.url)} target="_blank" rel="noreferrer" aria-label={`Open ${attachment.name}`} key={attachment.id}>
-                      <img src={resolveServerUrl(attachment.url)} alt={attachment.name} loading="lazy" crossOrigin="use-credentials" />
-                    </a>
+                    <ChatImage className="chat-image" path={attachment.url} name={attachment.name} key={attachment.id} />
                   ))}
                   {message.body && <div className="message-bubble"><MessageMarkdown text={message.body} /></div>}
                 </div>

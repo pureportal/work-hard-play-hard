@@ -1,18 +1,17 @@
+import pg from "pg";
 import { createApplication } from "./app.js";
-import { createAuthenticationEmailDelivery } from "./auth/email-delivery.js";
+import { readAuthSecret, readBreachCheck } from "./identity/identity.js";
+import { createSmtpMailer } from "./identity/smtp-mailer.js";
+import { readPostgreSqlConnection } from "./persistence/database-config.js";
 
 const port = Number(process.env.PORT ?? 3001);
 const host = process.env.HOST ?? "127.0.0.1";
-const emailDelivery = createAuthenticationEmailDelivery();
+const { secret, previousSecret } = readAuthSecret();
+const pool = new pg.Pool(readPostgreSqlConnection());
 const { app } = await createApplication({
   logger: true,
-  ...(emailDelivery ? {
-    deliverMagicLink: emailDelivery.deliverMagicLink,
-    deliverInvitation: emailDelivery.deliverInvitation,
-    deliverRegistrationLink: emailDelivery.deliverRegistrationLink,
-    deliverPasswordReset: emailDelivery.deliverPasswordReset,
-    deliverPasswordChanged: emailDelivery.deliverPasswordChanged,
-  } : {}),
+  ...(process.env.TRUST_PROXY ? { trustProxy: process.env.TRUST_PROXY } : {}),
+  identity: { pool, secret, previousSecret, mailer: createSmtpMailer(), breachCheck: readBreachCheck() },
 });
 
 const close = async (): Promise<void> => {

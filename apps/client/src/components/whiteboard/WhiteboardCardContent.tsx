@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, Check, ImageOff, Pencil } from "lucide-react";
 import type { WhiteboardCard } from "@workhard/shared";
-import { resolveServerUrl } from "../../server-url";
+import { useProtectedImage } from "../../hooks/useProtectedImage";
 import { statusLabels } from "./whiteboard-model";
 import { LinkedText } from "../LinkedText";
 
@@ -31,9 +31,23 @@ export function WhiteboardCardContent({ card, canvas, onSelect }: { card: Whiteb
 }
 
 export function CardImage({ src, title }: { src: string; title: string }) {
+  return src.startsWith("/") ? <ServerCardImage path={src} title={title} /> : <CardImageView src={src} title={title} external />;
+}
+
+function ServerCardImage({ path, title }: { path: string; title: string }) {
+  const { url, failed } = useProtectedImage(path);
+  if (failed) return <CardImageError />;
+  return url ? <CardImageView src={url} title={title} external={false} /> : null;
+}
+
+function CardImageView({ src, title, external }: { src: string; title: string; external: boolean }) {
   const [failed, setFailed] = useState(false);
   return failed
-    ? <span className="whiteboard-image-error"><ImageOff size={24} aria-hidden="true" />Image unavailable</span>
-    : <img src={src.startsWith("/") ? resolveServerUrl(src) : src} alt={title} draggable={false} referrerPolicy="no-referrer"
-      crossOrigin={src.startsWith("/") ? "use-credentials" : undefined} onError={() => setFailed(true)} />;
+    ? <CardImageError />
+    : <img src={src} alt={title} draggable={false} referrerPolicy="no-referrer"
+      crossOrigin={external ? undefined : "use-credentials"} onError={() => setFailed(true)} />;
+}
+
+function CardImageError() {
+  return <span className="whiteboard-image-error"><ImageOff size={24} aria-hidden="true" />Image unavailable</span>;
 }

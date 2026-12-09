@@ -1100,29 +1100,6 @@ describe("WorldRuntime workspace access", () => {
     runtime.stop();
   });
 
-  it("publishes invitation changes to connected editors", () => {
-    const store = new WorkspaceStore(createTestData());
-    const runtime = new WorldRuntime(store);
-    const mayaEvents: ServerEvent[] = [];
-    const leoEvents: ServerEvent[] = [];
-    connect(runtime, "user-maya", mayaEvents);
-    connect(runtime, "user-leo", leoEvents);
-    mayaEvents.length = 0;
-    leoEvents.length = 0;
-
-    const { invitation } = store.issueInvitation("new-person@example.com", "member");
-    runtime.publishWorkspaceAccess();
-
-    for (const events of [mayaEvents, leoEvents]) {
-      expect(events).toContainEqual(expect.objectContaining({
-        type: "workspace.access_updated",
-        access: expect.objectContaining({
-          invitations: expect.arrayContaining([expect.objectContaining({ id: invitation.id })]),
-        }),
-      }));
-    }
-    runtime.stop();
-  });
 });
 
 describe("WorldRuntime private-room access", () => {

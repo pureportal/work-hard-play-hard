@@ -5,6 +5,7 @@ import WebSocket from "ws";
 import type { ApplicationContext } from "../app.js";
 import { createTestApplication } from "./application.js";
 import { MemoryDatabase } from "../persistence/memory-database.js";
+import { TEST_ORIGIN } from "./identity.js";
 
 export async function multiplayerFixture(position: { x: number; y: number }, chessNow?: () => Date) {
   const application = await createTestApplication({ database: new MemoryDatabase(), fixture: true, ...(chessNow ? { chessNow } : {}) });
@@ -14,11 +15,7 @@ export async function multiplayerFixture(position: { x: number; y: number }, che
   return {
     ...application,
     async connect(identifier: string) {
-      const login = await application.app.inject({ method: "POST", url: "/v1/auth/login", payload: { identifier, password: "northstar" } });
-      if (login.statusCode !== 200) throw new Error(`Login failed: ${login.statusCode}`);
-      const header = login.headers["set-cookie"];
-      const cookie = (Array.isArray(header) ? header[0] : header)?.split(";", 1)[0];
-      if (!cookie) throw new Error("Missing session cookie");
+      const cookie = await application.signIn(identifier);
       const client = new RealtimeClient(application, cookie);
       clients.push(client);
       await client.waitFor((event) => event.type === "session.synced");
@@ -40,7 +37,7 @@ export class RealtimeClient {
   constructor(application: ApplicationContext, cookie: string) {
     const { port } = application.app.server.address() as AddressInfo;
     this.socket = new WebSocket(`ws://127.0.0.1:${port}/v1/realtime?floorId=floor-studio`, {
-      origin: "http://127.0.0.1:5173", headers: { cookie },
+      origin: TEST_ORIGIN, headers: { cookie },
     });
     this.socket.on("message", (data) => this.events.push(JSON.parse(data.toString()) as ServerEvent));
   }

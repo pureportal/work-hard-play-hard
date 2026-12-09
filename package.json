@@ -49,7 +49,6 @@
     "assets:characters:seated": "node scripts/characters/blockbench/generate-seated.mjs && pnpm assets:optimize",
     "assets:characters:check": "node scripts/characters/blockbench/check-seated.mjs",
     "assets:characters:review": "node scripts/characters/blockbench/review.mjs && node scripts/characters/blockbench/headwear-review.mjs && node scripts/characters/blockbench/appearance-review.mjs",
-    "e2e:auth": "pnpm build:client && pnpm --filter @workhard/server exec tsx ../../scripts/auth-invite-e2e.ts",
     "ui:check": "pnpm build && pnpm test:ui",
     "assets:world:check": "node scripts/world-assets/check-artwork.mjs && node scripts/world-assets/check-artwork.mjs --architecture && node scripts/world-assets/seating/check.mjs",
     "assets:world:review": "node scripts/world-assets/blockbench/playwright-review.mjs",

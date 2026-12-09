@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApplicationContext } from "../app.js";
 import { createTestApplication } from "../testing/application.js";
+import { authHeaders } from "../testing/identity.js";
 import { githubFetcher, githubTestConfig } from "../github/github-test-fixtures.js";
 import { spotifyTestConfig } from "../spotify/spotify-test-fixtures.js";
 import { SPOTIFY_SCOPES } from "../spotify/spotify-client.js";
@@ -18,15 +19,14 @@ async function setup(provider: "spotify" | "github") {
   const context = await createTestApplication({ fixture: true,
     spotifyConfig: spotifyTestConfig, spotifyFetch: fetcher, githubConfig: githubTestConfig, githubFetch: fetcher });
   contexts.push(context);
-  const session = (await context.auth.authenticate("maya", "northstar"))!;
-  const cookie = `whph_session=${session.sessionToken}`;
+  const cookie = await context.signIn("maya");
   const start = await context.app.inject({ method: "POST", url: `/v1/${provider}/connect`, headers: { cookie }, payload: { native: true } });
   expect(start.statusCode).toBe(200);
   expect(start.cookies).toEqual([]);
-  expect(start.body).not.toContain(session.sessionToken);
+  expect(start.body).not.toContain(cookie.split("=")[1]!.split(";")[0]!);
   const url = new URL(start.json().url);
   const browserUrl = url.pathname + url.search;
-  return { ...context, fetcher, session, cookie, browserUrl };
+  return { ...context, fetcher, cookie, browserUrl };
 }
 
 describe.each(["spotify", "github"] as const)("%s desktop authorization", (provider) => {
@@ -56,10 +56,10 @@ describe.each(["spotify", "github"] as const)("%s desktop authorization", (provi
   });
 
   it("rejects callbacks after the desktop session is revoked", async () => {
-    const { app, auth, session, fetcher, browserUrl } = await setup(provider);
+    const { app, cookie, fetcher, browserUrl } = await setup(provider);
     const browser = await app.inject({ url: browserUrl });
     const state = new URL(browser.headers.location!).searchParams.get("state");
-    await auth.revokeSession(session.sessionToken);
+    expect((await app.inject({ method: "POST", url: "/auth/sign-out", headers: authHeaders(cookie), payload: {} })).statusCode).toBeLessThan(300);
     const result = await app.inject({ url: `/v1/${provider}/callback?state=${state}&code=test`,
       headers: { cookie: `${browser.cookies[0]!.name}=${browser.cookies[0]!.value}` } });
     expect(result.body).toContain("was not connected");

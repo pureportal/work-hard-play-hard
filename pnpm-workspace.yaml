@@ -12,5 +12,9 @@ overrides:
   tsup>esbuild: 0.28.2
 
 onlyBuiltDependencies:
+  - "@embedded-postgres/darwin-arm64"
+  - "@embedded-postgres/darwin-x64"
+  - "@embedded-postgres/linux-arm64"
+  - "@embedded-postgres/linux-x64"
   - esbuild
   - puppeteer

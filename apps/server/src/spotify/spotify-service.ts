@@ -103,18 +103,18 @@ export class SpotifyService {
     }
   }
 
-  beginConnection(userId: string, sessionToken: string): { url: string; state: string } {
+  beginConnection(userId: string, sessionId: string): { url: string; state: string } {
     if (this.configuring || !this.options.config) throw new SpotifyError("SPOTIFY_NOT_CONFIGURED", "Spotify has not been set up for this workspace.", 503);
     this.revisions.set(userId, (this.revisions.get(userId) ?? 0) + 1);
-    return this.authorization.begin(userId, sessionToken, this.options.config);
+    return this.authorization.begin(userId, sessionId, this.options.config);
   }
 
-  async completeConnection(userId: string, code: string, verifier: string, sessionIsActive: () => boolean): Promise<void> {
+  async completeConnection(userId: string, code: string, verifier: string, sessionIsActive: () => Promise<boolean>): Promise<void> {
     const revision = this.revisions.get(userId);
     await this.enqueue(userId, async () => {
       if (this.configuring || !this.client || !this.options.config) throw new SpotifyError("SPOTIFY_NOT_CONFIGURED", "Spotify has not been set up for this workspace.", 503);
       const tokens = await this.client.exchange(code, verifier);
-      if (this.revisions.get(userId) !== revision || this.stopped || !sessionIsActive()) throw new SpotifyError("SPOTIFY_CANCELLED", "Try connecting Spotify again.", 409);
+      if (!await sessionIsActive() || this.revisions.get(userId) !== revision || this.stopped) throw new SpotifyError("SPOTIFY_CANCELLED", "Try connecting Spotify again.", 409);
       const record: SpotifyConnectionRecord = {
         userId, encryptedTokens: encryptTokens(JSON.stringify(tokens), userId, this.options.config.encryptionKey),
         sharing: false,

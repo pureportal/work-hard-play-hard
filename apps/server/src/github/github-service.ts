@@ -58,25 +58,25 @@ export class GitHubService {
       installationUrl: configured ? `https://github.com/apps/${this.config!.appSlug}/installations/new` : null };
   }
 
-  beginConnection(userId: string, sessionToken: string): { url: string; state: string } {
+  beginConnection(userId: string, sessionId: string): { url: string; state: string } {
     if (!this.config || this.configuring || this.stopped) throw new GitHubError("GITHUB_NOT_CONFIGURED", "GitHub has not been set up for this workspace.", 503);
     this.revisions.set(userId, (this.revisions.get(userId) ?? 0) + 1);
-    return this.authorization.begin(userId, sessionToken, this.config);
+    return this.authorization.begin(userId, sessionId, this.config);
   }
 
-  async completeConnection(userId: string, code: string, verifier: string, sessionIsActive: () => boolean): Promise<void> {
+  async completeConnection(userId: string, code: string, verifier: string, sessionIsActive: () => Promise<boolean>): Promise<void> {
     const revision = this.revisions.get(userId);
     await this.enqueue(userId, async () => {
       if (!this.client || !this.config || this.configuring) throw new GitHubError("GITHUB_NOT_CONFIGURED", "GitHub has not been set up for this workspace.", 503);
       const tokens = await this.client.exchange(code, verifier);
-      this.assertCurrent(userId, revision, sessionIsActive);
+      await this.assertCurrent(userId, revision, sessionIsActive);
       const profile = z.object({ login: z.string().min(1).max(100) }).parse(await this.client.request(tokens.accessToken, "/user"));
-      this.assertCurrent(userId, revision, sessionIsActive);
+      await this.assertCurrent(userId, revision, sessionIsActive);
       const record = { userId, login: profile.login, encryptedTokens: this.encrypt(userId, tokens) };
       await this.database.saveGitHubConnection(record);
-      if (!sessionIsActive() || this.stopped || this.revisions.get(userId) !== revision) {
+      if (!await sessionIsActive() || this.stopped || this.revisions.get(userId) !== revision) {
         await this.database.removeGitHubConnection(userId);
-        this.assertCurrent(userId, revision, sessionIsActive);
+        await this.assertCurrent(userId, revision, sessionIsActive);
       }
       this.records.set(userId, record);
       this.retryAt.delete(userId);
@@ -108,7 +108,7 @@ export class GitHubService {
   private withToken<T>(userId: string, operation: (token: string) => Promise<T>): Promise<T> {
     const revision = this.revisions.get(userId);
     return this.enqueue(userId, async () => {
-      this.assertCurrent(userId, revision);
+      await this.assertCurrent(userId, revision);
       if (!this.client || !this.config) throw new GitHubError("GITHUB_NOT_CONFIGURED", "GitHub has not been set up for this workspace.", 503);
       const record = this.records.get(userId);
       if (!record?.encryptedTokens) throw new GitHubError("GITHUB_RECONNECT", "Connect GitHub to open the tray.", 401);
@@ -121,14 +121,14 @@ export class GitHubService {
         if (tokens.expiresAt <= Date.now() + 60_000) {
           if (tokens.refreshExpiresAt <= Date.now()) throw new GitHubError("GITHUB_RECONNECT", "Connect GitHub again.", 401);
           tokens = await this.client.refresh(tokens.refreshToken);
-          this.assertCurrent(userId, revision);
+          await this.assertCurrent(userId, revision);
           const updated = { ...record, encryptedTokens: this.encrypt(userId, tokens) };
           await this.database.saveGitHubConnection(updated);
-          this.assertCurrent(userId, revision);
+          await this.assertCurrent(userId, revision);
           this.records.set(userId, updated);
         }
         const result = await operation(tokens.accessToken);
-        this.assertCurrent(userId, revision);
+        await this.assertCurrent(userId, revision);
         return result;
       } catch (error) {
         if (this.revisions.get(userId) === revision && error instanceof GitHubError) {
@@ -149,8 +149,8 @@ export class GitHubService {
     return encryptTokens(JSON.stringify(tokens), `github:${userId}`, this.config!.encryptionKey);
   }
 
-  private assertCurrent(userId: string, revision: number | undefined, sessionIsActive = () => true): void {
-    if (this.stopped || this.configuring || this.revisions.get(userId) !== revision || !sessionIsActive()) {
+  private async assertCurrent(userId: string, revision: number | undefined, sessionIsActive = async () => true): Promise<void> {
+    if (!await sessionIsActive() || this.stopped || this.configuring || this.revisions.get(userId) !== revision) {
       throw new GitHubError("GITHUB_CANCELLED", "GitHub connection changed. Open the tray again.", 409);
     }
   }

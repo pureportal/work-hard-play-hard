@@ -20,7 +20,7 @@ if (values.help) {
   process.stdout.write(`Seed target: ${seedConfig.host}:${seedConfig.port}/${seedConfig.dbName}\nServer database configured in this environment: ${serverConfig.dbName}\n`);
   const credentialsPath = resolve(fileURLToPath(new URL("../../../../", import.meta.url)), values.credentials);
   const workspace = createSimulatedWorkplace();
-  const { auth, credentials } = await createWorkplaceAccounts(workspace);
+  const { accounts, credentials } = await createWorkplaceAccounts(workspace);
   await mkdir(dirname(credentialsPath), { recursive: true });
   const file = await open(credentialsPath, "wx", 0o600);
   let orm: MikroORM | undefined;
@@ -30,7 +30,7 @@ if (values.help) {
     orm = await MikroORM.init({ ...seedConfig, migrations: { ...seedConfig.migrations, snapshot: false } });
     await assertEmptyWorkplaceDatabase(orm.em.fork());
     await orm.migrator.up();
-    await persistSimulatedWorkplace(orm, workspace, auth);
+    await persistSimulatedWorkplace(orm, workspace, accounts);
     process.stdout.write(`Created Alder Works: ${workspace.store.members.length} people, ${workspace.store.organisation.units.length} units, ${workspace.store.layouts.flatMap((layout) => layout.rooms).length} rooms.\nCredentials: ${credentialsPath}\nSet POSTGRES_DB_NAME=${values.database} in the server environment or .env.local, then restart the server.\nReload the app and sign in with an account from the credential file.\n`);
   } finally {
     await file.close();

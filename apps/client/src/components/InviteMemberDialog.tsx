@@ -4,7 +4,7 @@ import { WorkspaceDialog } from "./WorkspaceDialog";
 import "../invite-member.css";
 
 export function InviteMemberDialog({ onInvite, onClose }: {
-  onInvite: (email: string, role: Exclude<MemberRole, "owner">) => Promise<boolean>;
+  onInvite: (email: string, role: Exclude<MemberRole, "owner">) => Promise<void>;
   onClose: () => void;
 }) {
   const [email, setEmail] = useState("");
@@ -17,7 +17,8 @@ export function InviteMemberDialog({ onInvite, onClose }: {
     setPending(true);
     setError(undefined);
     try {
-      if (await onInvite(email.trim(), role)) onClose();
+      await onInvite(email.trim(), role);
+      onClose();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Invitation could not be sent. Try again.");
     } finally {

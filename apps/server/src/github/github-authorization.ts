@@ -12,14 +12,14 @@ interface AuthorizationAttempt {
 export class GitHubAuthorization {
   private readonly attempts = new Map<string, AuthorizationAttempt>();
 
-  begin(userId: string, sessionToken: string, config: GitHubConfig): { url: string; state: string } {
+  begin(userId: string, sessionId: string, config: GitHubConfig): { url: string; state: string } {
     for (const [state, attempt] of this.attempts) {
       if (attempt.expiresAt <= Date.now() || attempt.userId === userId) this.attempts.delete(state);
     }
     const state = randomBytes(32).toString("base64url");
     const verifier = randomBytes(48).toString("base64url");
     this.attempts.set(state, { userId, verifier, expiresAt: Date.now() + 600_000,
-      sessionHash: createHash("sha256").update(sessionToken).digest("hex") });
+      sessionHash: createHash("sha256").update(sessionId).digest("hex") });
     const url = new URL("https://github.com/login/oauth/authorize");
     url.search = new URLSearchParams({ client_id: config.clientId, redirect_uri: config.redirectUri, state,
       code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url"),
@@ -27,10 +27,10 @@ export class GitHubAuthorization {
     return { url: url.toString(), state };
   }
 
-  consume(state: string, cookie: string | undefined, userId: string, sessionToken: string): string {
+  consume(state: string, cookie: string | undefined, userId: string, sessionId: string): string {
     const attempt = this.attempts.get(state);
     if (!attempt || state !== cookie || attempt.userId !== userId || attempt.expiresAt <= Date.now()
-      || attempt.sessionHash !== createHash("sha256").update(sessionToken).digest("hex")) {
+      || attempt.sessionHash !== createHash("sha256").update(sessionId).digest("hex")) {
       throw new GitHubError("GITHUB_STATE_INVALID", "GitHub connection expired. Connect again.", 400);
     }
     this.attempts.delete(state);

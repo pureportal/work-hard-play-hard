@@ -11,18 +11,36 @@ export interface PostgreSqlEnvironment {
   POSTGRES_DB_PASSWORD?: string;
 }
 
-export function createDatabaseConfig(environment: PostgreSqlEnvironment = process.env): Options {
+export interface PostgreSqlConnection {
+  database: string;
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+}
+
+export function readPostgreSqlConnection(environment: PostgreSqlEnvironment = process.env): PostgreSqlConnection {
   const port = Number(environment.POSTGRES_DB_PORT ?? "5432");
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error("POSTGRES_DB_PORT_INVALID");
   }
-
-  return defineConfig({
-    dbName: environment.POSTGRES_DB_NAME ?? "workHardPlayHard",
+  return {
+    database: environment.POSTGRES_DB_NAME ?? "workHardPlayHard",
     host: environment.POSTGRES_DB_HOST ?? "10.10.0.1",
     port,
     user: environment.POSTGRES_DB_USERNAME ?? "postgres",
     password: environment.POSTGRES_DB_PASSWORD ?? "postgres",
+  };
+}
+
+export function createDatabaseConfig(environment: PostgreSqlEnvironment = process.env): Options {
+  const connection = readPostgreSqlConnection(environment);
+  return defineConfig({
+    dbName: connection.database,
+    host: connection.host,
+    port: connection.port,
+    user: connection.user,
+    password: connection.password,
     entities: databaseEntities,
     extensions: [Migrator],
     migrations: {

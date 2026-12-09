@@ -15,8 +15,8 @@ async function setup(connected = false) {
   const fetcher = githubFetcher();
   const context = await createTestApplication({ database, fixture: true, spotifyConfig: null, githubConfig: githubTestConfig, githubFetch: fetcher });
   contexts.push(context);
-  const session = await context.auth.authenticate("maya", "northstar");
-  const cookie = `whph_session=${session!.sessionToken}`;
+  const session = await context.signIn("maya");
+  const cookie = session;
   return { ...context, database, fetcher, cookie };
 }
 
@@ -33,7 +33,7 @@ describe("GitHub connection routes", () => {
     const headers = { cookie: `${cookie}; whph_github_state=${state}` };
     const callback = `/v1/github/callback?state=${state}&code=test`;
     const result = await app.inject({ url: callback, headers });
-    expect(result.headers.location).toBe("http://127.0.0.1:5173/?github=connected");
+    expect(result.headers.location).toBe("http://localhost:5173/?github=connected");
     const exchange = fetcher.mock.calls[0]![1]!.body as URLSearchParams;
     expect(createHash("sha256").update(exchange.get("code_verifier")!).digest("base64url")).toBe(url.searchParams.get("code_challenge"));
     expect(exchange.get("client_secret")).toBe(githubTestConfig.clientSecret);
@@ -49,7 +49,7 @@ describe("GitHub connection routes", () => {
   });
 
   it("rejects missing sessions, CSRF, wrong cookies and other login sessions", async () => {
-    const { app, auth, cookie, fetcher } = await setup();
+    const { app, signIn, cookie, fetcher } = await setup();
     expect((await app.inject({ method: "POST", url: "/v1/github/connect", payload: {} })).statusCode).toBe(401);
     expect((await app.inject({ method: "POST", url: "/v1/github/connect", headers: { cookie, origin: "https://attacker.example" }, payload: {} })).statusCode).toBe(403);
     expect((await app.inject({ method: "POST", url: "/v1/github/connect", headers: { cookie, "content-type": "text/plain" }, payload: "{}" })).statusCode).toBe(415);
@@ -57,8 +57,8 @@ describe("GitHub connection routes", () => {
     const state = new URL(start.json().url).searchParams.get("state");
     const callback = `/v1/github/callback?state=${state}&code=test`;
     expect((await app.inject({ url: callback, headers: { cookie } })).headers.location).toContain("github=error");
-    const other = await auth.authenticate("maya", "northstar");
-    expect((await app.inject({ url: callback, headers: { cookie: `whph_session=${other!.sessionToken}; whph_github_state=${state}` } })).headers.location).toContain("github=error");
+    const other = await signIn("maya");
+    expect((await app.inject({ url: callback, headers: { cookie: `${other}; whph_github_state=${state}` } })).headers.location).toContain("github=error");
     await app.inject({ method: "DELETE", url: "/v1/github", headers: { cookie } });
     expect((await app.inject({ url: callback, headers: { cookie: `${cookie}; whph_github_state=${state}` } })).headers.location).toContain("github=error");
     expect(fetcher).not.toHaveBeenCalled();
@@ -74,13 +74,13 @@ describe("GitHub connection routes", () => {
     expect(fetcher).not.toHaveBeenCalled();
     const disabled = await createTestApplication({ database: new MemoryDatabase(), fixture: true, spotifyConfig: null, githubConfig: null });
     contexts.push(disabled);
-    const login = await disabled.auth.authenticate("maya", "northstar");
-    const response = await disabled.app.inject({ method: "POST", url: "/v1/github/connect", headers: { cookie: `whph_session=${login!.sessionToken}` }, payload: {} });
+    const login = await disabled.signIn("maya");
+    const response = await disabled.app.inject({ method: "POST", url: "/v1/github/connect", headers: { cookie: login }, payload: {} });
     expect(response.statusCode).toBe(503);
   });
 
   it("keeps a shared tray's PRs private to each player and checks position before and after fetching", async () => {
-    const { app, cookie, auth, runtime, store, fetcher } = await setup(true);
+    const { app, cookie, signIn, runtime, store, fetcher } = await setup(true);
     const layout = store.getLayout("floor-studio")!;
     const tray: WorldObject = { id: "tray", assetId: "decor-pr-tray", floorId: layout.floorId, x: 192, y: 192, rotation: 0, variantId: "ivory" };
     store.replaceLayout({ ...layout, revision: layout.revision + 1, rooms: [], walls: [], openings: [], objects: [tray] });
@@ -88,7 +88,7 @@ describe("GitHub connection routes", () => {
     runtime.restorePlayers(runtime.serializePlayers().map((player) => ({ ...player, x: 220, y: 232 })));
     runtime.connect("user-maya", layout.floorId, (event) => events.push(event));
     runtime.connect("user-leo", layout.floorId, (event) => events.push(event));
-    const leo = await auth.authenticate("leo", "northstar");
+    const leo = await signIn("leo");
     const endpoint = "/v1/github/trays/tray?repository=team/private&view=reviews";
     const response = await app.inject({ url: endpoint, headers: { cookie } });
     expect(response.statusCode).toBe(200);
@@ -96,7 +96,7 @@ describe("GitHub connection routes", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     const graph = fetcher.mock.calls.find(([url]) => String(url).endsWith("/graphql"))!;
     expect(JSON.parse(graph[1]!.body as string).variables.search).toBe("repo:team/private is:pr is:open review-requested:@me sort:updated-desc");
-    const denied = await app.inject({ url: endpoint, headers: { cookie: `whph_session=${leo!.sessionToken}` } });
+    const denied = await app.inject({ url: endpoint, headers: { cookie: leo } });
     expect(denied.statusCode).toBe(403);
     expect(denied.body).not.toContain("Private launch");
     expect(JSON.stringify(events)).not.toMatch(/Private launch|team\/private|ghu_|ghr_/);

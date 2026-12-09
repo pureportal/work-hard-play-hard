@@ -102,11 +102,6 @@ export interface RegistrationSettings {
   defaultRole: Exclude<MemberRole, "owner">;
 }
 
-export interface RegistrationAvailability {
-  enabled: boolean;
-  invitationRequired: boolean;
-}
-
 export type AuthenticationLayout = "split" | "centered";
 
 export interface CorporateIdentitySettings {
@@ -199,8 +194,29 @@ export interface Member {
 
 export interface AuthUser {
   id: string;
-  username: string;
+  name: string;
   email: string;
+}
+
+export interface SessionState {
+  setupRequired: boolean;
+  user: AuthUser | null;
+  member: boolean;
+  organizationId: string | null;
+  corporateIdentity: CorporateIdentity;
+}
+
+export type SignInProviderTemplate = "entra" | "google_workspace" | "okta" | "keycloak" | "authentik" | "generic";
+
+export interface SignInConnection {
+  template: SignInProviderTemplate;
+  issuer: string;
+  clientId: string;
+  newAccountRole: Exclude<MemberRole, "owner" | "admin"> | null;
+}
+
+export interface SignInConnectionUpdate extends SignInConnection {
+  clientSecret: string | null;
 }
 
 export type ConversationType = "team" | "room" | "direct" | "meeting";
@@ -232,15 +248,6 @@ export interface ChatAttachment {
   mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
   size: number;
   url: string;
-}
-
-export interface Invitation {
-  id: string;
-  teamId: string;
-  email: string;
-  role: Exclude<MemberRole, "owner">;
-  status: "pending" | "accepted" | "revoked";
-  expiresAt: string;
 }
 
 interface MeetingDetails {
@@ -327,7 +334,6 @@ export interface WorkspaceAccessData {
   conversations: Conversation[];
   messages: ChatMessage[];
   meetings: Meeting[];
-  invitations: Invitation[];
 }
 
 export interface BootstrapData extends WorkspaceAccessData {

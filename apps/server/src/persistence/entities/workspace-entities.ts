@@ -82,16 +82,6 @@ export class ChatMessageEntity {
   sortOrder!: number;
 }
 
-export class InvitationEntity {
-  id!: string;
-  teamId!: string;
-  email!: string;
-  role!: Exclude<MemberRole, "owner">;
-  status!: "pending" | "accepted" | "revoked";
-  expiresAt!: Date;
-  sortOrder!: number;
-}
-
 export class MeetingEntity {
   id!: string;
   title!: string;
@@ -319,25 +309,6 @@ export const chatMessageSchema = new EntitySchema({
   checks: [
     { name: "chat_messages_sequence_check", expression: "sequence > 0" },
     { name: "chat_messages_sort_order_check", expression: "sort_order >= 0" },
-  ],
-});
-
-export const invitationSchema = new EntitySchema({
-  class: InvitationEntity,
-  tableName: "invitations",
-  properties: {
-    id: { type: String, primary: true },
-    teamId: { type: String, fieldName: "team_id", index: true },
-    email: { type: String, index: true },
-    role: { type: String },
-    status: { type: String },
-    expiresAt: { type: Date, fieldName: "expires_at", index: true },
-    sortOrder: { type: Number, fieldName: "sort_order" },
-  },
-  checks: [
-    { name: "invitations_role_check", expression: "role in ('admin', 'member', 'guest')" },
-    { name: "invitations_status_check", expression: "status in ('pending', 'accepted', 'revoked')" },
-    { name: "invitations_sort_order_check", expression: "sort_order >= 0" },
   ],
 });
 

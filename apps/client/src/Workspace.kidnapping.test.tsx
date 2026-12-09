@@ -106,7 +106,6 @@ const workspace: BootstrapData = {
     whitelistedDomains: [],
     defaultRole: "member",
   },
-  invitations: [],
   meetings: [],
   conversations: [{ id: "team-chat", name: "Team", type: "team", unread: 0 }],
   messages: [],
@@ -188,15 +187,7 @@ describe("Workspace kidnapping", () => {
   });
 
   it("saves owner registration controls from Settings", async () => {
-    const onRegistrationSettingsChange = vi.fn();
-    render(
-      <Workspace
-        initialData={structuredClone(workspace)}
-        onRegistrationSettingsChange={onRegistrationSettingsChange}
-        onSignOut={vi.fn()}
-        onSessionExpired={vi.fn()}
-      />,
-    );
+    render(<Workspace initialData={structuredClone(workspace)} onSignOut={vi.fn()} onSessionExpired={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
 
     fireEvent.click(await screen.findByRole("button", { name: "Server settings" }));
@@ -210,12 +201,6 @@ describe("Workspace kidnapping", () => {
       whitelistedDomains: [],
       defaultRole: "member",
     }));
-    expect(onRegistrationSettingsChange).toHaveBeenCalledWith({
-      enabled: false,
-      invitationRequired: true,
-      whitelistedDomains: [],
-      defaultRole: "member",
-    });
   });
 
   it.each([

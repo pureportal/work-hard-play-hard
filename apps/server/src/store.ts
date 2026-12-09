@@ -3,7 +3,7 @@ import { applyOrganisationEdit, validateOrganisation, validateRoomPermission } f
 import { gameSettingsSchema } from "./organisation/organisation-schema.js";
 import { PublicEconomyStore, validatePublicEconomy, type PublicEconomyState } from "./economy/public-economy-store.js";
 import { canEditRoomPermissions, permissionAllows, validatePersonalSpaces, type OrganisationEdit, type OrganisationState } from "@workhard/shared";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   BOT_DIFFICULTIES,
   CHESS_ACCESS_MODES,
@@ -48,7 +48,6 @@ import type {
   GameScore,
   FallingBlocksSpecialCounts,
   GlobalKidnappingSettings,
-  Invitation,
   Meeting,
   Member,
   MemberRole,
@@ -81,7 +80,6 @@ export interface MutableStoreState {
   layouts: FloorLayout[];
   conversations: Conversation[];
   messages: ChatMessage[];
-  invitations: Invitation[];
   meetings: Meeting[];
   scores: GameScore[];
   gameStatistics: PlayerGameStatistics[];
@@ -113,17 +111,6 @@ interface GameRoundScoreInput {
   order: number;
   won: boolean;
   fallingBlocks?: FallingBlocksSpecialCounts;
-}
-
-export interface IssuedInvitation {
-  invitation: Invitation;
-  token: string;
-  supersededInvitationIds: string[];
-}
-
-export interface AcceptedInvitation {
-  invitation: Invitation;
-  member: Member;
 }
 
 const DEFAULT_REGISTRATION_SETTINGS: RegistrationSettings = {
@@ -209,7 +196,6 @@ export class WorkspaceStore {
       meetings,
       conversations,
       messages: this.data.messages.filter((message) => conversationIds.has(message.conversationId)),
-      invitations: this.data.invitations.filter((invitation) => this.canInviteWithRole(userId, invitation.role)),
     });
   }
 
@@ -350,10 +336,6 @@ export class WorkspaceStore {
     return this.data.team.id === teamId;
   }
 
-  needsSetup(): boolean {
-    return this.data.members.length === 0;
-  }
-
   canManageGlobalSettings(userId: string): boolean {
     return this.canManageMembers(userId);
   }
@@ -420,47 +402,13 @@ export class WorkspaceStore {
     return this.getRegistrationSettings();
   }
 
-  assertRegistrationAllowed(email: string, invitationProvided: boolean): void {
-    if (this.needsSetup()) {
-      return;
-    }
-    if (!this.registrationSettings.enabled) {
-      throw new Error("REGISTRATION_DISABLED");
-    }
-    if (!invitationProvided && this.isInvitationRequiredForEmail(email)) {
-      throw new Error("INVITATION_REQUIRED");
-    }
+  registrationRole(email: string): Exclude<MemberRole, "owner"> | null {
+    const settings = this.registrationSettings;
+    if (!settings.enabled) return null;
+    return !settings.invitationRequired || settings.whitelistedDomains.includes(getEmailDomain(email)) ? settings.defaultRole : null;
   }
 
-  isInvitationRequiredForEmail(email: string): boolean {
-    return !this.needsSetup()
-      && this.registrationSettings.invitationRequired
-      && !this.registrationSettings.whitelistedDomains.includes(getEmailDomain(email));
-  }
-
-  addRegisteredMember(user: AuthUser): Member {
-    this.assertRegistrationAllowed(user.email, false);
-    return this.createMember(user, this.registrationSettings.defaultRole);
-  }
-
-  addInitialMember(user: AuthUser): Member {
-    if (!this.needsSetup()) {
-      throw new Error("REGISTRATION_CLOSED");
-    }
-    return this.createMember(user, "owner");
-  }
-
-  addMember(
-    user: AuthUser,
-    role: Exclude<MemberRole, "owner"> = "member",
-  ): Member {
-    return this.createMember(user, role);
-  }
-
-  private createMember(
-    user: AuthUser,
-    role: MemberRole,
-  ): Member {
+  addMember(user: AuthUser, role: MemberRole): Member {
     if (this.getMember(user.id)) {
       throw new Error("USER_EXISTS");
     }
@@ -470,8 +418,8 @@ export class WorkspaceStore {
     const floor = this.data.floors[0]!;
     const member: Member = {
       id: user.id,
-      name: user.username,
-      initials: user.username.slice(0, 2).toUpperCase(),
+      name: user.name,
+      initials: user.name.slice(0, 2).toUpperCase(),
       character: randomCharacterAppearance(),
       email: user.email,
       title: "",
@@ -650,23 +598,6 @@ export class WorkspaceStore {
     return Boolean(member && this.canManageMembers(userId) && (member.role === "owner" || role !== "admin"));
   }
 
-  canIssueInvitation(userId: string, email: string, role: Exclude<MemberRole, "owner">): boolean {
-    if (!this.canInviteWithRole(userId, role)) {
-      return false;
-    }
-    const normalizedEmail = normalizeEmail(email);
-    return !this.data.invitations.some((invitation) =>
-      invitation.email === normalizedEmail
-      && invitation.status === "pending"
-      && !this.canInviteWithRole(userId, invitation.role),
-    );
-  }
-
-  getInvitation(invitationId: string): Invitation | undefined {
-    const invitation = this.data.invitations.find((item) => item.id === invitationId);
-    return invitation ? structuredClone(invitation) : undefined;
-  }
-
   canChangeMemberAccess(
     actorId: string,
     memberId: string,
@@ -730,96 +661,6 @@ export class WorkspaceStore {
     member.permissions = permissionsForMemberRole(role);
     this.dirty = true;
     return structuredClone(member);
-  }
-
-  issueInvitation(
-    email: string,
-    role: Exclude<MemberRole, "owner">,
-  ): IssuedInvitation {
-    const normalizedEmail = normalizeEmail(email);
-    if (this.data.members.some((member) => normalizeEmail(member.email) === normalizedEmail)) {
-      throw new Error("INVITATION_MEMBER_EXISTS");
-    }
-    if (!this.canAddMember()) {
-      throw new Error("MEMBER_LIMIT_REACHED");
-    }
-    const supersededInvitationIds: string[] = [];
-    for (const invitation of this.data.invitations) {
-      if (invitation.email === normalizedEmail && invitation.status === "pending") {
-        invitation.status = "revoked";
-        supersededInvitationIds.push(invitation.id);
-      }
-    }
-    const token = randomBytes(32).toString("base64url");
-    const invitation: Invitation = {
-      id: hashInvitationToken(token),
-      teamId: this.data.team.id,
-      email: normalizedEmail,
-      role,
-      status: "pending",
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    };
-    this.data.invitations.push(invitation);
-    this.dirty = true;
-    return { invitation: structuredClone(invitation), token, supersededInvitationIds };
-  }
-
-  acceptInvitation(token: string, user: AuthUser): AcceptedInvitation {
-    const invitation = this.data.invitations.find((item) => item.id === hashInvitationToken(token));
-    if (!invitation) {
-      throw new Error("INVITATION_INVALID");
-    }
-    if (invitation.status === "revoked") {
-      throw new Error("INVITATION_REVOKED");
-    }
-    if (invitation.status === "accepted") {
-      throw new Error("INVITATION_ACCEPTED");
-    }
-    if (Date.parse(invitation.expiresAt) <= Date.now()) {
-      throw new Error("INVITATION_EXPIRED");
-    }
-    if (invitation.email !== normalizeEmail(user.email)) {
-      throw new Error("INVITATION_EMAIL_MISMATCH");
-    }
-    const existingMember = this.getMember(user.id);
-    if (existingMember) {
-      throw new Error("INVITATION_MEMBER_EXISTS");
-    }
-    const member = this.addMember(user, invitation.role);
-    invitation.status = "accepted";
-    this.dirty = true;
-    return {
-      invitation: structuredClone(invitation),
-      member,
-    };
-  }
-
-  rollbackInvitationIssue(invitationId: string, supersededInvitationIds: string[]): void {
-    const issued = this.data.invitations.find((invitation) => invitation.id === invitationId);
-    if (!issued || issued.status === "accepted") return;
-    this.data.invitations = this.data.invitations.filter((invitation) => invitation.id !== invitationId);
-    this.dirty = true;
-    if (this.data.invitations.some((invitation) => invitation.email === issued.email && invitation.status === "pending")) return;
-    const superseded = new Set(supersededInvitationIds);
-    for (const invitation of this.data.invitations) {
-      if (superseded.has(invitation.id) && invitation.status === "revoked") {
-        invitation.status = "pending";
-      }
-    }
-    this.dirty = true;
-  }
-
-  revokeInvitation(invitationId: string): Invitation {
-    const invitation = this.data.invitations.find((item) => item.id === invitationId);
-    if (!invitation) {
-      throw new Error("INVITATION_NOT_FOUND");
-    }
-    if (invitation.status !== "pending") {
-      throw new Error("INVITATION_NOT_PENDING");
-    }
-    invitation.status = "revoked";
-    this.dirty = true;
-    return structuredClone(invitation);
   }
 
   addMessage(
@@ -1190,7 +1031,6 @@ export class WorkspaceStore {
       layouts: this.data.layouts,
       conversations: this.data.conversations,
       messages: this.data.messages,
-      invitations: this.data.invitations,
       meetings: this.data.meetings,
       scores: this.data.scores,
       gameStatistics: this.data.gameStatistics,
@@ -1257,7 +1097,6 @@ export class WorkspaceStore {
     this.data.conversations = next.conversations;
     this.data.messages = next.messages;
     this.messageSequenceByConversation = messageSequences;
-    this.data.invitations = next.invitations;
     this.data.meetings = next.meetings;
     this.data.scores = next.scores;
     this.data.gameStatistics = next.gameStatistics;
@@ -1324,10 +1163,6 @@ function indexMessageSequences(messages: ChatMessage[]): Map<string, number> {
     );
   }
   return sequences;
-}
-
-function normalizeEmail(email: string): string {
-  return email.normalize("NFC").trim().toLowerCase();
 }
 
 function validateRegistrationSettings(settings: RegistrationSettings | undefined): void {
@@ -1397,10 +1232,6 @@ function validateCorporateIdentity(identity: CorporateIdentity | undefined): voi
   ) {
     throw new Error("CORPORATE_IDENTITY_INVALID");
   }
-}
-
-function hashInvitationToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
 }
 
 function isIsoTimestamp(value: string): boolean {

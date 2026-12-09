@@ -6,7 +6,7 @@ import {
   type WorldPlayer,
 } from "@workhard/shared";
 import { describe, expect, it } from "vitest";
-import { createApplication } from "../app.js";
+import { createTestApplication } from "../testing/application.js";
 import { ChessMultiplayerRuntime } from "../games/chess-multiplayer.js";
 import { WorkspaceStore } from "../store.js";
 import { MemoryDatabase } from "./memory-database.js";
@@ -46,7 +46,7 @@ describe("chess state persistence", () => {
     const database = new MemoryDatabase();
     await database.saveWorkspaceState({ store: store.exportMutableState(), players: [] });
 
-    const context = await createApplication({ database, chessNow: () => NOW });
+    const context = await createTestApplication({ database, chessNow: () => NOW });
     try {
       const ready = await context.app.inject("/v1/health/ready");
       expect(ready.statusCode).toBe(200);

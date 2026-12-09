@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
-import { FALLING_BLOCKS_DEFINITION_ID, type AuthUser, type ClientCommand, type MemberRole, type ServerEvent } from "@workhard/shared";
+import { FALLING_BLOCKS_DEFINITION_ID, type ClientCommand, type ServerEvent, type SessionState } from "@workhard/shared";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import serverPackage from "../package.json" with { type: "json" };
 import { characterAppearanceSchema } from "./avatar/character-schema.js";
-import { AuthStore } from "./auth/auth-store.js";
-import { AuthRateLimiter } from "./auth/rate-limiter.js";
-import { clearSessionCookie, getSessionToken, sendInvitationError, sendRateLimit, setSessionCookie } from "./auth/auth-http.js";
-import { registerEmailLinkRoutes, type EmailLinkOptions } from "./auth/email-link-routes.js";
-import { registerRegistrationRoutes, type RegistrationOptions } from "./auth/registration-routes.js";
+import { registerIdentityRoutes } from "./identity/identity-routes.js";
+import { registerSignInConnectionRoutes } from "./identity/sign-in-connection-routes.js";
+import type { Viewer } from "./identity/viewers.js";
+import { createWorkspaceIdentity, type IdentitySettings, type WorkspaceIdentity } from "./identity/workspace-identity.js";
+import { RateLimiter } from "./security/rate-limiter.js";
 import {
   BRANDING_LOGO_MAX_BYTES,
   BrandingLogoInputError,
@@ -28,10 +28,6 @@ import {
   clientCommandSchema,
   corporateIdentityBodySchema,
   directConversationBodySchema,
-  invitationAcceptBodySchema,
-  invitationBodySchema,
-  loginBodySchema,
-  magicLinkVerifyBodySchema,
   memberAccessBodySchema,
   registrationSettingsBodySchema,
 } from "./protocol.js";
@@ -56,7 +52,10 @@ import { Billing, type NorthstarEntitlement } from "./billing/billing.js";
 import { readBillingEnvironment } from "./billing/billing-environment.js";
 import { registerPlanRoutes } from "./billing/plan-routes.js";
 
-const AUTH_WINDOW_MS = 15 * 60 * 1_000;
+const UPLOAD_WINDOW_MS = 15 * 60 * 1_000;
+const IDENTITY_MAINTENANCE_MS = 60 * 60 * 1_000;
+const REALTIME_PROTOCOL = "northstar";
+const SELF_GUARDED_PATHS = ["/auth/", "/auth?", "/oauth/", "/.well-known/"];
 const AUTHENTICATION_CLOSE_CODE = 4_401;
 const REALTIME_COMMAND_LIMIT = 200;
 const REALTIME_COMMAND_WINDOW_MS = 1_000;
@@ -69,7 +68,8 @@ interface RealtimeCommandWindow {
   count: number;
 }
 
-interface ApplicationOptions extends EmailLinkOptions, RegistrationOptions {
+interface ApplicationOptions {
+  identity: IdentitySettings;
   githubConfig?: GitHubConfig | null;
   githubFetch?: typeof fetch;
   spotifyConfig?: SpotifyConfig | null;
@@ -77,9 +77,8 @@ interface ApplicationOptions extends EmailLinkOptions, RegistrationOptions {
   database?: ApplicationDatabase;
   clientUrl?: string;
   clientOrigins?: string[];
-  exposeInvitationLinks?: boolean;
-  deliverInvitation?: (email: string, link: string, applicationName: string) => Promise<void>;
   logger?: boolean;
+  trustProxy?: string;
   chessNow?: () => Date;
   billing?: Billing;
 }
@@ -90,21 +89,22 @@ export interface ApplicationContext {
   spotify: SpotifyService;
   app: FastifyInstance;
   store: WorkspaceStore;
-  auth: AuthStore;
+  identity: WorkspaceIdentity;
   runtime: WorldRuntime;
 }
 
-export async function createApplication(options: ApplicationOptions = {}): Promise<ApplicationContext> {
+export async function createApplication(options: ApplicationOptions): Promise<ApplicationContext> {
   const initialSpotifyConfig = options.spotifyConfig === null ? undefined : options.spotifyConfig ?? readSpotifyConfig();
   const clientUrl = normalizeClientUrl(options.clientUrl ?? process.env.CLIENT_URL ?? "http://127.0.0.1:5173");
   const clientOrigins = resolveClientOrigins(clientUrl, options.clientOrigins ?? parseClientOrigins(process.env.CLIENT_ORIGINS));
-  const app = Fastify({ logger: options.logger ?? false });
+  const publicOrigin = new URL(clientUrl).origin;
+  const app = Fastify({ logger: options.logger ?? false, trustProxy: options.trustProxy ?? false });
   const database = options.database ?? await PostgreSqlDatabase.connect();
   const initialized = await initializePersistentState(database, options.chessNow).catch(async (error: unknown) => {
     await database.close();
     throw error;
   });
-  const { auth, brandingLogo, runtime, store } = initialized;
+  const { brandingLogo, runtime, store } = initialized;
   const spotifyEncryptionKey = initialSpotifyConfig?.encryptionKey ?? (process.env.SPOTIFY_TOKEN_KEY ? readSpotifyEncryptionKey(process.env.SPOTIFY_TOKEN_KEY) : undefined);
   if (store.getSpotifyAppSettings() === null && initialSpotifyConfig) {
     store.updateSpotifyAppSettings({ clientId: initialSpotifyConfig.clientId, redirectUri: initialSpotifyConfig.redirectUri });
@@ -130,14 +130,14 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     store.updateGitHubAppSettings({ ...githubSettings, connectionsResetPending: false });
   }
   const chatImages = new ChatImageStore(database);
-  const authRateLimiter = new AuthRateLimiter();
-  const exposeMagicLinks = options.exposeMagicLinks === true && process.env.NODE_ENV !== "production";
-  const exposeInvitationLinks = options.exposeInvitationLinks === true && process.env.NODE_ENV !== "production";
-  const magicLinkEnabled = Boolean(options.deliverMagicLink || exposeMagicLinks);
-  const passwordResetEnabled = Boolean(options.deliverPasswordReset || (options.exposePasswordResetLinks === true && process.env.NODE_ENV !== "production"));
-  const realtimeSocketsBySession = new Map<string, Set<RealtimeSocket>>();
+  const uploadRateLimiter = new RateLimiter();
+  const realtimeChecks = new Map<RealtimeSocket, () => void>();
+  const realtimeViewers = new WeakMap<FastifyRequest, Viewer | null>();
   const realtimeSocketsByUser = new Map<string, Set<RealtimeSocket>>();
   const realtimeCommandWindowsByUser = new Map<string, RealtimeCommandWindow>();
+  const revalidateRealtime = (memberId: string) => {
+    for (const socket of realtimeSocketsByUser.get(memberId) ?? []) realtimeChecks.get(socket)?.();
+  };
   const spotify = await SpotifyService.create({
     database, config: spotifyConfig,
     ...(options.spotifyFetch ? { fetcher: options.spotifyFetch } : {}),
@@ -149,6 +149,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     reportError: (error) => app.log.error(error),
   });
   let persistenceTimer: NodeJS.Timeout | undefined;
+  let identityMaintenanceTimer: NodeJS.Timeout | undefined;
   let pendingPersistence: Promise<void> | undefined;
 
   const persist = async (): Promise<void> => {
@@ -177,6 +178,21 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     }
   };
 
+  const workspaceIdentity = createWorkspaceIdentity({
+    settings: options.identity,
+    publicOrigin,
+    store,
+    runtime,
+    persist,
+    onSessionsRevoked: revalidateRealtime,
+  });
+  const { identity, membership, viewers, revokeAppAccess } = workspaceIdentity;
+  const authenticatedUser = async (request: FastifyRequest) => (await viewers.viewer(request))?.user;
+  const authenticatedSession = async (request: FastifyRequest) => {
+    const viewer = await viewers.viewer(request);
+    return viewer ? { userId: viewer.user.id, sessionId: viewer.credential.id } : undefined;
+  };
+
   await app.register(cors, {
     origin: [...clientOrigins],
     credentials: true,
@@ -186,10 +202,12 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     options: {
       maxPayload: 256 * 1024,
       perMessageDeflate: false,
+      handleProtocols: (protocols) => protocols.has(REALTIME_PROTOCOL) ? REALTIME_PROTOCOL : false,
     },
   });
 
   app.addHook("onRequest", async (request, reply) => {
+    if (SELF_GUARDED_PATHS.some((prefix) => request.url.startsWith(prefix)) || request.url === "/auth") return;
     const origin = request.headers.origin;
     if ((origin && !clientOrigins.has(origin)) || (!origin && request.headers["sec-fetch-site"] === "cross-site")) {
       return reply.code(403).send({ code: "ORIGIN_FORBIDDEN", message: "Request origin is not allowed." });
@@ -198,7 +216,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
 
   app.addHook("onSend", async (request, reply, payload) => {
     if (
-      request.url.startsWith("/v1/auth/")
+      request.url === "/v1/session"
       || request.url === "/v1/bootstrap"
       || request.url === "/v1/version"
       || request.url === "/v1/admin/registration-settings"
@@ -237,16 +255,12 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
 
   registerWhiteboardImageRoutes(app, {
     database,
-    store, runtime, authenticate: (request) => getAuthenticatedUser(auth, request)?.id,
+    store, runtime, authenticate: async (request) => (await authenticatedUser(request))?.id,
   });
 
   await registerGitHubRoutes(app, {
     service: github, clientUrl, secureCookie: () => store.getGitHubAppSettings()?.redirectUri.startsWith("https:") ?? false,
-    authenticate: (request) => {
-      const sessionToken = getSessionToken(request.headers.cookie);
-      const user = auth.getUserFromSession(sessionToken);
-      return user && sessionToken ? { userId: user.id, sessionToken } : undefined;
-    },
+    authenticate: authenticatedSession,
     canOpenTray: (userId, objectId) => {
       const object = store.getObject(objectId);
       const layout = object && store.getVisibleLayout(object.floorId, userId);
@@ -257,11 +271,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
 
   await registerSpotifyRoutes(app, {
     service: spotify, clientUrl,
-    authenticate: (request) => {
-      const sessionToken = getSessionToken(request.headers.cookie);
-      const user = auth.getUserFromSession(sessionToken);
-      return user && sessionToken ? { userId: user.id, sessionToken } : undefined;
-    },
+    authenticate: authenticatedSession,
   });
 
   app.get("/v1/health/live", async () => ({ status: "ok" }));
@@ -277,112 +287,25 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
   app.get("/v1/version", async () => ({ version: serverPackage.version, protocol: 13 }));
 
-  app.get("/v1/auth/session", async (request) => {
-    const user = getAuthenticatedUser(auth, request);
-    const registrationSettings = store.getRegistrationSettings();
+  await registerIdentityRoutes(app, { identity, viewers, store, publicOrigin, revokeAppAccess });
+  registerSignInConnectionRoutes(app, { identity, viewers, pool: options.identity.pool, publicOrigin });
+
+  app.get("/v1/session", async (request): Promise<SessionState> => {
+    const principal = await viewers.principal(request);
+    const viewer = principal && await viewers.member(principal);
     return {
-      user: user ?? null,
-      setupRequired: store.needsSetup(),
-      registration: {
-        enabled: registrationSettings.enabled,
-        invitationRequired: registrationSettings.invitationRequired,
-      },
-      magicLinkEnabled,
-      passwordResetEnabled,
+      setupRequired: !principal && !await membership.hasUsers(),
+      user: principal?.account ?? null,
+      member: Boolean(viewer),
+      organizationId: await membership.organizationId(),
       corporateIdentity: store.getCorporateIdentity(),
     };
   });
 
-  registerRegistrationRoutes(app, { ...options, auth, store, runtime, rateLimiter: authRateLimiter, clientUrl, persist });
-
-  app.post("/v1/auth/login", async (request, reply) => {
-    const parsed = loginBodySchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ code: "LOGIN_INVALID", message: "Enter your username and password." });
-    }
-    const identifier = parsed.data.identifier.normalize(parsed.data.identifier.includes("@") ? "NFC" : "NFKC").trim().toLowerCase();
-    const ipRetryAfter = authRateLimiter.consume("login-ip", request.ip, 50, AUTH_WINDOW_MS);
-    const identifierRetryAfter = authRateLimiter.consume("login-identifier", identifier, 10, AUTH_WINDOW_MS);
-    const retryAfter = Math.max(ipRetryAfter ?? 0, identifierRetryAfter ?? 0);
-    if (retryAfter > 0) {
-      return sendRateLimit(reply, retryAfter);
-    }
-    const authenticated = await auth.authenticate(identifier, parsed.data.password);
-    if (!authenticated) {
-      return reply.code(401).send({ code: "CREDENTIALS_INVALID", message: "Invalid username or password." });
-    }
-    authRateLimiter.reset("login-identifier", identifier);
-    setSessionCookie(reply, authenticated.sessionToken);
-    return { user: authenticated.user };
-  });
-
-  const drainAuthEmails = registerEmailLinkRoutes(app, {
-    ...options, auth, store, rateLimiter: authRateLimiter, clientUrl,
-    onPasswordReset: (userId) => {
-      for (const socket of realtimeSocketsByUser.get(userId) ?? []) {
-        socket.close(AUTHENTICATION_CLOSE_CODE, "Password changed");
-      }
-    },
-  });
-
-  app.post("/v1/auth/magic-link/verify", async (request, reply) => {
-    const parsed = magicLinkVerifyBodySchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ code: "MAGIC_LINK_INVALID", message: "Sign-in link is invalid or expired." });
-    }
-    const retryAfter = authRateLimiter.consume("magic-verify", request.ip, 30, AUTH_WINDOW_MS);
-    if (retryAfter) {
-      return sendRateLimit(reply, retryAfter);
-    }
-    const authenticated = await auth.consumeMagicLink(parsed.data.token);
-    if (!authenticated) {
-      return reply.code(401).send({ code: "MAGIC_LINK_INVALID", message: "Sign-in link is invalid or expired." });
-    }
-    setSessionCookie(reply, authenticated.sessionToken);
-    return { user: authenticated.user };
-  });
-
-  app.post("/v1/auth/logout", async (request, reply) => {
-    const sessionToken = getSessionToken(request.headers.cookie);
-    await auth.revokeSession(sessionToken);
-    if (sessionToken) {
-      for (const socket of realtimeSocketsBySession.get(sessionToken) ?? []) {
-        socket.close(1000, "Signed out");
-      }
-      realtimeSocketsBySession.delete(sessionToken);
-    }
-    clearSessionCookie(reply);
-    return { signedOut: true };
-  });
-
-  app.post("/v1/invitations/accept", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to accept the invitation." });
-    }
-    const parsed = invitationAcceptBodySchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ code: "INVITATION_INVALID", message: "Invitation is invalid." });
-    }
-    const retryAfter = authRateLimiter.consume("invitation-accept", request.ip, 30, AUTH_WINDOW_MS);
-    if (retryAfter) {
-      return sendRateLimit(reply, retryAfter);
-    }
-    try {
-      const accepted = store.acceptInvitation(parsed.data.token, user);
-      await persist();
-      runtime.publishMember(accepted.member);
-      runtime.publishWorkspaceAccess();
-      return accepted.invitation;
-    } catch (error) {
-      return sendInvitationError(reply, error instanceof Error ? error.message : "INVITATION_INVALID");
-    }
-  });
-
-  registerGameGuideRoutes(app, database, request => getAuthenticatedUser(auth, request));
+  registerGameGuideRoutes(app, database, authenticatedUser);
 
   app.get("/v1/bootstrap", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -401,18 +324,18 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     spotifyEnabled = billing.has("integrations.spotify");
     spotify.configure(currentSpotifyConfig()).catch((error: unknown) => app.log.error(error));
   });
-  registerPlanRoutes(app, { billing, clientUrl, authenticate: (request) => getAuthenticatedUser(auth, request)?.id,
+  registerPlanRoutes(app, { billing, clientUrl, authenticate: async (request) => (await authenticatedUser(request))?.id,
     canManage: (userId) => store.canManageGlobalSettings(userId) });
   app.addHook("onReady", async () => billing.start((error) => app.log.warn({ err: error }, "Plan refresh failed")));
   app.addHook("onClose", async () => billing.stop());
   registerSpotifyAdminRoutes(app, { store, spotify, encryptionKey: spotifyEncryptionKey, persist,
     enabled: () => billing.has("integrations.spotify"),
-    authenticate: (request) => getAuthenticatedUser(auth, request)?.id });
+    authenticate: async (request) => (await authenticatedUser(request))?.id });
   registerGitHubAdminRoutes(app, { store, github, encryptionKey: githubEncryptionKey, persist,
-    authenticate: (request) => getAuthenticatedUser(auth, request)?.id });
+    authenticate: async (request) => (await authenticatedUser(request))?.id });
 
   app.get("/v1/admin/registration-settings", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -423,7 +346,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
 
   app.put("/v1/admin/registration-settings", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -445,14 +368,14 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
 
   app.get("/v1/admin/approval-rates", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     if (!store.canManageGlobalSettings(user.id)) return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot view approval rates." });
     return store.publicEconomy.getApprovalRates();
   });
 
   app.put("/v1/admin/approval-rates", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     if (!store.canManageGlobalSettings(user.id)) return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change approval rates." });
     const parsed = approvalRatesSchema.safeParse(request.body);
@@ -464,7 +387,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
 
   app.put("/v1/admin/corporate-identity", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -483,7 +406,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
 
   app.put("/v1/admin/corporate-identity/logo", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -491,9 +414,9 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
       return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change the corporate logo." });
     }
     if (upgradeRequired("branding")) return sendUpgradeRequired(reply);
-    const retryAfter = authRateLimiter.consume("branding-logo-upload", user.id, 20, AUTH_WINDOW_MS);
+    const retryAfter = uploadRateLimiter.consume("branding-logo-upload", user.id, 20, UPLOAD_WINDOW_MS);
     if (retryAfter) {
-      return sendRateLimit(reply, retryAfter);
+      return reply.code(429).header("retry-after", String(retryAfter)).send({ code: "RATE_LIMITED", message: "Too many attempts. Try again later." });
     }
     const body = request.body;
     if (!Buffer.isBuffer(body) || body.length === 0 || body.length > BRANDING_LOGO_MAX_BYTES) {
@@ -521,7 +444,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
 
   app.delete("/v1/admin/corporate-identity/logo", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -556,7 +479,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
 
   app.put("/v1/members/me/character", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -574,7 +497,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
 
   app.post("/v1/conversations/direct", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -596,7 +519,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
 
   app.post("/v1/conversations/:conversationId/images", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -634,7 +557,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
   });
 
   app.get("/v1/chat/images/:imageId", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -658,99 +581,8 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
       .send(source);
   });
 
-  app.post("/v1/teams/:teamId/invitations", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    if (!store.canManageMembers(user.id)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot invite members." });
-    }
-    const { teamId } = request.params as { teamId: string };
-    if (!store.hasTeam(teamId)) {
-      return reply.code(404).send({ code: "TEAM_NOT_FOUND", message: "Team not found." });
-    }
-    if (!options.deliverInvitation && !exposeInvitationLinks) {
-      return reply.code(503).send({ code: "INVITATION_UNAVAILABLE", message: "Invitations are unavailable." });
-    }
-    const parsed = invitationBodySchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ code: "INVITATION_INVALID", message: "Enter a valid email." });
-    }
-    if (!store.canIssueInvitation(user.id, parsed.data.email, parsed.data.role)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot assign this role." });
-    }
-    const retryAfter = authRateLimiter.consume("invitation-issue", user.id, 30, AUTH_WINDOW_MS);
-    if (retryAfter) return sendRateLimit(reply, retryAfter);
-    let issued: ReturnType<WorkspaceStore["issueInvitation"]>;
-    try {
-      issued = store.issueInvitation(parsed.data.email, parsed.data.role as Exclude<MemberRole, "owner">);
-    } catch (error) {
-      return sendInvitationError(reply, error instanceof Error ? error.message : "INVITATION_INVALID");
-    }
-    const invitationUrl = new URL("/auth/invite", clientUrl);
-    invitationUrl.hash = new URLSearchParams({ invite: issued.token }).toString();
-    const inviteLink = invitationUrl.toString();
-    await persist();
-    if (options.deliverInvitation) {
-      try {
-        await options.deliverInvitation(
-          issued.invitation.email,
-          inviteLink,
-          store.getCorporateIdentity().applicationName,
-        );
-      } catch (error) {
-        store.rollbackInvitationIssue(issued.invitation.id, issued.supersededInvitationIds);
-        await persist();
-        request.log.error(error);
-        return reply.code(502).send({
-          code: "INVITATION_DELIVERY_FAILED",
-          message: "Invitation could not be sent.",
-        });
-      }
-    }
-    runtime.publishWorkspaceAccess();
-    return reply.code(201).send({
-      ...issued.invitation,
-      ...(exposeInvitationLinks ? { inviteLink } : {}),
-    });
-  });
-
-  app.delete("/v1/teams/:teamId/invitations/:invitationId", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    if (!store.canManageMembers(user.id)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot revoke invitations." });
-    }
-    const params = request.params as { teamId: string; invitationId: string };
-    if (!store.hasTeam(params.teamId)) {
-      return reply.code(404).send({ code: "TEAM_NOT_FOUND", message: "Team not found." });
-    }
-    const invitation = store.getInvitation(params.invitationId);
-    if (!invitation) {
-      return reply.code(404).send({ code: "INVITATION_NOT_FOUND", message: "Invitation not found." });
-    }
-    if (!store.canInviteWithRole(user.id, invitation.role)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot revoke this invitation." });
-    }
-    try {
-      const revokedInvitation = store.revokeInvitation(params.invitationId);
-      await persist();
-      runtime.publishWorkspaceAccess();
-      return revokedInvitation;
-    } catch (error) {
-      const code = error instanceof Error ? error.message : "INVITATION_NOT_FOUND";
-      if (code === "INVITATION_NOT_PENDING") {
-        return reply.code(409).send({ code, message: "Invitation is no longer pending." });
-      }
-      return reply.code(404).send({ code: "INVITATION_NOT_FOUND", message: "Invitation not found." });
-    }
-  });
-
   app.patch("/v1/teams/:teamId/members/:memberId", async (request, reply) => {
-    const user = getAuthenticatedUser(auth, request);
+    const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
     }
@@ -773,6 +605,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     }
     try {
       const member = store.updateMemberAccess(params.memberId, parsed.data.role);
+      await membership.changeRole(params.memberId, parsed.data.role);
       runtime.publishMemberAccess(member);
       return member;
     } catch (error) {
@@ -781,33 +614,40 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
     }
   });
 
-  app.get("/v1/realtime", { websocket: true }, (socket, request) => {
-    const sessionToken = getSessionToken(request.headers.cookie);
-    const user = auth.getUserFromSession(sessionToken);
-    if (!sessionToken || !user) {
+  app.get("/v1/realtime", {
+    websocket: true,
+    preValidation: async (request) => {
+      realtimeViewers.set(request, await viewers.viewer(request));
+    },
+  }, (socket, request) => {
+    const viewer = realtimeViewers.get(request);
+    if (!viewer) {
       socket.close(AUTHENTICATION_CLOSE_CODE, "Authentication required");
       return;
     }
+    const { user, credential } = viewer;
     const query = request.query as { floorId?: string };
     const floorId = query.floorId ?? "";
-    const sessionSockets = realtimeSocketsBySession.get(sessionToken) ?? new Set<RealtimeSocket>();
-    sessionSockets.add(socket);
-    realtimeSocketsBySession.set(sessionToken, sessionSockets);
     const userSockets = realtimeSocketsByUser.get(user.id) ?? new Set<RealtimeSocket>();
     userSockets.add(socket);
     realtimeSocketsByUser.set(user.id, userSockets);
     let peerId = "";
     let disconnected = false;
     let heartbeatReceived = true;
+    const revalidate = () => {
+      void viewers.viewer(request).then((current) => {
+        if (current?.user.id !== user.id || current.credential.id !== credential.id) {
+          socket.close(AUTHENTICATION_CLOSE_CODE, "Session expired");
+        }
+      }, (error: unknown) => app.log.error(error));
+    };
+    realtimeChecks.set(socket, revalidate);
     const heartbeatTimer = setInterval(() => {
       if (socket.readyState !== 1) {
         clearInterval(heartbeatTimer);
         return;
       }
-      if (auth.getUserFromSession(sessionToken)?.id !== user.id) {
-        socket.close(AUTHENTICATION_CLOSE_CODE, "Session expired");
-        return;
-      }
+      revalidate();
       if (!heartbeatReceived) {
         socket.terminate();
         return;
@@ -882,10 +722,7 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
       }
       disconnected = true;
       clearInterval(heartbeatTimer);
-      sessionSockets.delete(socket);
-      if (sessionSockets.size === 0) {
-        realtimeSocketsBySession.delete(sessionToken);
-      }
+      realtimeChecks.delete(socket);
       userSockets.delete(socket);
       if (userSockets.size === 0) {
         realtimeSocketsByUser.delete(user.id);
@@ -926,13 +763,16 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
       void persist().catch((error) => app.log.error(error));
       void database.cleanupWhiteboardImages().catch((error) => app.log.error(error));
     }, 10_000);
+    identityMaintenanceTimer = setInterval(() => {
+      void Promise.all([identity.auth.maintain(), identity.oauth.cleanup()]).catch((error: unknown) => app.log.error(error));
+    }, IDENTITY_MAINTENANCE_MS);
+    const setupToken = await identity.auth.issueSetupToken();
+    if (setupToken) app.log.warn({ setupToken }, `Create the first owner at ${publicOrigin} with this setup token`);
   });
 
   app.addHook("onClose", async () => {
-    await drainAuthEmails();
-    if (persistenceTimer) {
-      clearInterval(persistenceTimer);
-    }
+    clearInterval(persistenceTimer);
+    clearInterval(identityMaintenanceTimer);
     runtime.stop();
     await spotify.close();
     await github.close();
@@ -940,14 +780,14 @@ export async function createApplication(options: ApplicationOptions = {}): Promi
       await persist();
     } finally {
       try {
-        await auth.close();
-      } finally {
         await database.close();
+      } finally {
+        await options.identity.pool.end();
       }
     }
   });
 
-  return { app, store, auth, runtime, spotify, github, billing };
+  return { app, store, identity: workspaceIdentity, runtime, spotify, github, billing };
 }
 
 async function initializePersistentState(database: ApplicationDatabase, chessNow?: () => Date) {
@@ -963,7 +803,6 @@ async function initializePersistentState(database: ApplicationDatabase, chessNow
   const brandingLogo = new BrandingLogoStore(database);
   store.updateCorporateIdentityLogo(brandingLogoUrl(await brandingLogo.getReference()), false);
 
-  const auth = await AuthStore.create({ database });
   const devDummyUserIds = process.env.NODE_ENV === "production" ? undefined : new Set(
     store.getMembers()
       .filter((member) => member.id.startsWith("person-") && member.email.endsWith("@alder.example.test"))
@@ -981,15 +820,11 @@ async function initializePersistentState(database: ApplicationDatabase, chessNow
       store: store.exportMutableState(),
     });
   }
-  return { auth, brandingLogo, runtime, store };
+  return { brandingLogo, runtime, store };
 }
 
 function brandingLogoUrl(reference: BrandingLogoReference | undefined): string | undefined {
   return reference ? `/v1/branding/logo.webp?v=${encodeURIComponent(reference.version)}` : undefined;
-}
-
-function getAuthenticatedUser(auth: AuthStore, request: FastifyRequest): AuthUser | undefined {
-  return auth.getUserFromSession(getSessionToken(request.headers.cookie));
 }
 
 interface RealtimeSocket {

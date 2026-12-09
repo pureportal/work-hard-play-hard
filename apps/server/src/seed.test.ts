@@ -24,7 +24,6 @@ describe("development seed", () => {
     const data = createInitialData(seedTime);
 
     expect(data.members).toEqual([]);
-    expect(data.invitations).toEqual([]);
     expect(data.messages).toEqual([]);
     expect(data.meetings).toEqual([expect.objectContaining({ status: "idle", participantIds: [], location: { type: "room", roomId: "room-meeting" } })]);
     expect(data.scores).toEqual([]);

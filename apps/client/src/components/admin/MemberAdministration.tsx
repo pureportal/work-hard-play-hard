@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Copy, Search, UserRoundPlus, X } from "lucide-react";
+import { Search, UserRoundPlus, X } from "lucide-react";
 import type { MemberRole } from "@workhard/shared";
 import type { ServerAdminDialogProps } from "./ServerAdminDialog";
 import { Avatar } from "../Avatar";
 import { IconButton } from "../IconButton";
 
-export function MemberAdministration({ members, currentUser, invitations, invitationLinks, onAccessChange, onInvite, onCopyInvite, onRevokeInvite, canInvite, onUpgrade }: ServerAdminDialogProps & {
+export function MemberAdministration({ members, currentUser, invitations, onAccessChange, canInvite, onUpgrade }: ServerAdminDialogProps & {
   canInvite: boolean; onUpgrade: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -23,12 +23,12 @@ export function MemberAdministration({ members, currentUser, invitations, invita
   const choices = <>{currentUser.role === "owner" && <option value="admin">Server administrator</option>}<option value="member">Member</option><option value="guest">Guest</option></>;
   return <div className="member-administration">
     <div className="admin-member-toolbar"><label className="panel-search"><Search size={16} /><input aria-label="Search users" placeholder="Search users" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-      {canInvite
+      {invitations.available && (canInvite
         ? <button className="secondary-button" aria-expanded={inviting} onClick={() => setInviting(!inviting)}><UserRoundPlus size={16} />Invite</button>
-        : <button className="primary-button" onClick={onUpgrade}>Upgrade</button>}</div>
+        : <button className="primary-button" onClick={onUpgrade}>Upgrade</button>)}</div>
     {inviting && canInvite && <form className="admin-invite-form" onSubmit={(event) => {
       event.preventDefault();
-      void update("invite", async () => { if (await onInvite(email, role)) { setEmail(""); setInviting(false); } });
+      void update("invite", async () => { await invitations.invite(email, role); setEmail(""); setInviting(false); });
     }}><label>Email<input type="email" value={email} required autoFocus onChange={(event) => setEmail(event.target.value)} /></label>
       <label>Role<select value={role} onChange={(event) => setRole(event.target.value as typeof role)}>{choices}</select></label>
       <button className="primary-button" disabled={Boolean(busy)}>Send invite</button></form>}
@@ -41,11 +41,10 @@ export function MemberAdministration({ members, currentUser, invitations, invita
           : <span className="admin-role-label">{member.role === "owner" ? "Server owner" : member.role === "admin" ? "Server administrator" : member.role === "guest" ? "Guest" : "Member"}</span>}
       </div>;
     })}</div>
-    {invitations.some((invitation) => invitation.status === "pending") && <section className="admin-invitations"><h3>Invitations</h3>
-      {invitations.filter((invitation) => invitation.status === "pending").map((invitation) => <div className="admin-user-row" key={invitation.id}>
+    {invitations.invitations.length > 0 && <section className="admin-invitations"><h3>Invitations</h3>
+      {invitations.invitations.map((invitation) => <div className="admin-user-row" key={invitation.id}>
         <span className="admin-user-copy">{invitation.email}</span>
-        {invitationLinks[invitation.id] && <IconButton label={`Copy invite for ${invitation.email}`} icon={Copy} onClick={() => void update(invitation.id, () => onCopyInvite(invitation.id))} />}
-        <IconButton label={`Revoke ${invitation.email}`} icon={X} disabled={Boolean(busy)} onClick={() => void update(invitation.id, () => onRevokeInvite(invitation.id))} />
+        <IconButton label={`Revoke ${invitation.email}`} icon={X} disabled={Boolean(busy)} onClick={() => void update(invitation.id, () => invitations.revoke(invitation.id))} />
       </div>)}
     </section>}
   </div>;

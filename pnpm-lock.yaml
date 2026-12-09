@@ -31,6 +31,9 @@ importers:
 
   apps/client:
     dependencies:
+      '@pureportal/auth-react':
+        specifier: link:../../../react/packages/auth-react
+        version: link:../../../react/packages/auth-react
       '@pureportal/billing-catalog':
         specifier: 0.3.3
         version: 0.3.3
@@ -125,12 +128,18 @@ importers:
       '@mikro-orm/postgresql':
         specifier: 7.1.14
         version: 7.1.14(@mikro-orm/core@7.1.14)
+      '@pureportal/auth':
+        specifier: link:../../../kit/packages/auth
+        version: link:../../../kit/packages/auth
       '@pureportal/billing':
         specifier: 0.3.3
         version: 0.3.3(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
       '@pureportal/billing-catalog':
         specifier: 0.3.3
         version: 0.3.3
+      '@pureportal/oauth':
+        specifier: link:../../../kit/packages/oauth
+        version: link:../../../kit/packages/oauth
       '@workhard/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -143,6 +152,9 @@ importers:
       nodemailer:
         specifier: ^10.0.0
         version: 10.0.0
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       sharp:
         specifier: ^0.35.4
         version: 0.35.4(@types/node@24.13.3)
@@ -156,12 +168,21 @@ importers:
       '@mikro-orm/cli':
         specifier: 7.1.14
         version: 7.1.14
+      '@pureportal/conformance':
+        specifier: link:../../../kit/packages/conformance
+        version: link:../../../kit/packages/conformance
       '@types/node':
         specifier: ^24.3.0
         version: 24.13.3
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1
+      embedded-postgres:
+        specifier: 18.7.0-beta.19
+        version: 18.7.0-beta.19
       tsup:
         specifier: ^8.5.0
         version: 8.5.1(postcss@8.5.26)(tsx@4.23.12)(typescript@5.9.3)
@@ -228,6 +249,54 @@ packages:
   '@csstools/css-tokenizer@3.0.4':
     resolution: {integrity: sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==}
     engines: {node: '>=18'}
+
+  '@embedded-postgres/darwin-arm64@18.7.0-beta.19':
+    resolution: {integrity: sha512-cUehAUPzwxweDYLrzYDvAQSV7Ie9+19RbT7m+jhOCQoykjjWFInPu0FB+58k/nlyQ8xIkjEzFg/OTMQg4wgRdw==}
+    engines: {node: '>=16'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@embedded-postgres/darwin-x64@18.7.0-beta.19':
+    resolution: {integrity: sha512-Je4cD+On7Pn78jsMMmtYifYr1GAx+VakJgrEuhjeePwWCFRm+p97UIIlQajBV+fbG2gLhLzp2YurJ8625LgB0w==}
+    engines: {node: '>=16'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@embedded-postgres/linux-arm64@18.7.0-beta.19':
+    resolution: {integrity: sha512-8Vf8dz6zlaU6KkohjHbMWN4T7/ptHfRIcWP0kh7PTpnXUxAgPGOZAMvud9MFWloM9cEqpHkCYyhWTaXrQodaig==}
+    engines: {node: '>=16'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@embedded-postgres/linux-arm@18.7.0-beta.19':
+    resolution: {integrity: sha512-MCaIErFlwRGQgCuCD+G+NPvZJXMlaCIwsUQqbZhx15nnFhF+QjgHPAidT0jU6VY/ZKKnZTIWmYLR2mXLWepW8A==}
+    engines: {node: '>=16'}
+    cpu: [arm]
+    os: [linux]
+
+  '@embedded-postgres/linux-ia32@18.7.0-beta.19':
+    resolution: {integrity: sha512-N8wfDEPPbID2yOSGR7PTXWG415TVrg0Tq9L45pLSRUnj4wdDitTO3fz9ew6SniQcIoJ6AZ8J8j1IRWqsC9xFPg==}
+    engines: {node: '>=16'}
+    cpu: [ia32]
+    os: [linux]
+
+  '@embedded-postgres/linux-ppc64@18.7.0-beta.19':
+    resolution: {integrity: sha512-omV3yrfu7u+PnmXJlAS+DgVln4xVqxMebhUU7GNDqK1nDHB+revzo8wDXIwANnriHA62MP6CITOkFg3duXJ3ng==}
+    engines: {node: '>=16'}
+    cpu: [ppc64]
+    os: [linux]
+
+  '@embedded-postgres/linux-x64@18.7.0-beta.19':
+    resolution: {integrity: sha512-AtioykrKVZ5N+LNJWnxt1GW3p7yol7/s5nfcvnIpYR6jlCk+c3hHyHgc2c4tK5yeXC/+0uS1Wt53giu22C2yOA==}
+    engines: {node: '>=16'}
+    cpu: [x64]
+    os: [linux]
+
+  '@embedded-postgres/windows-x64@18.7.0-beta.19':
+    resolution: {integrity: sha512-kDpdkqevQukNc6SLj4X0C97RaDFz2OM5JhxDiDXoAv5R9+AdYZjdNED56aZPuE0z46cCTchna++RBnQph5i7gQ==}
+    engines: {node: '>=16'}
+    cpu: [x64]
+    os: [win32]
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -875,6 +944,9 @@ packages:
     resolution: {integrity: sha512-4P5SMmb6R3MUgu3SGEZ07JoFjZUhJFePBzMLy4uA5CrJcq1Yh5lYNT11fWkcBxNwR3FrhKY0YJ1a1qt3NOtxug==, tarball: https://npm.pkg.github.com/download/@pureportal/billing/0.3.3/09262688e879c673d0255a196e497ae196cdc61c}
     peerDependencies:
       pg: ^8.23.1
+    peerDependenciesMeta:
+      pg:
+        optional: true
 
   '@pureportal/catalog@0.3.3':
     resolution: {integrity: sha512-nZfXhv9rmDJEeA0jisp5vScYNHMUK1Rj8WN9Pp6P9cjLLKIwR1H03GJ7mDbkaa7m2H2/V33ic7W1hREqJwbClw==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.3.3/faaf28e89ef2fb04e1668da74b0e49a433cf54dc}
@@ -1269,6 +1341,9 @@ packages:
   '@types/node@24.13.3':
     resolution: {integrity: sha512-Dh8vAsV36ig5wa9OX4pXvMc9D3Veibfw2wix0CUwYODLD8nkj9UsLjASr49nPg+2eKzxhBV+v7L8pXvT4e639Q==}
 
+  '@types/pg@8.23.1':
+    resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
+
   '@types/react-dom@19.2.5':
     resolution: {integrity: sha512-fMPwH9v7r/pp43yUd2/Mbiex5KouJwwR3dzHkhLREUC6764VyDsqxhAxv6OFEYR1RhjOyD1naqba8ECDBe7ZQg==}
     peerDependencies:
@@ -1610,6 +1685,10 @@ packages:
   earcut@3.2.3:
     resolution: {integrity: sha512-vnS4AVwp1KHAF13i1vp1/2D5evWy3k5u/iW/B81QVsUZtV8cv2tU0b2VNFlqvh4kYwrFMDdjPCfAmfyJW9y14Q==}
 
+  embedded-postgres@18.7.0-beta.19:
+    resolution: {integrity: sha512-qD7IQcjGFc+F5W+XQaUAz0RWtQ+Hpl/yw9Jh2/wbJzs/9hbZ6J0H5su4pKA7sgV730vfwNiFLREj9jJ8Ket1Lg==}
+    engines: {node: '>=16'}
+
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
 
@@ -1672,6 +1751,10 @@ packages:
 
   events-universal@1.0.1:
     resolution: {integrity: sha512-LUd5euvbMLpwOF8m6ivPCbhQeSiYVNb8Vs0fQ8QjXo0JTkEHpz8pxdQf0gStltaPpw0Cca8b39KxvK9cfKRiAw==}
+
+  exit-hook@5.1.0:
+    resolution: {integrity: sha512-INjr2xyxHo7bhAqf5ong++GZPPnpcuBcaXUKt03yf7Fie9yWD7FapL4teOU0+awQazGs5ucBh7xWs/AD+6nhog==}
+    engines: {node: '>=20'}
 
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
@@ -3008,6 +3091,30 @@ snapshots:
 
   '@csstools/css-tokenizer@3.0.4': {}
 
+  '@embedded-postgres/darwin-arm64@18.7.0-beta.19':
+    optional: true
+
+  '@embedded-postgres/darwin-x64@18.7.0-beta.19':
+    optional: true
+
+  '@embedded-postgres/linux-arm64@18.7.0-beta.19':
+    optional: true
+
+  '@embedded-postgres/linux-arm@18.7.0-beta.19':
+    optional: true
+
+  '@embedded-postgres/linux-ia32@18.7.0-beta.19':
+    optional: true
+
+  '@embedded-postgres/linux-ppc64@18.7.0-beta.19':
+    optional: true
+
+  '@embedded-postgres/linux-x64@18.7.0-beta.19':
+    optional: true
+
+  '@embedded-postgres/windows-x64@18.7.0-beta.19':
+    optional: true
+
   '@emnapi/runtime@1.11.3':
     dependencies:
       tslib: 2.8.1
@@ -3565,6 +3672,7 @@ snapshots:
     dependencies:
       '@pureportal/billing-catalog': 0.3.3
       '@pureportal/webhooks': 0.3.3(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
+    optionalDependencies:
       pg: 8.23.1
     transitivePeerDependencies:
       - '@opentelemetry/api'
@@ -3833,6 +3941,12 @@ snapshots:
   '@types/node@24.13.3':
     dependencies:
       undici-types: 7.18.2
+
+  '@types/pg@8.23.1':
+    dependencies:
+      '@types/node': 24.13.3
+      pg-protocol: 1.16.1
+      pg-types: 2.2.0
 
   '@types/react-dom@19.2.5(@types/react@19.2.18)':
     dependencies:
@@ -4121,6 +4235,22 @@ snapshots:
 
   earcut@3.2.3: {}
 
+  embedded-postgres@18.7.0-beta.19:
+    dependencies:
+      exit-hook: 5.1.0
+      pg: 8.23.1
+    optionalDependencies:
+      '@embedded-postgres/darwin-arm64': 18.7.0-beta.19
+      '@embedded-postgres/darwin-x64': 18.7.0-beta.19
+      '@embedded-postgres/linux-arm': 18.7.0-beta.19
+      '@embedded-postgres/linux-arm64': 18.7.0-beta.19
+      '@embedded-postgres/linux-ia32': 18.7.0-beta.19
+      '@embedded-postgres/linux-ppc64': 18.7.0-beta.19
+      '@embedded-postgres/linux-x64': 18.7.0-beta.19
+      '@embedded-postgres/windows-x64': 18.7.0-beta.19
+    transitivePeerDependencies:
+      - pg-native
+
   emoji-regex@8.0.0: {}
 
   end-of-stream@1.4.5:
@@ -4197,6 +4327,8 @@ snapshots:
       bare-events: 2.9.2
     transitivePeerDependencies:
       - bare-abort-controller
+
+  exit-hook@5.1.0: {}
 
   expect-type@1.4.0: {}
 

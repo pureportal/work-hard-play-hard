@@ -35,7 +35,7 @@ describe("corporate identity API", () => {
       headers: { cookie: ownerCookie },
       payload: settings,
     });
-    const session = await context.app.inject({ method: "GET", url: "/v1/auth/session" });
+    const session = await context.app.inject({ method: "GET", url: "/v1/session" });
     const adminBootstrap = await context.app.inject({
       method: "GET",
       url: "/v1/bootstrap",
@@ -56,7 +56,7 @@ describe("corporate identity API", () => {
     applications.splice(applications.indexOf(context), 1);
     const restored = await createTestApplication({ database, fixture: true });
     applications.push(restored);
-    expect((await restored.app.inject({ method: "GET", url: "/v1/auth/session" })).json().corporateIdentity)
+    expect((await restored.app.inject({ method: "GET", url: "/v1/session" })).json().corporateIdentity)
       .toEqual(updated.json());
   }, 30_000);
 
@@ -97,7 +97,7 @@ describe("corporate identity API", () => {
     applications.splice(applications.indexOf(context), 1);
     const restored = await createTestApplication({ database, fixture: true });
     applications.push(restored);
-    expect((await restored.app.inject({ method: "GET", url: "/v1/auth/session" })).json().corporateIdentity.logoUrl)
+    expect((await restored.app.inject({ method: "GET", url: "/v1/session" })).json().corporateIdentity.logoUrl)
       .toBe(logoUrl);
 
     const removed = await restored.app.inject({
@@ -112,20 +112,6 @@ describe("corporate identity API", () => {
   }, 30_000);
 });
 
-async function loginCookie(
-  context: Awaited<ReturnType<typeof createTestApplication>>,
-  identifier = "maya",
-): Promise<string> {
-  const response = await context.app.inject({
-    method: "POST",
-    url: "/v1/auth/login",
-    payload: { identifier, password: "northstar" },
-  });
-  expect(response.statusCode).toBe(200);
-  const header = response.headers["set-cookie"];
-  const source = Array.isArray(header) ? header[0] : header;
-  if (!source) {
-    throw new Error("Session cookie is missing");
-  }
-  return source.split(";", 1)[0]!;
+async function loginCookie(context: Awaited<ReturnType<typeof createTestApplication>>, identifier = "maya"): Promise<string> {
+  return context.signIn(identifier);
 }

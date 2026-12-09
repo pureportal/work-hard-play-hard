@@ -1,0 +1,87 @@
+import type { AuthUser, MemberRole } from "@workhard/shared";
+import type { FastifyRequest } from "fastify";
+import type { Pool } from "pg";
+import { clientInfo, toFetchRequest } from "./fetch-bridge.js";
+import type { Identity } from "./identity.js";
+import type { Membership } from "./membership.js";
+
+export type Credential = { kind: "session"; id: string } | { kind: "grant"; id: string };
+
+export interface Principal {
+  account: AuthUser;
+  credential: Credential;
+}
+
+export interface Viewer {
+  user: AuthUser;
+  accountId: string;
+  role: MemberRole;
+  credential: Credential;
+}
+
+interface ViewerOptions {
+  identity: Identity;
+  membership: Membership;
+  pool: Pool;
+  publicOrigin: string;
+  ensureMember: (user: AuthUser, role: MemberRole) => Promise<boolean>;
+}
+
+const BEARER_PROTOCOL_PREFIX = "bearer.";
+
+export class Viewers {
+  constructor(private readonly options: ViewerOptions) {}
+
+  async principal(request: FastifyRequest): Promise<Principal | null> {
+    const token = bearerToken(request);
+    if (token) {
+      const granted = await this.options.identity.oauth.verifyToken(token);
+      const account = granted && await this.activeAccount(granted.userId);
+      return account ? { account, credential: { kind: "grant", id: granted.grantId } } : null;
+    }
+    const signedIn = await this.options.identity.auth.signedIn(toFetchRequest(request, this.options.publicOrigin), clientInfo(request));
+    if (!signedIn || signedIn.user.status !== "active") return null;
+    return {
+      account: accountUser(signedIn.user.id, signedIn.user.email, signedIn.user.displayName),
+      credential: { kind: "session", id: signedIn.session.idHash },
+    };
+  }
+
+  async viewer(request: FastifyRequest): Promise<Viewer | null> {
+    const principal = await this.principal(request);
+    return principal && this.member(principal);
+  }
+
+  async member(principal: Principal): Promise<Viewer | null> {
+    const account = await this.options.membership.account(principal.account.id);
+    if (!account) return null;
+    const user = { ...principal.account, id: account.memberId };
+    if (!await this.options.ensureMember(user, account.role)) return null;
+    return { user, accountId: principal.account.id, role: account.role, credential: principal.credential };
+  }
+
+  private async activeAccount(userId: string): Promise<AuthUser | null> {
+    const { rows } = await this.options.pool.query<{ id: string; email: string | null; display_name: string | null }>(
+      "select id::text, email, display_name from users where id::text = $1 and status = 'active'",
+      [userId],
+    );
+    const row = rows[0];
+    return row ? accountUser(row.id, row.email, row.display_name) : null;
+  }
+}
+
+export function accountUser(id: string, email: string | null, displayName: string | null): AuthUser {
+  const address = email ?? "";
+  const name = displayName?.trim() || address.split("@")[0] || "Member";
+  return { id, name: name.slice(0, 64), email: address };
+}
+
+function bearerToken(request: FastifyRequest): string | null {
+  const header = request.headers.authorization;
+  const match = header ? /^Bearer\s+(\S+)$/i.exec(header) : null;
+  if (match) return match[1]!;
+  const protocols = request.headers["sec-websocket-protocol"];
+  const offered = (Array.isArray(protocols) ? protocols.join(",") : protocols ?? "").split(",").map((value) => value.trim());
+  const protocol = offered.find((value) => value.startsWith(BEARER_PROTOCOL_PREFIX));
+  return protocol ? protocol.slice(BEARER_PROTOCOL_PREFIX.length) : null;
+}

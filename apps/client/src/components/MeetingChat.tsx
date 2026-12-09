@@ -1,8 +1,8 @@
 import { ArrowDown, MessageCircle, Send } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatMessage, Member } from "@workhard/shared";
-import { resolveServerUrl } from "../server-url";
 import { Avatar } from "./Avatar";
+import { ChatImage } from "./ChatImage";
 import { MessageInput } from "./MessageInput";
 import { MessageMarkdown } from "./MessageMarkdown";
 
@@ -54,9 +54,8 @@ export function MeetingChat({ messages, members, currentUserId, disabled, onSend
           return <div key={message.id}>
             <Avatar member={member} className="message-avatar" />
             <div className="meeting-message-content"><strong>{message.userId === currentUserId ? "You" : member?.name}</strong>
-              {message.attachments?.map((attachment) => <a className="meeting-chat-image" href={resolveServerUrl(attachment.url)} target="_blank" rel="noreferrer" aria-label={`Open ${attachment.name}`} key={attachment.id}>
-                <img src={resolveServerUrl(attachment.url)} alt={attachment.name} loading="lazy" crossOrigin="use-credentials" onLoad={() => { if (stickToBottom.current) jump(); }} />
-              </a>)}
+              {message.attachments?.map((attachment) => <ChatImage className="meeting-chat-image" path={attachment.url} name={attachment.name} key={attachment.id}
+                onLoad={() => { if (stickToBottom.current) jump(); }} />)}
               <MessageMarkdown text={message.body} />
             </div>
           </div>;

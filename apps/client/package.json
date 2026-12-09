@@ -20,6 +20,7 @@
     "android:release": "pnpm android:build && pnpm android:sign"
   },
   "dependencies": {
+    "@pureportal/auth-react": "link:../../../react/packages/auth-react",
     "@pureportal/billing-catalog": "0.3.3",
     "@pureportal/billing-react": "0.3.3",
     "@tauri-apps/api": "^2.12.0",

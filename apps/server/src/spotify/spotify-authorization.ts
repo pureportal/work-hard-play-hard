@@ -12,14 +12,14 @@ interface AuthorizationAttempt {
 export class SpotifyAuthorization {
   private readonly attempts = new Map<string, AuthorizationAttempt>();
 
-  begin(userId: string, sessionToken: string, config: SpotifyConfig): { url: string; state: string } {
+  begin(userId: string, sessionId: string, config: SpotifyConfig): { url: string; state: string } {
     for (const [state, attempt] of this.attempts) {
       if (attempt.expiresAt <= Date.now() || attempt.userId === userId) this.attempts.delete(state);
     }
     const state = randomBytes(32).toString("base64url");
     const verifier = randomBytes(48).toString("base64url");
     this.attempts.set(state, {
-      userId, verifier, sessionHash: createHash("sha256").update(sessionToken).digest("hex"),
+      userId, verifier, sessionHash: createHash("sha256").update(sessionId).digest("hex"),
       expiresAt: Date.now() + 10 * 60_000,
     });
     const url = new URL("https://accounts.spotify.com/authorize");
@@ -31,10 +31,10 @@ export class SpotifyAuthorization {
     return { url: url.toString(), state };
   }
 
-  consume(state: string, cookieState: string | undefined, userId: string, sessionToken: string): string {
+  consume(state: string, cookieState: string | undefined, userId: string, sessionId: string): string {
     const attempt = this.attempts.get(state);
     if (!attempt || state !== cookieState || attempt.userId !== userId || attempt.expiresAt <= Date.now()
-      || attempt.sessionHash !== createHash("sha256").update(sessionToken).digest("hex")) {
+      || attempt.sessionHash !== createHash("sha256").update(sessionId).digest("hex")) {
       throw new SpotifyError("SPOTIFY_STATE_INVALID", "Spotify connection expired. Try connecting again.", 400);
     }
     this.attempts.delete(state);

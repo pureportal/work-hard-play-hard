@@ -1,8 +1,8 @@
 import { createPublicEconomy, FALLING_BLOCKS_DEFINITION_ID, WELCOME_COIN_REWARD, type MemberRole, type WorldPlayer } from "@workhard/shared";
-import { hashPassword } from "../auth/passwords.js";
+import { hashPassword } from "@pureportal/auth";
 import { EconomyStore } from "../economy/economy-store.js";
 import { createInitialData } from "../initial-data.js";
-import type { AuthPersistenceState, WorkspacePersistenceState } from "../persistence/application-database.js";
+import type { WorkspacePersistenceState } from "../persistence/application-database.js";
 import { WorkspaceStore } from "../store.js";
 import { populateWorkplaceActivity } from "./workplace-activity.js";
 import { createWorkplaceBuilding } from "./workplace-building.js";
@@ -12,6 +12,15 @@ export interface WorkplaceCredentials {
   username: string;
   email: string;
   password: string;
+}
+
+export interface WorkplaceAccount {
+  memberId: string;
+  email: string;
+  displayName: string;
+  role: MemberRole;
+  passwordHash: string;
+  createdAt: Date;
 }
 
 export function createSimulatedWorkplace(now = new Date()): WorkspacePersistenceState {
@@ -54,10 +63,11 @@ export function createSimulatedWorkplace(now = new Date()): WorkspacePersistence
 }
 
 export async function createWorkplaceAccounts(workspace: WorkspacePersistenceState, now = new Date()): Promise<{
-  auth: AuthPersistenceState; credentials: WorkplaceCredentials[];
+  accounts: WorkplaceAccount[]; credentials: WorkplaceCredentials[];
 }> {
   const credentials: WorkplaceCredentials[] = [];
-  const accounts: AuthPersistenceState["accounts"] = [];
+  const accounts: WorkplaceAccount[] = [];
+  const passwordHash = await hashPassword("password");
   const roleCounts = new Map<MemberRole, number>();
   for (const member of workspace.store.members) {
     const roleCount = (roleCounts.get(member.role) ?? 0) + 1;
@@ -65,8 +75,8 @@ export async function createWorkplaceAccounts(workspace: WorkspacePersistenceSta
     const username = member.id === "person-rich" ? "rich" : `${member.role}${roleCount === 1 ? "" : roleCount}`;
     const password = "password";
     credentials.push({ username, email: member.email, password });
-    accounts.push({ id: member.id, username, email: member.email, passwordHash: await hashPassword(password),
-      createdAt: new Date(now.getTime() - 30 * 86_400_000).toISOString() });
+    accounts.push({ memberId: member.id, email: member.email, displayName: member.name, role: member.role, passwordHash,
+      createdAt: new Date(now.getTime() - 30 * 86_400_000) });
   }
-  return { auth: { accounts, sessions: [], magicLinks: [], passwordResets: [], registrationLinks: [] }, credentials };
+  return { accounts, credentials };
 }

@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { createApplication } from "./app.js";
 import { MemoryDatabase } from "./persistence/memory-database.js";
 import { WorkspaceStore } from "./store.js";
 import { createTestData } from "./testing/workspace-data.js";
+import { createTestApplication } from "./testing/application.js";
+import { authHeaders, TEST_PASSWORD } from "./testing/identity.js";
 
 describe("workspace initialization", () => {
   it("starts with an open starter house and no fabricated activity", () => {
     const store = new WorkspaceStore();
     const state = store.exportMutableState();
-    expect(store.needsSetup()).toBe(true);
     expect(state.floors).toHaveLength(1);
     expect(state.layouts[0]!.rooms.map((room) => room.name).sort()).toEqual(["Kitchen", "Lounge", "Meeting room", "Studio"]);
     for (const room of state.layouts[0]!.rooms) {
       expect(room.access).toEqual({ mode: "open", assignedPersonIds: [], knockable: false });
     }
-    for (const records of [state.members, state.messages, state.invitations, state.scores, state.gameStatistics,
+    for (const records of [state.members, state.messages, state.scores, state.gameStatistics,
       state.organisation.units, state.organisation.assignments, state.economy.accounts, state.economy.transactions]) expect(records).toEqual([]);
     expect(state.meetings).toEqual([expect.objectContaining({ title: "Meeting room", status: "idle", participantIds: [], location: { type: "room", roomId: "room-meeting" } })]);
     expect(state.conversations).toEqual([
@@ -35,15 +35,20 @@ describe("workspace initialization", () => {
     expect(original.exportMutableState()).toEqual(state);
   });
 
-  it("does not create login credentials for persisted members when authentication data is missing", async () => {
+  it("does not create sign-in credentials for persisted members without accounts", async () => {
     const database = new MemoryDatabase();
     const store = new WorkspaceStore(createTestData());
     await database.saveWorkspaceState({ players: [], store: store.exportMutableState() });
-    const context = await createApplication({ database });
+    const context = await createTestApplication({ database });
     try {
-      const response = await context.app.inject({ method: "POST", url: "/v1/auth/login", payload: { identifier: "maya", password: "northstar" } });
+      const response = await context.app.inject({
+        method: "POST",
+        url: "/auth/password/sign-in",
+        headers: authHeaders(),
+        payload: { email: "maya@northstar.studio", password: TEST_PASSWORD },
+      });
       expect(response.statusCode).toBe(401);
-      expect(await database.loadAuthState()).toMatchObject({ accounts: [], sessions: [] });
+      expect((await context.app.inject({ url: "/v1/session" })).json().setupRequired).toBe(true);
     } finally {
       await context.app.close();
     }

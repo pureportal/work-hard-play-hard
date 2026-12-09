@@ -1,5 +1,4 @@
 import type {
-  AuthUser,
   GameGuideState,
   GameGuideStatus,
   BootstrapData,
@@ -8,11 +7,12 @@ import type {
   Conversation,
   CorporateIdentity,
   CorporateIdentitySettings,
-  Invitation,
   Member,
   MemberRole,
-  RegistrationAvailability,
   RegistrationSettings,
+  SessionState,
+  SignInConnection,
+  SignInConnectionUpdate,
   ApprovalRates,
   SpotifyStatus,
   SpotifyAdminSettings,
@@ -27,12 +27,12 @@ import type {
 import type { IntentStatus, PlanState } from "@pureportal/billing-react";
 import { resolveServerUrl } from "./server-url";
 import { isNativeClient } from "./native-client";
+import { nativeAccessToken } from "./identity/native-auth";
 import type { HubCheckoutChannel, PlanOffer, PlayPurchaseIds } from "./billing/billing-channel";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const PLAN_REQUEST_TIMEOUT_MS = 30_000;
 const PAYMENTS_UNAVAILABLE = "Payments are unavailable right now. Try again later.";
-const EMAIL_DELIVERY_TIMEOUT_MS = 45_000;
 const UPLOAD_TIMEOUT_MS = 45_000;
 const SPOTIFY_REQUEST_TIMEOUT_MS = 30_000;
 
@@ -59,138 +59,14 @@ export function isConnectionError(error: unknown): error is ConnectionError | Ap
     || (error instanceof ApiError && [408, 502, 503, 504].includes(error.status));
 }
 
-interface AuthResponse {
-  user: AuthUser;
-}
-
-interface SessionResponse {
-  user: AuthUser | null;
-  setupRequired: boolean;
-  registration: RegistrationAvailability;
-  magicLinkEnabled: boolean;
-  passwordResetEnabled: boolean;
-  corporateIdentity: CorporateIdentity;
-}
-
-export interface AuthSession {
-  user: AuthUser | undefined;
-  setupRequired: boolean;
-  registration: RegistrationAvailability;
-  magicLinkEnabled: boolean;
-  passwordResetEnabled: boolean;
-  corporateIdentity: CorporateIdentity;
-}
-
-interface MagicLinkResponse {
-  message: string;
-  magicLink?: string;
-}
-
-export type RegistrationResponse = { user: AuthUser } | { verificationRequired: true; registrationLink?: string };
-
-export async function fetchRegistrationRequirements(email: string): Promise<{ invitationRequired: boolean }> {
-  const response = await fetchWithTimeout("/v1/auth/register/requirements", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  return readResponse(response);
-}
-
-export interface IssuedInvitation extends Invitation {
-  inviteLink?: string;
-}
-
-export async function fetchSession(): Promise<AuthSession> {
-  const response = await fetchWithTimeout("/v1/auth/session", { cache: "no-store" });
-  const session = await readResponse<SessionResponse>(response);
-  return {
-    user: session.user ?? undefined,
-    setupRequired: session.setupRequired,
-    registration: session.registration,
-    magicLinkEnabled: session.magicLinkEnabled,
-    passwordResetEnabled: session.passwordResetEnabled,
-    corporateIdentity: session.corporateIdentity,
-  };
+export async function fetchSession(): Promise<SessionState> {
+  return readResponse<SessionState>(await fetchWithTimeout("/v1/session", { cache: "no-store" }));
 }
 
 export async function fetchServerVersion(signal: AbortSignal): Promise<string> {
   const response = await fetchWithTimeout("/v1/version", { cache: "no-store", signal });
   const { version } = await readResponse<{ version: string }>(response);
   return version;
-}
-
-export async function registerAccount(
-  username: string,
-  email: string,
-  password: string,
-  invitationToken?: string,
-): Promise<RegistrationResponse> {
-  const response = await fetchWithTimeout("/v1/auth/register", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username, email, password, ...(invitationToken ? { invitationToken } : {}) }),
-  }, EMAIL_DELIVERY_TIMEOUT_MS);
-  return readResponse<RegistrationResponse>(response);
-}
-
-export async function login(identifier: string, password: string): Promise<AuthUser> {
-  const response = await fetchWithTimeout("/v1/auth/login", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ identifier, password }),
-  });
-  return (await readResponse<AuthResponse>(response)).user;
-}
-
-export async function requestMagicLink(email: string, invitationToken?: string): Promise<MagicLinkResponse> {
-  const response = await fetchWithTimeout("/v1/auth/magic-link", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, ...(invitationToken ? { invitationToken } : {}) }),
-  });
-  return readResponse<MagicLinkResponse>(response);
-}
-
-export async function verifyMagicLink(token: string): Promise<AuthUser> {
-  const response = await fetchWithTimeout("/v1/auth/magic-link/verify", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token }),
-  });
-  return (await readResponse<AuthResponse>(response)).user;
-}
-
-export async function verifyRegistrationLink(token: string): Promise<AuthUser> {
-  const response = await fetchWithTimeout("/v1/auth/register/verify", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token }),
-  });
-  return (await readResponse<AuthResponse>(response)).user;
-}
-
-export async function requestPasswordReset(email: string, invitationToken?: string): Promise<{ message: string; resetLink?: string }> {
-  const response = await fetchWithTimeout("/v1/auth/forgot-password", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, ...(invitationToken ? { invitationToken } : {}) }),
-  });
-  return readResponse(response);
-}
-
-export async function resetPassword(token: string, password: string): Promise<void> {
-  const response = await fetchWithTimeout("/v1/auth/reset-password", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token, password }),
-  });
-  await readResponse(response);
-}
-
-export async function logout(): Promise<void> {
-  const response = await fetchWithTimeout("/v1/auth/logout", { method: "POST" });
-  await readResponse<{ signedOut: boolean }>(response, "Could not sign out.");
 }
 
 export async function fetchBootstrap(): Promise<BootstrapData> {
@@ -285,38 +161,6 @@ export async function playSpotifySong(targetUserId: string, trackId: string): Pr
   }, SPOTIFY_REQUEST_TIMEOUT_MS));
 }
 
-export async function inviteMember(
-  teamId: string,
-  email: string,
-  role: Exclude<MemberRole, "owner"> = "member",
-): Promise<IssuedInvitation> {
-  const response = await fetchWithTimeout(`/v1/teams/${encodeURIComponent(teamId)}/invitations`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, role }),
-  }, EMAIL_DELIVERY_TIMEOUT_MS);
-  return readResponse<IssuedInvitation>(response, "Invitation could not be sent.");
-}
-
-export async function acceptInvitation(token: string): Promise<Invitation> {
-  const response = await fetchWithTimeout("/v1/invitations/accept", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token }),
-  });
-  return readResponse<Invitation>(response, "Invitation could not be accepted.");
-}
-
-export async function revokeInvitation(teamId: string, invitationId: string): Promise<Invitation> {
-  const response = await fetchWithTimeout(
-    `/v1/teams/${encodeURIComponent(teamId)}/invitations/${encodeURIComponent(invitationId)}`,
-    {
-      method: "DELETE",
-    },
-  );
-  return readResponse<Invitation>(response, "Invitation could not be revoked.");
-}
-
 export async function changeMemberAccess(
   teamId: string,
   memberId: string,
@@ -331,6 +175,26 @@ export async function changeMemberAccess(
     },
   );
   return readResponse<Member>(response, "Access could not be changed.");
+}
+
+export async function fetchSignInConnection(): Promise<SignInConnection | null> {
+  return (await readResponse<{ connection: SignInConnection | null }>(await fetchWithTimeout("/v1/admin/sign-in-connection", { cache: "no-store" }))).connection;
+}
+
+export async function saveSignInConnection(connection: SignInConnectionUpdate): Promise<void> {
+  await readResponse(await fetchWithTimeout("/v1/admin/sign-in-connection", {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(connection),
+  }, 30_000), "Sign-in provider could not be saved.");
+}
+
+export async function removeSignInConnection(): Promise<void> {
+  await readResponse(await fetchWithTimeout("/v1/admin/sign-in-connection", { method: "DELETE" }), "Sign-in provider could not be removed.");
+}
+
+export async function fetchProtectedImage(path: string, signal: AbortSignal): Promise<Blob> {
+  const response = await fetchWithTimeout(path, { signal }, UPLOAD_TIMEOUT_MS);
+  if (!response.ok) throw new ApiError("Image could not load.", response.status);
+  return response.blob();
 }
 
 export async function fetchRegistrationSettings(): Promise<RegistrationSettings> {
@@ -495,9 +359,14 @@ async function fetchWithTimeout(
 
   try {
     const requestUrl = typeof input === "string" && input.startsWith("/") ? resolveServerUrl(input) : input;
+    const native = isNativeClient();
+    const headers = new Headers(init.headers);
+    const token = native ? await nativeAccessToken() : null;
+    if (token) headers.set("authorization", `Bearer ${token}`);
     return await fetch(requestUrl, {
       ...init,
-      credentials: "include",
+      headers,
+      credentials: native ? "omit" : "include",
       signal: controller.signal,
     });
   } catch (error) {

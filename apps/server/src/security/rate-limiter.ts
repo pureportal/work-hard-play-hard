@@ -3,7 +3,7 @@ interface RateLimitEntry {
   windowMs: number;
 }
 
-export class AuthRateLimiter {
+export class RateLimiter {
   private readonly entries = new Map<string, RateLimitEntry>();
   private nextSweepAt = 0;
 

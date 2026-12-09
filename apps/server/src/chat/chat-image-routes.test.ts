@@ -24,9 +24,9 @@ async function application(database = new MemoryDatabase()): Promise<Application
 }
 
 async function login(context: Application, username = "maya"): Promise<string> {
-  const authenticated = await context.auth.authenticate(username, "northstar");
+  const authenticated = await context.signIn(username);
   expect(authenticated).toBeDefined();
-  return `whph_session=${authenticated!.sessionToken}`;
+  return authenticated;
 }
 
 function upload(context: Application, cookie: string) {

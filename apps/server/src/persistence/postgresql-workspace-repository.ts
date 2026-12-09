@@ -11,7 +11,6 @@ import {
   EconomyAccountEntity,
   FloorLayoutEntity,
   GameScoreEntity,
-  InvitationEntity,
   MeetingEntity,
   MeetingParticipantEntity,
   MemberEntity,
@@ -53,7 +52,6 @@ export class PostgreSqlWorkspaceRepository {
       { orderBy: { conversationId: "asc", sortOrder: "asc" } },
     );
     const messages = await entityManager.find(ChatMessageEntity, {}, { orderBy: { sortOrder: "asc" } });
-    const invitations = await entityManager.find(InvitationEntity, {}, { orderBy: { sortOrder: "asc" } });
     const meetings = await entityManager.find(MeetingEntity, {}, { orderBy: { sortOrder: "asc" } });
     const meetingParticipants = await entityManager.find(
       MeetingParticipantEntity,
@@ -132,15 +130,6 @@ export class PostgreSqlWorkspaceRepository {
           createdAt: message.createdAt.toISOString(),
           sequence: message.sequence,
           ...(message.attachments ? { attachments: message.attachments } : {}),
-        })),
-        invitations: invitations.map((invitation) => ({
-          id: invitation.id,
-          teamId: invitation.teamId,
-          email: invitation.email,
-          role: invitation.role,
-
-          status: invitation.status,
-          expiresAt: invitation.expiresAt.toISOString(),
         })),
         meetings: meetings.map((meeting) => mapMeeting(
           meeting,
@@ -282,17 +271,6 @@ export class PostgreSqlWorkspaceRepository {
         sortOrder,
       })));
 
-      await synchronizeRows(entityManager, InvitationEntity, "id", state.store.invitations.map((invitation, sortOrder) => ({
-        id: invitation.id,
-        teamId: invitation.teamId,
-        email: invitation.email,
-        role: invitation.role,
-
-        status: invitation.status,
-        expiresAt: new Date(invitation.expiresAt),
-        sortOrder,
-      })));
-
       await synchronizeRows(entityManager, MeetingEntity, "id", state.store.meetings.map((meeting, sortOrder) => ({
         id: meeting.id,
         title: meeting.title,
@@ -422,7 +400,6 @@ export class PostgreSqlWorkspaceRepository {
     await entityManager.nativeDelete(GameScoreEntity, {});
     await entityManager.nativeDelete(MeetingParticipantEntity, {});
     await entityManager.nativeDelete(MeetingEntity, {});
-    await entityManager.nativeDelete(InvitationEntity, {});
     await entityManager.nativeDelete(ChatMessageEntity, {});
     await entityManager.nativeDelete(ConversationParticipantEntity, {});
     await entityManager.nativeDelete(ConversationEntity, {});

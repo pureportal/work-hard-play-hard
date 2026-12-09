@@ -35,7 +35,7 @@ describe("player start point", () => {
     restored.restoreMutableState(saved.store);
     const reloaded = new WorldRuntime(restored);
     reloaded.restorePlayers(saved.players);
-    const member = restored.addMember({ id: "new-player", username: "new-player", email: "new@example.test" }, "member");
+    const member = restored.addMember({ id: "new-player", name: "new-player", email: "new@example.test" }, "member");
     expect(member.position).toEqual({ x: 320, y: 320 });
     reloaded.connect(member.id, "floor-studio", () => undefined);
     expect(reloaded.serializePlayers().find((player) => player.userId === member.id)).toMatchObject({ x: 320, y: 320 });

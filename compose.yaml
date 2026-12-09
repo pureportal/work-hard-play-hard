@@ -1,13 +1,13 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     init: true
     environment:
       POSTGRES_DB: ${POSTGRES_DB_NAME:-workHardPlayHard}
       POSTGRES_USER: ${POSTGRES_DB_USERNAME:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_DB_PASSWORD:?Set POSTGRES_DB_PASSWORD in .env}
     volumes:
-      - northstar-postgres:/var/lib/postgresql/data
+      - northstar-postgres:/var/lib/postgresql
     restart: unless-stopped
     stop_grace_period: 30s
     healthcheck:
@@ -35,6 +35,10 @@ services:
       PORT: 3001
       CLIENT_URL: ${NORTHSTAR_PUBLIC_URL:-http://localhost:8080}
       CLIENT_ORIGINS: ${CLIENT_ORIGINS:-}
+      TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env}
+      AUTH_SECRET_PREVIOUS: ${AUTH_SECRET_PREVIOUS:-}
+      PASSWORD_BREACH_CHECK: ${PASSWORD_BREACH_CHECK:-on}
       POSTGRES_DB_HOST: postgres
       POSTGRES_DB_PORT: 5432
       POSTGRES_DB_NAME: ${POSTGRES_DB_NAME:-workHardPlayHard}

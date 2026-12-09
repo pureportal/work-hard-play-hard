@@ -73,7 +73,6 @@ const workspaceSnapshot: BootstrapData = {
   economy: createTestEconomy(),
   gameSettings: createTestGameSettings(),
   kidnapping: createTestKidnappingConfiguration(),
-  invitations: [],
   meetings: [],
   conversations: [],
   messages: [],
