@@ -1,11 +1,17 @@
-import { authChecks, createContext } from "@pureportal/conformance";
+import type { Mailer } from "@pureportal/auth";
+import { authChecks, type ConformanceTarget } from "@pureportal/conformance";
+import { conformanceSuite } from "@pureportal/conformance/vitest";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll } from "vitest";
 import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createTestApplication } from "../testing/application.js";
 import { TEST_ORIGIN } from "../testing/identity.js";
 
-type TestApplication = Awaited<ReturnType<typeof createTestApplication>>;
+const applications: FastifyInstance[] = [];
+
+afterAll(async () => {
+  await Promise.all(applications.splice(0).map((app) => app.close()));
+});
 
 async function inject(app: FastifyInstance, request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -24,41 +30,18 @@ async function inject(app: FastifyInstance, request: Request): Promise<Response>
   return new Response(empty ? null : response.rawPayload, { status: response.statusCode, headers });
 }
 
-describe.each([
-  ["without email", false],
-  ["with email", true],
-])("kit conformance %s", (_label, email) => {
-  let application: TestApplication;
-  let context: ReturnType<typeof createContext>;
+async function northstar(mailer: Mailer | null): Promise<ConformanceTarget> {
+  const application = await createTestApplication({ database: new MemoryDatabase(), fixture: true, ...(mailer ? { mailer } : {}) });
+  applications.push(application.app);
+  return {
+    url: TEST_ORIGIN,
+    slug: "northstar",
+    title: "Northstar",
+    signIn: () => application.signIn("maya"),
+    personalAccessToken: () => Promise.reject(new Error("Northstar has no personal access tokens")),
+    fetch: (request) => inject(application.app, request),
+  };
+}
 
-  beforeAll(async () => {
-    application = await createTestApplication({
-      database: new MemoryDatabase(),
-      fixture: true,
-      ...(email ? { mailer: { send: async () => undefined } } : {}),
-    });
-    context = createContext({
-      url: TEST_ORIGIN,
-      slug: "northstar",
-      title: "Northstar",
-      signIn: () => application.signIn("maya"),
-      personalAccessToken: () => Promise.reject(new Error("Northstar has no personal access tokens")),
-      fetch: (request) => inject(application.app, request),
-    });
-  });
-
-  afterAll(async () => {
-    await application.app.close();
-  });
-
-  for (const check of authChecks) {
-    it(check.name, async (test) => {
-      try {
-        await check.run(context);
-      } catch (error) {
-        if (error instanceof Error && error.constructor.name === "SkipCheck") return test.skip(error.message);
-        throw error;
-      }
-    });
-  }
-});
+conformanceSuite("kit conformance without email", () => northstar(null), authChecks);
+conformanceSuite("kit conformance with email", () => northstar({ send: async () => undefined }), authChecks);
