@@ -8,6 +8,7 @@ import { ServerConnectionForm } from "../components/ServerConnectionForm";
 import { isNativeClient } from "../native-client";
 import { AuthTheme } from "./AuthTheme";
 import { safeReturnTo } from "./IdentityRoutes";
+import { LEGAL_LINKS } from "./legal-links";
 import { signInWithBrowser } from "./native-auth";
 
 interface IdentityScreenProps {
@@ -63,7 +64,7 @@ export function IdentityScreen(props: IdentityScreenProps) {
           {isNativeClient()
             ? <NativeSignIn {...props} />
             : <AuthTheme identity={corporateIdentity}>
-              {setupRequired ? <SetupScreen onSignedIn={onSignedIn} /> : <SignInScreen onSignedIn={onSignedIn} {...returnTo ? { returnTo } : {}} />}
+              {setupRequired ? <SetupScreen onSignedIn={onSignedIn} /> : <SignInScreen legal={LEGAL_LINKS} onSignedIn={onSignedIn} {...returnTo ? { returnTo } : {}} />}
             </AuthTheme>}
         </section>
       </div>
