@@ -81,7 +81,6 @@ import type {
   LayoutTool,
   LayoutItemReference,
   Meeting,
-  MemberRole,
   PlayerGameStatistics,
   PlayerRoomAccessibility,
   ReactionKind,
@@ -91,7 +90,7 @@ import type {
   WorldObject,
   WorldPlayer,
 } from "@workhard/shared";
-import { ApiError, changeMemberAccess, createDirectConversation, fetchBootstrap, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updatePlayerCharacter, updateRegistrationSettings, uploadChatImage, uploadCorporateLogo, uploadWhiteboardImage } from "./api";
+import { ApiError, createDirectConversation, fetchBootstrap, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updatePlayerCharacter, updateRegistrationSettings, uploadChatImage, uploadCorporateLogo, uploadWhiteboardImage } from "./api";
 import { applyCorporateIdentity } from "./branding";
 import { Avatar } from "./components/Avatar";
 import { GameGuide } from "./components/guide/GameGuide";
@@ -102,7 +101,7 @@ import { RoomKnockNotice } from "./components/RoomKnockNotice";
 import { IdentityScreen } from "./identity/IdentityScreen";
 import { IdentityRoute, isIdentityRoute, safeReturnTo } from "./identity/IdentityRoutes";
 import { signOut as endSession } from "./identity/sign-out";
-import { useInvitations } from "./identity/useInvitations";
+import { useOrganizationAdmin } from "./identity/useOrganizationAdmin";
 import { ServerScreen } from "./components/ServerScreen";
 import { getServerOrigin } from "./server-url";
 import { isNativeClient } from "./native-client";
@@ -600,7 +599,7 @@ export function Workspace({
   const canBuild = buildView === "shared";
   const equalTeam = data.publicEconomy.funds.find((fund) => fund.id === "workspace")!.mode === "equal";
   const canManageMembers = hasMemberPermission(currentUser, "manage_members");
-  const invitations = useInvitations(organizationId, canManageMembers, data.corporateIdentity);
+  const organizationAdmin = useOrganizationAdmin(organizationId, canManageMembers, data.corporateIdentity);
   const floor = data.floors.find((item) => item.id === floorId) ?? data.floors[0]!;
   const savedLayout = data.layouts.find((item) => item.floorId === floor.id) ?? data.layouts[0]!;
   const preview = reviewingProject ?? projectDraft;
@@ -1794,18 +1793,6 @@ export function Workspace({
       setFloorId(activeFloorIdRef.current);
     }
     setFocusTarget({ userId, requestId: requestId() });
-  };
-
-  const updateMemberAccess = async (
-    memberId: string,
-    role: Exclude<MemberRole, "owner">,
-  ) => {
-    try {
-      const member = await changeMemberAccess(data.team.id, memberId, role);
-      setData((current) => ({ ...current, members: current.members.map((item) => item.id === member.id ? member : item) }));
-    } catch (reason) {
-      throw reason instanceof Error ? reason : new Error("Role could not be changed. Try again.");
-    }
   };
 
   const saveRegistrationSettings = async (settings: RegistrationSettings) => {
@@ -3054,11 +3041,11 @@ export function Workspace({
           onMessage={messageMember}
           onCall={callMember}
           onLocate={locateMember}
-          {...(invitations.available && currentUser.role === "owner" ? { onInvite: () => setPeopleInviteOpen(true) } : {})}
+          {...(organizationAdmin.available && currentUser.role === "owner" ? { onInvite: () => setPeopleInviteOpen(true) } : {})}
         />
       )}
-      {activePanel === "people" && peopleInviteOpen && <InviteMemberDialog onInvite={invitations.invite} onClose={() => setPeopleInviteOpen(false)} />}
-      {invitations.dialog}
+      {activePanel === "people" && peopleInviteOpen && <InviteMemberDialog onInvite={organizationAdmin.invite} onClose={() => setPeopleInviteOpen(false)} />}
+      {organizationAdmin.dialog}
       {activePanel === "chat" && (
         <ChatPanel
           conversations={visibleConversations}
@@ -3076,8 +3063,8 @@ export function Workspace({
         <MeetingsPanel meetings={visibleMeetings} rooms={allRooms} members={data.members} openingMeetingId={openingMeeting?.meetingId} onJoin={(meeting) => openMeeting(meeting, "full")} onClose={() => setActivePanel(null)} />
       )}
       {activePanel === "admin" && canManageMembers && <DeferredContent onClose={() => openPanel(null)}>
-        <ServerAdminDialog members={data.members} currentUser={currentUser} invitations={invitations}
-          corporateIdentity={data.corporateIdentity} onAccessChange={updateMemberAccess}
+        <ServerAdminDialog members={data.members} currentUser={currentUser} organization={organizationAdmin}
+          corporateIdentity={data.corporateIdentity}
           onRegistrationSettingsSave={saveRegistrationSettings} onCorporateIdentitySave={saveCorporateIdentity}
           onCorporateLogoUpload={updateCorporateLogo} onCorporateLogoRemove={removeCorporateIdentityLogo} onClose={() => openPanel(null)} />
       </DeferredContent>}

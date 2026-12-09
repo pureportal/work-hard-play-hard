@@ -65,7 +65,7 @@ An empty installation has no accounts and no default credentials. The server pri
 docker compose logs server | grep "setup token"
 ```
 
-Open [http://localhost:8080](http://localhost:8080) and enter the token to create the owner account. A new token is printed on each start until the owner exists. Later accounts join through invitations, registration settings, or the instance sign-in connection an owner can configure under **Server settings → Sign-in**.
+Open [http://localhost:8080](http://localhost:8080) and enter the token to create the owner account. A new token is printed on each start until the owner exists. Later accounts join through invitations, registration settings, or the instance sign-in connection an owner can configure under **Server settings → Sign-in**; that provider may run on your local network if it uses HTTPS. Without SMTP, creating an invitation gives you a link to share.
 
 To run the optional public landing page as well, enable its Compose profile:
 

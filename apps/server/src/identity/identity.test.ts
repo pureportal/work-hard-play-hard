@@ -153,6 +153,32 @@ describe("invitations", () => {
     );
     expect(rows).toEqual([{ role: "admin" }]);
   });
+  it("creates the invited account from the shared link while registration is closed", async () => {
+    const context = await start(true);
+    context.store.updateRegistrationSettings({ enabled: false, invitationRequired: true, whitelistedDomains: [], defaultRole: "member" });
+    const owner = await signInWithPasskey(context.app, await context.signIn("maya"));
+    const { organizationId } = (await context.app.inject({ url: "/v1/session", headers: { cookie: owner } })).json();
+    const invitation = await context.app.inject({
+      method: "POST",
+      url: `/auth/organizations/${organizationId}/invitations`,
+      headers: authHeaders(owner),
+      payload: { email: "guest@example.com", role: "guest" },
+    });
+    expect(invitation.statusCode).toBe(201);
+    const token = new URLSearchParams(new URL(invitation.json().link as string).hash.slice(1)).get("token");
+
+    const registered = await context.app.inject({
+      method: "POST",
+      url: "/auth/invitations/register",
+      headers: authHeaders(),
+      payload: { token, displayName: "Gabi", password: "a long invited passphrase" },
+    });
+    expect(registered.statusCode).toBe(200);
+    const cookie = registered.cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+    const bootstrap = await context.app.inject({ url: "/v1/bootstrap", headers: { cookie } });
+    expect(bootstrap.statusCode).toBe(200);
+    expect(bootstrap.json().members).toContainEqual(expect.objectContaining({ email: "guest@example.com", name: "Gabi", role: "guest" }));
+  });
 });
 
 describe("native app authorization", () => {

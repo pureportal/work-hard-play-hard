@@ -28,7 +28,6 @@ import {
   clientCommandSchema,
   corporateIdentityBodySchema,
   directConversationBodySchema,
-  memberAccessBodySchema,
   registrationSettingsBodySchema,
 } from "./protocol.js";
 import { createInitialData } from "./initial-data.js";
@@ -287,7 +286,7 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
   });
   app.get("/v1/version", async () => ({ version: serverPackage.version, protocol: 13 }));
 
-  await registerIdentityRoutes(app, { identity, viewers, store, publicOrigin, revokeAppAccess });
+  await registerIdentityRoutes(app, { identity, viewers, membership, store, publicOrigin, revokeAppAccess });
   registerSignInConnectionRoutes(app, { identity, viewers, pool: options.identity.pool, publicOrigin });
 
   app.get("/v1/session", async (request): Promise<SessionState> => {
@@ -581,7 +580,7 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
       .send(source);
   });
 
-  app.patch("/v1/teams/:teamId/members/:memberId", async (request, reply) => {
+  app.get<{ Params: { memberId: string } }>("/v1/admin/members/:memberId/account", async (request, reply) => {
     const user = await authenticatedUser(request);
     if (!user) {
       return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
@@ -589,29 +588,11 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     if (!store.canManageMembers(user.id)) {
       return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change member access." });
     }
-    const params = request.params as { teamId: string; memberId: string };
-    if (!store.hasTeam(params.teamId)) {
-      return reply.code(404).send({ code: "TEAM_NOT_FOUND", message: "Team not found." });
-    }
-    const parsed = memberAccessBodySchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ code: "MEMBER_ACCESS_INVALID", message: "Choose valid access." });
-    }
-    if (!store.getMember(params.memberId)) {
+    const userId = await membership.userId(request.params.memberId);
+    if (!userId) {
       return reply.code(404).send({ code: "USER_NOT_FOUND", message: "Person not found." });
     }
-    if (!store.canChangeMemberAccess(user.id, params.memberId, parsed.data.role)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change this person's access." });
-    }
-    try {
-      const member = store.updateMemberAccess(params.memberId, parsed.data.role);
-      await membership.changeRole(params.memberId, parsed.data.role);
-      runtime.publishMemberAccess(member);
-      return member;
-    } catch (error) {
-      const code = error instanceof Error ? error.message : "MEMBER_UPDATE_FAILED";
-      return reply.code(code === "USER_NOT_FOUND" ? 404 : 409).send({ code, message: "Access could not be changed." });
-    }
+    return { userId };
   });
 
   app.get("/v1/realtime", {

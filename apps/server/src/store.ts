@@ -332,10 +332,6 @@ export class WorkspaceStore {
     return limit === null || this.data.members.length < limit;
   }
 
-  hasTeam(teamId: string): boolean {
-    return this.data.team.id === teamId;
-  }
-
   canManageGlobalSettings(userId: string): boolean {
     return this.canManageMembers(userId);
   }

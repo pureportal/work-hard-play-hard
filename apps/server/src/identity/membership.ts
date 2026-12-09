@@ -39,7 +39,7 @@ export class Membership {
   }
 
   async memberId(userId: string): Promise<string | null> {
-    const { rows } = await this.pool.query<{ member_id: string }>("select member_id from member_accounts where user_id = $1", [userId]);
+    const { rows } = await this.pool.query<{ member_id: string }>("select member_id from member_accounts where user_id::text = $1", [userId]);
     return rows[0]?.member_id ?? null;
   }
 
@@ -51,12 +51,9 @@ export class Membership {
     );
   }
 
-  async changeRole(memberId: string, role: MemberRole): Promise<void> {
-    await this.pool.query(
-      `update organization_members set role = $2
-       where organization_id = ${INSTANCE_ORGANIZATION} and user_id = (select user_id from member_accounts where member_id = $1)`,
-      [memberId, role],
-    );
+  async userId(memberId: string): Promise<string | null> {
+    const { rows } = await this.pool.query<{ user_id: string }>("select user_id::text from member_accounts where member_id = $1", [memberId]);
+    return rows[0]?.user_id ?? null;
   }
 
   async hasOpenInvitation(email: string): Promise<boolean> {

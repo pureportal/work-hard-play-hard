@@ -1,14 +1,16 @@
 import { AuthError, createAuthClient, StepUpDialog, type Methods, type OrganizationInvitation } from "@pureportal/auth-react";
 import type { CorporateIdentity, MemberRole } from "@workhard/shared";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { fetchMemberAccount } from "../api";
 import { isNativeClient } from "../native-client";
 import { AuthTheme } from "./AuthTheme";
 
 const MESSAGES: Record<string, string> = {
   mfa_enrolment_required: "Add a passkey under Security first.",
   member_limit_reached: "The member limit for your plan is reached.",
-  forbidden: "You cannot invite people with this role.",
+  forbidden: "You cannot assign this role.",
   invalid_email: "Enter a valid email address.",
+  last_admin: "Keep at least one administrator.",
 };
 
 interface PendingStepUp {
@@ -16,15 +18,16 @@ interface PendingStepUp {
   finish: (verified: boolean) => void;
 }
 
-export interface Invitations {
+export interface OrganizationAdmin {
   available: boolean;
   invitations: OrganizationInvitation[];
-  invite: (email: string, role: Exclude<MemberRole, "owner">) => Promise<void>;
+  invite: (email: string, role: Exclude<MemberRole, "owner">) => Promise<string | null>;
   revoke: (id: string) => Promise<void>;
+  changeRole: (memberId: string, role: Exclude<MemberRole, "owner">) => Promise<void>;
   dialog: ReactNode;
 }
 
-export function useInvitations(organizationId: string | null, canManage: boolean, identity: CorporateIdentity): Invitations {
+export function useOrganizationAdmin(organizationId: string | null, canManage: boolean, identity: CorporateIdentity): OrganizationAdmin {
   const client = useMemo(() => createAuthClient(), []);
   const available = Boolean(organizationId) && canManage && !isNativeClient();
   const [invitations, setInvitations] = useState<OrganizationInvitation[]>([]);
@@ -36,7 +39,7 @@ export function useInvitations(organizationId: string | null, canManage: boolean
     } catch (reason) {
       if (!(reason instanceof AuthError)) throw reason;
       if (reason.body.error !== "step_up_required") {
-        throw new Error(MESSAGES[reason.body.error] ?? "Invitation could not be saved. Try again.");
+        throw new Error(MESSAGES[reason.body.error] ?? "Changes could not be saved. Try again.");
       }
       const verified = await new Promise<boolean>((finish) => setStepUp({ methods: (reason.body as { methods: Methods }).methods, finish }));
       setStepUp(undefined);
@@ -57,9 +60,10 @@ export function useInvitations(organizationId: string | null, canManage: boolean
   }, [available, client, organizationId]);
 
   const invite = useCallback(async (email: string, role: Exclude<MemberRole, "owner">) => {
-    if (!organizationId) return;
-    await confirmed(() => client.invite(organizationId, email, role));
+    if (!organizationId) return null;
+    const created = await confirmed(() => client.invite(organizationId, email, role));
     setInvitations(await client.invitations(organizationId));
+    return created.link ?? null;
   }, [client, confirmed, organizationId]);
 
   const revoke = useCallback(async (id: string) => {
@@ -68,9 +72,15 @@ export function useInvitations(organizationId: string | null, canManage: boolean
     setInvitations((current) => current.filter((invitation) => invitation.id !== id));
   }, [client, confirmed, organizationId]);
 
+  const changeRole = useCallback(async (memberId: string, role: Exclude<MemberRole, "owner">) => {
+    if (!organizationId) return;
+    const { userId } = await fetchMemberAccount(memberId);
+    await confirmed(() => client.changeMemberRole(organizationId, userId, role));
+  }, [client, confirmed, organizationId]);
+
   const dialog = stepUp && <AuthTheme identity={identity}>
     <StepUpDialog methods={stepUp.methods} onVerified={() => stepUp.finish(true)} onCancel={() => stepUp.finish(false)} />
   </AuthTheme>;
 
-  return { available, invitations, invite, revoke, dialog };
+  return { available, invitations, invite, revoke, changeRole, dialog };
 }

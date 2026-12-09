@@ -256,10 +256,6 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("chess.draw_respond"), requestId, matchId: chessMatchId, accept: z.boolean() }).strict(),
 ]);
 
-export const memberAccessBodySchema = z.object({
-  role: z.enum(["admin", "member", "guest"]),
-}).strict();
-
 const emailDomainSchema = z.string().max(253)
   .transform(normalizeEmailDomain)
   .refine(isValidEmailDomain);

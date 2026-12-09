@@ -8,7 +8,6 @@ import type {
   CorporateIdentity,
   CorporateIdentitySettings,
   Member,
-  MemberRole,
   RegistrationSettings,
   SessionState,
   SignInConnection,
@@ -161,20 +160,11 @@ export async function playSpotifySong(targetUserId: string, trackId: string): Pr
   }, SPOTIFY_REQUEST_TIMEOUT_MS));
 }
 
-export async function changeMemberAccess(
-  teamId: string,
-  memberId: string,
-  role: Exclude<MemberRole, "owner">,
-): Promise<Member> {
-  const response = await fetchWithTimeout(
-    `/v1/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(memberId)}`,
-    {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ role }),
-    },
+export async function fetchMemberAccount(memberId: string): Promise<{ userId: string }> {
+  return readResponse<{ userId: string }>(
+    await fetchWithTimeout(`/v1/admin/members/${encodeURIComponent(memberId)}/account`, { cache: "no-store" }),
+    "Role could not be changed. Try again.",
   );
-  return readResponse<Member>(response, "Access could not be changed.");
 }
 
 export async function fetchSignInConnection(): Promise<SignInConnection | null> {

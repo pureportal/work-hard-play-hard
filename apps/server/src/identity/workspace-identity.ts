@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import type { WorkspaceStore } from "../store.js";
 import type { WorldRuntime } from "../world/world-runtime.js";
 import { createIdentity, type Identity } from "./identity.js";
-import { Membership, OWNER_ROLE } from "./membership.js";
+import { Membership, MEMBER_ROLES, OWNER_ROLE } from "./membership.js";
 import { Viewers } from "./viewers.js";
 
 const BROWSER_ONLY_REASONS = new Set(["user", "sign_out"]);
@@ -47,6 +47,14 @@ export function createWorkspaceIdentity(options: WorkspaceIdentityOptions): Work
     runtime.publishWorkspaceAccess();
   };
 
+  const changeMemberRole = async (userId: string, role: string) => {
+    const memberId = await membership.memberId(userId);
+    if (!memberId || !store.getMember(memberId) || role === OWNER_ROLE || !MEMBER_ROLES.has(role)) return;
+    const member = store.updateMemberAccess(memberId, role as Exclude<MemberRole, "owner">);
+    await persist();
+    runtime.publishMemberAccess(member);
+  };
+
   const notifySessionsRevoked = async (userId: string) => {
     const memberId = await membership.memberId(userId);
     if (memberId) options.onSessionsRevoked(memberId);
@@ -87,8 +95,12 @@ export function createWorkspaceIdentity(options: WorkspaceIdentityOptions): Work
       },
       async sessionsRevoked({ userId, reason }) {
         if (!BROWSER_ONLY_REASONS.has(reason)) await identity.oauth.revokeUser(userId);
-        if (reason === "organization_removed") await removeMember(userId);
         await notifySessionsRevoked(userId);
+      },
+      async memberChanged({ userId, role }) {
+        if (role) return changeMemberRole(userId, role);
+        await revokeAppAccess(userId);
+        await removeMember(userId);
       },
     },
   });

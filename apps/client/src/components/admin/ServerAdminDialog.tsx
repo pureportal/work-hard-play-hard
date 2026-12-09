@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import type { CorporateIdentity, CorporateIdentitySettings, Member, MemberRole, RegistrationSettings } from "@workhard/shared";
-import type { Invitations } from "../../identity/useInvitations";
+import type { CorporateIdentity, CorporateIdentitySettings, Member, RegistrationSettings } from "@workhard/shared";
+import type { OrganizationAdmin } from "../../identity/useOrganizationAdmin";
 import { isNativeClient } from "../../native-client";
 import { WorkspaceDialog } from "../WorkspaceDialog";
 import { DialogTabs } from "../DialogTabs";
@@ -18,9 +18,8 @@ import "../../server-admin.css";
 type AdminTab = "members" | "registration" | "sign-in" | "approvals" | "branding" | "spotify" | "github" | "plan";
 
 export interface ServerAdminDialogProps {
-  members: Member[]; currentUser: Member; invitations: Invitations;
+  members: Member[]; currentUser: Member; organization: OrganizationAdmin;
   corporateIdentity: CorporateIdentity;
-  onAccessChange: (id: string, role: Exclude<MemberRole, "owner">) => Promise<void>;
   onRegistrationSettingsSave: (settings: RegistrationSettings) => Promise<void>;
   onCorporateIdentitySave: (settings: CorporateIdentitySettings) => Promise<void>;
   onCorporateLogoUpload: (file: File) => Promise<void>; onCorporateLogoRemove: () => Promise<void>; onClose: () => void;

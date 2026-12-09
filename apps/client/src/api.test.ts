@@ -1,6 +1,5 @@
-import { DEFAULT_CHARACTER_APPEARANCE } from "@workhard/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, changeMemberAccess, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updateRegistrationSettings, uploadCorporateLogo } from "./api";
+import { ApiError, fetchMemberAccount, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updateRegistrationSettings, uploadCorporateLogo } from "./api";
 
 let online = true;
 
@@ -78,28 +77,15 @@ describe("client requests", () => {
     await expect(fetchSession()).rejects.toThrow("Server returned an invalid response.");
   });
 
-  it("sends the server role when access changes", async () => {
-    const member = {
-      id: "member/one",
-      name: "Member",
-      initials: "ME", character: { ...DEFAULT_CHARACTER_APPEARANCE },
-      email: "member@example.com",
-      title: "",
-      role: "member" as const,
-      permissions: [],
-      color: "#123456",
-      availability: "available" as const,
-      online: false,
-    };
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(member), {
+  it("looks up the account behind a member", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ userId: "account-one" }), {
       status: 200,
       headers: { "content-type": "application/json" },
     }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(changeMemberAccess("team/one", "member/one", "member")).resolves.toEqual(member);
-    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/v1/teams/team%2Fone/members/member%2Fone");
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ role: "member" });
+    await expect(fetchMemberAccount("member/one")).resolves.toEqual({ userId: "account-one" });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/v1/admin/members/member%2Fone/account");
   });
 
   it("replaces registration settings through the administrator endpoint", async () => {

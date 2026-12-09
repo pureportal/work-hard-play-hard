@@ -22,7 +22,7 @@ export interface IdentityOptions {
   theme: Theme;
   mailer: Mailer | null;
   breachCheck: BreachCheck | null;
-  hooks: Required<Pick<AuthHooks, "userCreated" | "ownerCreated" | "userDeleting" | "sessionsRevoked">>;
+  hooks: Required<Pick<AuthHooks, "userCreated" | "ownerCreated" | "userDeleting" | "sessionsRevoked" | "memberChanged">>;
   now?: () => Date;
 }
 
@@ -46,7 +46,7 @@ export function createIdentity(options: IdentityOptions): Identity {
     legalVersions: LEGAL_VERSIONS,
     theme: options.theme,
     actionPagePath: ACTION_PAGE_PATH,
-    federation: { organizations: { roles: [...MEMBER_ROLES], adminRoles: [...ADMIN_ROLES], ownerRoles: [OWNER_ROLE] } },
+    federation: { privateNetwork: true, organizations: { roles: [...MEMBER_ROLES], adminRoles: [...ADMIN_ROLES], ownerRoles: [OWNER_ROLE] } },
     hooks: options.hooks,
     ...(options.now ? { now: options.now } : {}),
   });

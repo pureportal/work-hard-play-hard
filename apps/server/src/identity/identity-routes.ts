@@ -4,35 +4,55 @@ import { z } from "zod";
 import type { WorkspaceStore } from "../store.js";
 import { clientInfo, sendFetchResponse, toFetchRequest } from "./fetch-bridge.js";
 import type { Identity } from "./identity.js";
-import type { Viewers } from "./viewers.js";
+import type { Membership } from "./membership.js";
+import type { Viewer, Viewers } from "./viewers.js";
 
 const INVITATION_PATH = /^\/auth\/organizations\/[^/]+\/invitations\/?$/;
+const MEMBER_PATH = /^\/auth\/organizations\/[^/]+\/members\/([^/]+)\/?$/;
 const PASSWORD_PATH = /^\/auth\/password\/?$/;
-const invitationSchema = z.object({ role: z.enum(["admin", "member", "guest"]) });
+const roleSchema = z.object({ role: z.enum(["admin", "member", "guest"]) });
 
 interface IdentityRouteOptions {
   identity: Identity;
   viewers: Viewers;
+  membership: Membership;
   store: WorkspaceStore;
   publicOrigin: string;
   revokeAppAccess: (userId: string) => Promise<void>;
 }
 
 export async function registerIdentityRoutes(app: FastifyInstance, options: IdentityRouteOptions): Promise<void> {
-  const { identity, viewers, store, publicOrigin, revokeAppAccess } = options;
+  const { identity, viewers, membership, store, publicOrigin, revokeAppAccess } = options;
+
+  const requestedRole = async (request: FastifyRequest): Promise<{ viewer: Viewer; role: Exclude<MemberRole, "owner"> } | null> => {
+    const viewer = await viewers.viewer(request);
+    const parsed = roleSchema.safeParse(parseJson(request.body));
+    return viewer && parsed.success ? { viewer, role: parsed.data.role } : null;
+  };
 
   const rejectInvitation = async (request: FastifyRequest): Promise<string | null> => {
-    if (request.method !== "POST" || !INVITATION_PATH.test(request.url.split("?")[0]!)) return null;
-    const viewer = await viewers.viewer(request);
-    const parsed = invitationSchema.safeParse(parseJson(request.body));
-    if (!viewer || !parsed.success || !store.canInviteWithRole(viewer.user.id, parsed.data.role as Exclude<MemberRole, "owner">)) return "forbidden";
+    const requested = await requestedRole(request);
+    if (!requested || !store.canInviteWithRole(requested.viewer.user.id, requested.role)) return "forbidden";
     return store.canAddMember() ? null : "member_limit_reached";
   };
 
+  const rejectRoleChange = async (request: FastifyRequest, userId: string): Promise<string | null> => {
+    const requested = await requestedRole(request);
+    const memberId = await membership.memberId(userId);
+    return requested && memberId && store.canChangeMemberAccess(requested.viewer.user.id, memberId, requested.role) ? null : "forbidden";
+  };
+
+  const rejectMembershipChange = async (request: FastifyRequest, path: string): Promise<string | null> => {
+    if (request.method === "POST" && INVITATION_PATH.test(path)) return rejectInvitation(request);
+    const member = request.method === "PATCH" ? MEMBER_PATH.exec(path) : null;
+    return member ? rejectRoleChange(request, member[1]!) : null;
+  };
+
   const handleAuth = async (request: FastifyRequest, reply: FastifyReply) => {
-    const rejection = await rejectInvitation(request);
+    const path = request.url.split("?")[0]!;
+    const rejection = await rejectMembershipChange(request, path);
     if (rejection) return reply.code(403).header("cache-control", "no-store").send({ error: rejection });
-    const changesPassword = request.method !== "GET" && PASSWORD_PATH.test(request.url.split("?")[0]!);
+    const changesPassword = request.method !== "GET" && PASSWORD_PATH.test(path);
     const passwordOwner = changesPassword ? await viewers.principal(request) : null;
     const response = await identity.auth.handle(toFetchRequest(request, publicOrigin), clientInfo(request));
     if (passwordOwner && response?.ok) await revokeAppAccess(passwordOwner.account.id);

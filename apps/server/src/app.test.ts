@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestApplication } from "./testing/application.js";
-import { authHeaders } from "./testing/identity.js";
+import { authHeaders, signInWithPasskey } from "./testing/identity.js";
 import { MemoryDatabase } from "./persistence/memory-database.js";
 
 const applications: Awaited<ReturnType<typeof createTestApplication>>[] = [];
@@ -22,6 +22,19 @@ async function loginCookie(
   username = "maya",
 ): Promise<string> {
   return context.signIn(username);
+}
+
+function memberRoleChanger(context: Awaited<ReturnType<typeof createTestApplication>>) {
+  return async (cookie: string, memberId: string, role: string) => {
+    const organizationId = (await context.app.inject({ url: "/v1/session", headers: { cookie } })).json().organizationId as string;
+    const userId = await context.identity.membership.userId(memberId);
+    return context.app.inject({
+      method: "PATCH",
+      url: `/auth/organizations/${organizationId}/members/${userId}`,
+      headers: authHeaders(cookie),
+      payload: { role },
+    });
+  };
 }
 
 async function organizationRole(context: Awaited<ReturnType<typeof createTestApplication>>, memberId: string): Promise<string | undefined> {
@@ -319,64 +332,26 @@ describe("application API", () => {
     expect(response.statusCode).toBe(415);
   });
 
-  it("does not mutate the workspace through a different team path", async () => {
-    const context = await application();
-    const cookie = await loginCookie(context);
-    const response = await context.app.inject({
-      method: "PATCH",
-      url: "/v1/teams/team-other/members/user-jonas",
-      headers: { cookie },
-      payload: { role: "guest" },
-    });
-
-    expect(response.statusCode).toBe(404);
-    expect(response.json()).toMatchObject({ code: "TEAM_NOT_FOUND" });
-    expect(context.store.getMember("user-jonas")?.role).toBe("member");
-  });
-
   it("lets owners and admins manage server roles within their authority", async () => {
     const context = await application();
-    const ownerCookie = await loginCookie(context);
-    const adminCookie = await loginCookie(context, "leo");
-    const ownerGrant = await context.app.inject({
-      method: "PATCH",
-      url: "/v1/teams/team/members/user-jonas",
-      headers: { cookie: ownerCookie },
-      payload: { role: "member" },
-    });
-    const adminGrant = await context.app.inject({
-      method: "PATCH",
-      url: "/v1/teams/team/members/user-priya",
-      headers: { cookie: adminCookie },
-      payload: { role: "member" },
-    });
-    const adminPromotion = await context.app.inject({
-      method: "PATCH",
-      url: "/v1/teams/team/members/user-priya",
-      headers: { cookie: adminCookie },
-      payload: { role: "admin" },
-    });
-    const invalidGuestPermission = await context.app.inject({
-      method: "PATCH",
-      url: "/v1/teams/team/members/user-priya",
-      headers: { cookie: ownerCookie },
-      payload: { role: "guest", permissions: ["build"] },
-    });
+    const owner = await signInWithPasskey(context.app, await loginCookie(context));
+    const admin = await signInWithPasskey(context.app, await loginCookie(context, "leo"));
+    const changeRole = memberRoleChanger(context);
+    const accountLookup = await context.app.inject({ url: "/v1/admin/members/user-jonas/account", headers: { cookie: admin } });
 
-    expect(ownerGrant.statusCode).toBe(200);
-    expect(ownerGrant.json()).toMatchObject({ role: "member", permissions: [] });
-    expect(adminGrant.statusCode).toBe(200);
-    expect(adminGrant.json()).toMatchObject({ role: "member", permissions: [] });
-    expect(adminPromotion.statusCode).toBe(403);
-    expect(invalidGuestPermission.statusCode).toBe(400);
-    expect(context.store.canInspectRoomAccess("user-jonas")).toBe(false);
+    expect(accountLookup.json()).toEqual({ userId: await context.identity.membership.userId("user-jonas") });
+    expect((await changeRole(owner, "user-jonas", "member")).statusCode).toBe(204);
+    expect((await changeRole(admin, "user-priya", "member")).statusCode).toBe(204);
+    expect((await changeRole(admin, "user-priya", "admin")).statusCode).toBe(403);
+    expect((await changeRole(owner, "user-priya", "owner")).statusCode).toBe(403);
+    expect(context.store.getMember("user-priya")).toMatchObject({ role: "member", permissions: [] });
     expect(context.store.canManageMembers("user-jonas")).toBe(false);
     expect(await organizationRole(context, "user-priya")).toBe("member");
   });
 
   it("restricts administrator assignment to the owner", async () => {
     const context = await application();
-    const ownerCookie = await loginCookie(context);
+    const owner = await signInWithPasskey(context.app, await loginCookie(context));
     const adminCookie = await loginCookie(context, "leo");
     const { organizationId } = (await context.app.inject({ url: "/v1/session", headers: { cookie: adminCookie } })).json();
     const adminInvite = await context.app.inject({
@@ -385,26 +360,12 @@ describe("application API", () => {
       headers: authHeaders(adminCookie),
       payload: { email: "another-admin@example.com", role: "admin" },
     });
-    const ownerPromotion = await context.app.inject({
-      method: "PATCH",
-      url: "/v1/teams/team/members/user-jonas",
-      headers: { cookie: ownerCookie },
-      payload: { role: "admin" },
-    });
-    const ownerDemotion = await context.app.inject({
-      method: "PATCH",
-      url: "/v1/teams/team/members/user-maya",
-      headers: { cookie: ownerCookie },
-      payload: { role: "member" },
-    });
+    const changeRole = memberRoleChanger(context);
 
     expect(adminInvite.statusCode).toBe(403);
-    expect(ownerPromotion.statusCode).toBe(200);
-    expect(ownerPromotion.json()).toMatchObject({
-      role: "admin",
-      permissions: ["manage_members"],
-    });
-    expect(ownerDemotion.statusCode).toBe(403);
+    expect((await changeRole(owner, "user-jonas", "admin")).statusCode).toBe(204);
+    expect(context.store.getMember("user-jonas")).toMatchObject({ role: "admin", permissions: ["manage_members"] });
+    expect((await changeRole(owner, "user-maya", "member")).statusCode).toBe(403);
     expect(context.store.getMember("user-maya")?.role).toBe("owner");
     expect(await organizationRole(context, "user-jonas")).toBe("admin");
   });
@@ -412,13 +373,9 @@ describe("application API", () => {
   it("rejects access changes from ordinary members", async () => {
     const context = await application();
     const cookie = await loginCookie(context, "jonas");
-    const response = await context.app.inject({
-      method: "PATCH",
-      url: "/v1/teams/team/members/user-leo",
-      headers: { cookie },
-      payload: { role: "member" },
-    });
+    const accountLookup = await context.app.inject({ url: "/v1/admin/members/user-leo/account", headers: { cookie } });
 
-    expect(response.statusCode).toBe(403);
+    expect(accountLookup.statusCode).toBe(403);
+    expect((await memberRoleChanger(context)(cookie, "user-leo", "member")).statusCode).toBe(403);
   });
 });
