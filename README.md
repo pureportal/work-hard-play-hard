@@ -67,6 +67,12 @@ docker compose logs server | grep "setup token"
 
 Open [http://localhost:8080](http://localhost:8080) and enter the token to create the owner account. A new token is printed on each start until the owner exists. Later accounts join through invitations, registration settings, or the instance sign-in connection an owner can configure under **Server settings → Sign-in**; that provider may run on your local network if it uses HTTPS. Without SMTP, creating an invitation gives you a link to share.
 
+If an account loses every way to sign in, print a one-time sign-in link for it, valid for 24 hours:
+
+```bash
+docker compose exec server node dist/recover-account.js owner@example.com
+```
+
 To run the optional public landing page as well, enable its Compose profile:
 
 ```bash
@@ -108,7 +114,6 @@ The copied [`.env.example`](.env.example) contains the normal deployment setting
 | `AUTH_SECRET` | Secret for sessions and tokens, at least 32 random bytes. Compose requires this value. |
 | `AUTH_SECRET_PREVIOUS` | Previous `AUTH_SECRET` while rotating it, so existing sessions stay valid. |
 | `PASSWORD_BREACH_CHECK` | Reject passwords found in known breaches; set to `off` on servers without internet access. Defaults to `on`. |
-| `RECOVER_ACCOUNT_EMAIL` | Prints a one-time sign-in link for this account to the server log on start, valid for 24 hours. Use it when an account has lost all sign-in methods, then remove it. |
 | `TRUST_PROXY` | Proxy addresses whose forwarded headers are trusted; defaults to `uniquelocal`. |
 | `SMTP_HOST` | SMTP server hostname. Setting this with `SMTP_FROM` enables email delivery. |
 | `SMTP_PORT` | SMTP server port; defaults to `587`, or `465` when `SMTP_SECURE=true` and the port is empty. |

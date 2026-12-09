@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createFirstOwner, createTestApplication } from "../testing/application.js";
+import { issueRecoveryLink } from "./recovery-link.js";
 import { authHeaders, signInWithPasskey, TEST_ORIGIN } from "../testing/identity.js";
 
 type TestApplication = Awaited<ReturnType<typeof createTestApplication>>;
@@ -184,7 +185,13 @@ describe("invitations", () => {
 describe("account recovery", () => {
   it("signs an operator-recovered account into the workspace", async () => {
     const context = await start(true);
-    const token = await context.identity.identity.auth.issueRecoveryToken("maya@northstar.studio");
+    const link = await issueRecoveryLink(context.identity.identity.auth, TEST_ORIGIN, "maya@northstar.studio");
+    const { pathname, hash } = new URL(link!);
+    const action = new URLSearchParams(hash.slice(1));
+    expect(pathname).toBe("/sign-in/action");
+    expect(action.get("action")).toBe("recover");
+    const token = action.get("token");
+    expect(await issueRecoveryLink(context.identity.identity.auth, TEST_ORIGIN, "nobody@northstar.studio")).toBeNull();
     const recovered = await context.app.inject({ method: "POST", url: "/auth/setup/recover", headers: authHeaders(), payload: { token } });
     expect(recovered.statusCode).toBe(200);
     const cookie = recovered.cookies.map(({ name, value }) => `${name}=${value}`).join("; ");

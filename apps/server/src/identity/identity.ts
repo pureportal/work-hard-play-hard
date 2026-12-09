@@ -1,6 +1,7 @@
 import { createAuth, pwnedPasswordsCheck, type Auth, type AuthHooks, type BreachCheck, type Mailer, type Theme } from "@pureportal/auth";
 import { createAuthorizationServer, type AuthorizationServer } from "@pureportal/oauth";
 import { createPgOAuthStore } from "@pureportal/oauth/pg";
+import type { CorporateIdentity } from "@workhard/shared";
 import type { Pool } from "pg";
 import { ADMIN_ROLES, MEMBER_ROLES, OWNER_ROLE } from "./membership.js";
 
@@ -22,7 +23,7 @@ export interface IdentityOptions {
   theme: Theme;
   mailer: Mailer | null;
   breachCheck: BreachCheck | null;
-  hooks: Required<Pick<AuthHooks, "userCreated" | "ownerCreated" | "userDeleting" | "sessionsRevoked" | "memberChanged">>;
+  hooks?: AuthHooks;
   now?: () => Date;
 }
 
@@ -47,7 +48,7 @@ export function createIdentity(options: IdentityOptions): Identity {
     theme: options.theme,
     actionPagePath: ACTION_PAGE_PATH,
     federation: { privateNetwork: true, organizations: { roles: [...MEMBER_ROLES], adminRoles: [...ADMIN_ROLES], ownerRoles: [OWNER_ROLE] } },
-    hooks: options.hooks,
+    ...(options.hooks ? { hooks: options.hooks } : {}),
     ...(options.now ? { now: options.now } : {}),
   });
   const oauth = createAuthorizationServer({
@@ -61,6 +62,17 @@ export function createIdentity(options: IdentityOptions): Identity {
     ...(options.now ? { now: options.now } : {}),
   });
   return { auth, oauth };
+}
+
+export function authTheme(corporateIdentity: CorporateIdentity, publicOrigin: string): Theme {
+  return {
+    logoUrl: corporateIdentity.logoUrl ? new URL(corporateIdentity.logoUrl, publicOrigin).toString() : null,
+    accent: corporateIdentity.primaryColor,
+    foreground: "#172033",
+    background: "#ffffff",
+    radius: "8px",
+    fontFamily: "Inter, system-ui, sans-serif",
+  };
 }
 
 export function readBreachCheck(environment: NodeJS.ProcessEnv = process.env): BreachCheck | null {

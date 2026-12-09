@@ -11,6 +11,7 @@ const migrationEntries = Object.fromEntries(
 export default defineConfig({
   entry: {
     index: "src/index.ts",
+    "recover-account": "src/recover-account.ts",
     ...migrationEntries,
   },
   format: ["esm"],

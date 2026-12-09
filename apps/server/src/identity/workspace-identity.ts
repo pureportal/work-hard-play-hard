@@ -1,9 +1,9 @@
 import type { BreachCheck, Mailer } from "@pureportal/auth";
-import type { AuthUser, CorporateIdentity, MemberRole } from "@workhard/shared";
+import type { AuthUser, MemberRole } from "@workhard/shared";
 import type { Pool } from "pg";
 import type { WorkspaceStore } from "../store.js";
 import type { WorldRuntime } from "../world/world-runtime.js";
-import { createIdentity, type Identity } from "./identity.js";
+import { authTheme, createIdentity, type Identity } from "./identity.js";
 import { Membership, MEMBER_ROLES, OWNER_ROLE } from "./membership.js";
 import { Viewers } from "./viewers.js";
 
@@ -15,7 +15,6 @@ export interface IdentitySettings {
   previousSecret?: string | undefined;
   mailer: Mailer | null;
   breachCheck: BreachCheck | null;
-  recoverAccountEmail?: string | undefined;
   now?: () => Date;
 }
 
@@ -125,15 +124,4 @@ export function createWorkspaceIdentity(options: WorkspaceIdentityOptions): Work
   });
 
   return { identity, membership, viewers, revokeAppAccess };
-}
-
-function authTheme(corporateIdentity: CorporateIdentity, publicOrigin: string) {
-  return {
-    logoUrl: corporateIdentity.logoUrl ? new URL(corporateIdentity.logoUrl, publicOrigin).toString() : null,
-    accent: corporateIdentity.primaryColor,
-    foreground: "#172033",
-    background: "#ffffff",
-    radius: "8px",
-    fontFamily: "Inter, system-ui, sans-serif",
-  };
 }
