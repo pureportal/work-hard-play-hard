@@ -13,6 +13,9 @@ const apiProxy = {
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    dedupe: ["react", "react-dom"],
+  },
   server: {
     host: tauriDevHost ?? "127.0.0.1",
     port: 5173,
@@ -53,6 +56,7 @@ export default defineConfig({
       "src/components/admin/ServerAdminDialog.billing.test.tsx",
       "src/billing/billing-source.test.ts",
       "src/identity/IdentityRoutes.test.ts",
+      "src/identity/IdentityRoute.test.tsx",
     ],
   },
 });

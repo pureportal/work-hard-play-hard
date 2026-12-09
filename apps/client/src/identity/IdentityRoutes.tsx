@@ -23,7 +23,7 @@ export function safeReturnTo(): string | null {
   return target.origin === window.location.origin ? `${target.pathname}${target.search}${target.hash}` : null;
 }
 
-export function IdentityRoute({ pathname }: { pathname: string }) {
+export function IdentityRoute({ pathname, navigate }: { pathname: string; navigate: (destination: string) => void }) {
   if (pathname === CONSENT_PATH) return <ConsentPage />;
   return (
     <main className="auth-shell centered">
@@ -31,7 +31,7 @@ export function IdentityRoute({ pathname }: { pathname: string }) {
         <section className="auth-card">
           <span className="auth-brand"><BrandMark identity={DEFAULT_CORPORATE_IDENTITY} size={27} /></span>
           <AuthTheme identity={DEFAULT_CORPORATE_IDENTITY}>
-            <AuthActionPage signInUrl="/" securityUrl={`/?${SECURITY_QUERY}`} legal={LEGAL_LINKS} onSignedIn={() => window.location.assign("/")} onComplete={() => window.location.assign("/")} />
+            <AuthActionPage signInUrl="/" securityUrl={`/?${SECURITY_QUERY}`} legal={LEGAL_LINKS} onSignedIn={navigate} onComplete={() => navigate("/")} />
           </AuthTheme>
         </section>
       </div>

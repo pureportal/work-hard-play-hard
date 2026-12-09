@@ -220,7 +220,7 @@ function clearInitialWorkspacePromise(pending: Promise<InitialWorkspaceState>): 
 
 export function App() {
   const pathname = window.location.pathname;
-  return isIdentityRoute(pathname) ? <IdentityRoute pathname={pathname} /> : <ServerApp />;
+  return isIdentityRoute(pathname) ? <IdentityRoute pathname={pathname} navigate={(destination) => window.location.assign(destination)} /> : <ServerApp />;
 }
 
 function ServerApp() {
