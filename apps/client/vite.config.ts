@@ -57,6 +57,7 @@ export default defineConfig({
       "src/billing/billing-source.test.ts",
       "src/identity/IdentityRoutes.test.ts",
       "src/identity/IdentityRoute.test.tsx",
+      "src/identity/FirstRun.test.tsx",
     ],
   },
 });

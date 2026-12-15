@@ -46,16 +46,11 @@ async function organizationRole(context: Awaited<ReturnType<typeof createTestApp
 }
 
 describe("registration administration", () => {
-  it("lets server administrators manage registration settings", async () => {
+  it("lets server administrators manage the default role", async () => {
     const context = await application();
     const ownerCookie = await loginCookie(context);
     const adminCookie = await loginCookie(context, "leo");
-    const settings = {
-      enabled: true,
-      invitationRequired: true,
-      whitelistedDomains: [" Example.COM "],
-      defaultRole: "guest",
-    };
+    const settings = { defaultRole: "guest" };
 
     const anonymous = await context.app.inject({
       method: "GET",
@@ -82,33 +77,16 @@ describe("registration administration", () => {
       method: "PUT",
       url: "/v1/admin/registration-settings",
       headers: { cookie: ownerCookie },
-      payload: { ...settings, whitelistedDomains: ["example.com", "EXAMPLE.COM"] },
-    });
-    const ownerBootstrap = await context.app.inject({
-      method: "GET",
-      url: "/v1/bootstrap",
-      headers: { cookie: ownerCookie },
-    });
-    const adminBootstrap = await context.app.inject({
-      method: "GET",
-      url: "/v1/bootstrap",
-      headers: { cookie: adminCookie },
+      payload: { ...settings, whitelistedDomains: ["example.com"] },
     });
 
     expect(anonymous.statusCode).toBe(401);
     expect(forbidden.statusCode).toBe(200);
     expect(updated.statusCode).toBe(200);
-    expect(updated.json()).toEqual({
-      enabled: true,
-      invitationRequired: true,
-      whitelistedDomains: ["example.com"],
-      defaultRole: "guest",
-    });
+    expect(updated.json()).toEqual({ defaultRole: "guest" });
     expect(retrieved.json()).toEqual(updated.json());
     expect(retrieved.headers["cache-control"]).toBe("no-store");
     expect(invalid.statusCode).toBe(400);
-    expect(ownerBootstrap.json().registrationSettings).toEqual(updated.json());
-    expect(adminBootstrap.json().registrationSettings).toEqual(updated.json());
   });
 
   it("does not let administrators grant administrator roles through registration defaults", async () => {

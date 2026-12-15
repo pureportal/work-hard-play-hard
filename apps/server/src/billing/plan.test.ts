@@ -8,7 +8,7 @@ type TestApplication = Awaited<ReturnType<typeof createTestApplication>>;
 
 const applications: TestApplication[] = [];
 const identity = { applicationName: "Acme Spaces", primaryColor: "#123abc", secondaryColor: "#f28c28", authenticationLayout: "centered" };
-const registration = { enabled: true, invitationRequired: false, whitelistedDomains: [], defaultRole: "member" };
+const registration = { defaultRole: "member" };
 
 afterEach(async () => {
   await Promise.all(applications.splice(0).map(({ app }) => app.close()));
@@ -84,6 +84,19 @@ describe("Northstar plan", () => {
       expect(response.statusCode, url).toBe(403);
       expect(response.json().code).toBe("UPGRADE_REQUIRED");
     }
+  });
+
+  it("keeps registration closed on Free while other sign-in settings stay editable", async () => {
+    const context = await start({ billing: await createTestBilling({ plan: "free" }) });
+    const cookie = await signIn(context);
+    const save = (payload: Record<string, unknown>) => context.app.inject({ method: "PUT", url: "/auth/settings", headers: authHeaders(cookie), payload });
+
+    const opened = await save({ registration: "open" });
+    expect(opened.statusCode).toBe(403);
+    expect(opened.json().error).toBe("upgrade_required");
+    expect((await save({ registration: "closed", registrationDomains: ["example.com"] })).statusCode).toBe(403);
+    expect((await save({ registration: "closed", registrationDomains: [], methods: { password: true } })).statusCode).toBe(200);
+    expect((await context.identity.identity.auth.settings()).registration).toBe("closed");
   });
 
   it("unlocks members and settings with Pro", async () => {

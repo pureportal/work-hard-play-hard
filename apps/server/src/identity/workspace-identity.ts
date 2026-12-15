@@ -1,5 +1,5 @@
-import type { BreachCheck, Mailer } from "@pureportal/auth";
-import type { AuthUser, MemberRole } from "@workhard/shared";
+import type { BreachCheck } from "@pureportal/auth";
+import { getEmailDomain, type AuthUser, type MemberRole } from "@workhard/shared";
 import type { Pool } from "pg";
 import type { WorkspaceStore } from "../store.js";
 import type { WorldRuntime } from "../world/world-runtime.js";
@@ -13,7 +13,6 @@ export interface IdentitySettings {
   pool: Pool;
   secret: string;
   previousSecret?: string | undefined;
-  mailer: Mailer | null;
   breachCheck: BreachCheck | null;
   now?: () => Date;
 }
@@ -60,6 +59,11 @@ export function createWorkspaceIdentity(options: WorkspaceIdentityOptions): Work
     if (memberId) options.onSessionsRevoked(memberId);
   };
 
+  const registrationAdmits = async (email: string) => {
+    const { registration, registrationDomains } = await identity.auth.settings();
+    return registration === "open" && (registrationDomains.length === 0 || registrationDomains.includes(getEmailDomain(email)));
+  };
+
   const revokeAppAccess = async (userId: string) => {
     await identity.oauth.revokeUser(userId);
     await notifySessionsRevoked(userId);
@@ -72,13 +76,13 @@ export function createWorkspaceIdentity(options: WorkspaceIdentityOptions): Work
     previousSecret: settings.previousSecret,
     appName: corporateIdentity.applicationName,
     theme: authTheme(corporateIdentity, options.publicOrigin),
-    mailer: settings.mailer,
     breachCheck: settings.breachCheck,
     ...(settings.now ? { now: settings.now } : {}),
+    isInstanceAdmin: (user) => membership.isAdmin(user.id),
     hooks: {
       async userCreated(user) {
         if (!user.email || !await membership.organizationId() || await membership.hasOpenInvitation(user.email)) return;
-        const role = await membership.instanceConnectionRole(user.id) ?? store.registrationRole(user.email);
+        const role = await membership.instanceConnectionRole(user.id) ?? (await registrationAdmits(user.email) ? store.getRegistrationSettings().defaultRole : null);
         if (role && store.canAddMember()) await membership.grant(user.id, role);
       },
       async ownerCreated(user) {

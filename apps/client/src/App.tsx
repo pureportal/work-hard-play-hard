@@ -84,13 +84,12 @@ import type {
   PlayerGameStatistics,
   PlayerRoomAccessibility,
   ReactionKind,
-  RegistrationSettings,
   SessionState,
   ServerEvent,
   WorldObject,
   WorldPlayer,
 } from "@workhard/shared";
-import { ApiError, createDirectConversation, fetchBootstrap, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updatePlayerCharacter, updateRegistrationSettings, uploadChatImage, uploadCorporateLogo, uploadWhiteboardImage } from "./api";
+import { ApiError, createDirectConversation, fetchBootstrap, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updatePlayerCharacter, uploadChatImage, uploadCorporateLogo, uploadWhiteboardImage } from "./api";
 import { applyCorporateIdentity } from "./branding";
 import { Avatar } from "./components/Avatar";
 import { GameGuide } from "./components/guide/GameGuide";
@@ -192,7 +191,7 @@ interface InitialWorkspaceState {
   data: BootstrapData | undefined;
 }
 
-type AuthState = "loading" | "signed-out" | "no-access" | "signed-in";
+type AuthState = "loading" | "setup" | "signed-out" | "no-access" | "signed-in";
 
 let initialWorkspacePromise: Promise<InitialWorkspaceState> | undefined;
 
@@ -200,8 +199,9 @@ function restoreInitialWorkspace(): Promise<InitialWorkspaceState> {
   if (!initialWorkspacePromise) {
     const pending = (async () => {
       const session = await fetchSession();
-      if (session.member) preloadWorldCanvas();
-      return { session, data: session.member ? await fetchBootstrap() : undefined };
+      const workspace = session.member && !session.setupRequired;
+      if (workspace) preloadWorldCanvas();
+      return { session, data: workspace ? await fetchBootstrap() : undefined };
     })();
     initialWorkspacePromise = pending;
     void pending.then(
@@ -246,7 +246,6 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
   const [bootstrap, setBootstrap] = useState<BootstrapData>();
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [authState, setAuthState] = useState<AuthState>("loading");
-  const [setupRequired, setSetupRequired] = useState(false);
   const [error, setError] = useState<string>();
   const [restoreVersion, setRestoreVersion] = useState(0);
   const retryTimer = useRef<number | undefined>(undefined);
@@ -303,10 +302,9 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
 
   const applySession = useCallback((session: SessionState, data: BootstrapData | undefined) => {
     setOrganizationId(session.organizationId);
-    setSetupRequired(session.setupRequired);
     setCorporateIdentity(data?.corporateIdentity ?? session.corporateIdentity);
     setBootstrap(data);
-    setAuthState(data ? "signed-in" : session.user ? "no-access" : "signed-out");
+    setAuthState(session.setupRequired ? "setup" : data ? "signed-in" : session.user ? "no-access" : "signed-out");
   }, []);
 
   const loadWorkspace = useCallback(async () => {
@@ -320,7 +318,7 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
     try {
       preloadWorldCanvas();
       const session = await fetchSession();
-      const data = session.member ? await fetchBootstrap() : undefined;
+      const data = session.member && !session.setupRequired ? await fetchBootstrap() : undefined;
       finishRecovery();
       applySession(session, data);
     } catch (reason) {
@@ -401,11 +399,11 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
     setAuthState("signed-out");
   };
 
-  if (authState === "signed-out") {
+  if (authState === "signed-out" || authState === "setup") {
     return (
       <IdentityScreen
         error={error}
-        setupRequired={setupRequired}
+        setupRequired={authState === "setup"}
         corporateIdentity={corporateIdentity}
         onSignedIn={() => void loadWorkspace()}
         onServerChanged={onServerChanged}
@@ -1795,11 +1793,6 @@ export function Workspace({
     setFocusTarget({ userId, requestId: requestId() });
   };
 
-  const saveRegistrationSettings = async (settings: RegistrationSettings) => {
-    const updated = await updateRegistrationSettings(settings);
-    setData((current) => ({ ...current, registrationSettings: updated }));
-  };
-
   const saveCorporateIdentity = async (settings: CorporateIdentitySettings) => {
     const updated = await updateCorporateIdentity(settings);
     setData((current) => ({ ...current, corporateIdentity: updated }));
@@ -3065,7 +3058,7 @@ export function Workspace({
       {activePanel === "admin" && canManageMembers && <DeferredContent onClose={() => openPanel(null)}>
         <ServerAdminDialog members={data.members} currentUser={currentUser} organization={organizationAdmin}
           corporateIdentity={data.corporateIdentity}
-          onRegistrationSettingsSave={saveRegistrationSettings} onCorporateIdentitySave={saveCorporateIdentity}
+          onCorporateIdentitySave={saveCorporateIdentity}
           onCorporateLogoUpload={updateCorporateLogo} onCorporateLogoRemove={removeCorporateIdentityLogo} onClose={() => openPanel(null)} />
       </DeferredContent>}
       {activePanel === "settings" && (

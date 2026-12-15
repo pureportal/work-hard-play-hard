@@ -50,7 +50,7 @@ On Windows PowerShell, copy the settings file with:
 Copy-Item .env.example .env
 ```
 
-Open `.env`, replace `POSTGRES_DB_PASSWORD` and `AUTH_SECRET` (for example with `openssl rand -base64 48`), and set `NORTHSTAR_PUBLIC_URL` to the exact HTTPS origin people will use. The default `http://localhost:8080` is suitable for local use. Set `SMTP_HOST` and `SMTP_FROM` to enable email sign-in, account recovery, and invitation emails.
+Open `.env`, replace `POSTGRES_DB_PASSWORD` and `AUTH_SECRET` (for example with `openssl rand -base64 48`), and set `NORTHSTAR_PUBLIC_URL` to the exact HTTPS origin people will use. The default `http://localhost:8080` is suitable for local use.
 
 Start the application:
 
@@ -59,13 +59,13 @@ docker compose pull
 docker compose up --detach --wait
 ```
 
-An empty installation has no accounts and no default credentials. The server prints a one-time setup token to its log:
+An empty installation has no accounts and no default credentials. The server prints a one-time setup link to its log:
 
 ```bash
-docker compose logs server | grep "setup token"
+docker compose logs server | grep "Create the first owner"
 ```
 
-Open [http://localhost:8080](http://localhost:8080) and enter the token to create the owner account. A new token is printed on each start until the owner exists. Later accounts join through invitations, registration settings, or the instance sign-in connection an owner can configure under **Server settings → Sign-in**; that provider may run on your local network if it uses HTTPS. Without SMTP, creating an invitation gives you a link to share.
+Open the link to create the owner account, then choose who may register, the sign-in methods, and the mail server. A new link is printed on each start until the owner exists. Administrators change these choices later under **Server settings → Sign-in**, where the owner can also add an instance sign-in connection; that provider may run on your local network if it uses HTTPS. Without a mail server, creating an invitation gives you a link to share.
 
 If an account loses every way to sign in, print a one-time sign-in link for it, valid for 24 hours:
 
@@ -115,12 +115,6 @@ The copied [`.env.example`](.env.example) contains the normal deployment setting
 | `AUTH_SECRET_PREVIOUS` | Previous `AUTH_SECRET` while rotating it, so existing sessions stay valid. |
 | `PASSWORD_BREACH_CHECK` | Reject passwords found in known breaches; set to `off` on servers without internet access. Defaults to `on`. |
 | `TRUST_PROXY` | Proxy addresses whose forwarded headers are trusted; defaults to `uniquelocal`. |
-| `SMTP_HOST` | SMTP server hostname. Setting this with `SMTP_FROM` enables email delivery. |
-| `SMTP_PORT` | SMTP server port; defaults to `587`, or `465` when `SMTP_SECURE=true` and the port is empty. |
-| `SMTP_SECURE` | Use TLS from connection start; set to `true` for port `465`. Otherwise STARTTLS is required. |
-| `SMTP_USERNAME` | SMTP username. Set this together with `SMTP_PASSWORD` when authentication is required. |
-| `SMTP_PASSWORD` | SMTP password. |
-| `SMTP_FROM` | Sender address, optionally with a display name, such as `Northstar <office@example.com>`. |
 
 When running the server directly, `HOST` defaults to `127.0.0.1`, `PORT` to `3001`, and `CLIENT_URL` to `http://127.0.0.1:5173`. In production, non-loopback client URLs must use HTTPS.
 

@@ -19,7 +19,6 @@ try {
     ...readAuthSecret(),
     appName: DEFAULT_CORPORATE_IDENTITY.applicationName,
     theme: authTheme(DEFAULT_CORPORATE_IDENTITY, publicOrigin),
-    mailer: null,
     breachCheck: null,
   });
   const link = await issueRecoveryLink(auth, publicOrigin, email);

@@ -23,19 +23,29 @@ export class Membership {
     return this.cachedOrganizationId;
   }
 
-  async account(userId: string): Promise<MemberAccount | null> {
+  async role(userId: string): Promise<MemberRole | null> {
     const { rows } = await this.pool.query<{ role: string }>(
       `select role from organization_members where organization_id = ${INSTANCE_ORGANIZATION} and user_id = $1`,
       [userId],
     );
     const role = rows[0]?.role;
-    if (!role || !MEMBER_ROLES.has(role)) return null;
+    return role && MEMBER_ROLES.has(role) ? role as MemberRole : null;
+  }
+
+  async isAdmin(userId: string): Promise<boolean> {
+    const role = await this.role(userId);
+    return role !== null && (ADMIN_ROLES as readonly string[]).includes(role);
+  }
+
+  async account(userId: string): Promise<MemberAccount | null> {
+    const role = await this.role(userId);
+    if (!role) return null;
     const linked = await this.pool.query<{ member_id: string }>(
       `insert into member_accounts (member_id, user_id) values ($1, $2)
        on conflict (user_id) do update set user_id = excluded.user_id returning member_id`,
       [userId, userId],
     );
-    return { memberId: linked.rows[0]!.member_id, role: role as MemberRole };
+    return { memberId: linked.rows[0]!.member_id, role };
   }
 
   async memberId(userId: string): Promise<string | null> {

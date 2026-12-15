@@ -7,6 +7,12 @@ export class Migration20261208120000 extends Migration {
   override up(): void {
     this.addSql('drop table "auth_sessions", "auth_magic_links", "auth_password_resets", "auth_registration_links";');
     for (const migration of identityMigrations) this.addSql(migration.sql);
+    this.addSql(`insert into auth_settings (registration, registration_domains, passkey, password, email_code, email_link, pureportal)
+      select case when ("registration_settings"->>'enabled')::boolean and not ("registration_settings"->>'invitationRequired')::boolean
+          then 'open' else 'closed' end,
+        array(select jsonb_array_elements_text("registration_settings"->'whitelistedDomains')), true, true, true, true, false
+      from "workspace_settings" limit 1;`);
+    this.addSql(`update "workspace_settings" set "registration_settings" = jsonb_build_object('defaultRole', "registration_settings"->'defaultRole');`);
     this.addSql(MEMBER_ACCOUNTS_SQL);
     this.addSql('alter table "auth_accounts" add column "user_id" uuid;');
     this.addSql(`update "auth_accounts" set "user_id" = case when "id" ~* '${UUID_PATTERN}' then "id"::uuid else uuidv7() end;`);

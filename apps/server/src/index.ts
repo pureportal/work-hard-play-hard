@@ -1,7 +1,6 @@
 import pg from "pg";
 import { createApplication } from "./app.js";
 import { readAuthSecret, readBreachCheck } from "./identity/identity.js";
-import { createSmtpMailer } from "./identity/smtp-mailer.js";
 import { readPostgreSqlConnection } from "./persistence/database-config.js";
 
 const port = Number(process.env.PORT ?? 3001);
@@ -11,7 +10,7 @@ const pool = new pg.Pool(readPostgreSqlConnection());
 const { app } = await createApplication({
   logger: true,
   ...(process.env.TRUST_PROXY ? { trustProxy: process.env.TRUST_PROXY } : {}),
-  identity: { pool, secret, previousSecret, mailer: createSmtpMailer(), breachCheck: readBreachCheck() },
+  identity: { pool, secret, previousSecret, breachCheck: readBreachCheck() },
 });
 
 const close = async (): Promise<void> => {

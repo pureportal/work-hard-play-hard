@@ -100,12 +100,6 @@ const workspace: BootstrapData = {
   economy: createTestEconomy(),
   gameSettings: createTestGameSettings(),
   kidnapping: createTestKidnappingConfiguration(),
-  registrationSettings: {
-    enabled: true,
-    invitationRequired: true,
-    whitelistedDomains: [],
-    defaultRole: "member",
-  },
   meetings: [],
   conversations: [{ id: "team-chat", name: "Team", type: "team", unread: 0 }],
   messages: [],
@@ -118,7 +112,7 @@ beforeEach(() => {
   realtime.send.mockReset();
   realtime.send.mockReturnValue(true);
   apiMocks.updateRegistrationSettings.mockReset();
-  apiMocks.fetchRegistrationSettings.mockResolvedValue(workspace.registrationSettings);
+  apiMocks.fetchRegistrationSettings.mockResolvedValue({ defaultRole: "member" });
   apiMocks.updateRegistrationSettings.mockImplementation(async (settings) => settings);
 });
 
@@ -186,21 +180,16 @@ describe("Workspace kidnapping", () => {
     }));
   });
 
-  it("saves owner registration controls from Settings", async () => {
+  it("saves the default role next to the sign-in settings", async () => {
     render(<Workspace initialData={structuredClone(workspace)} onSignOut={vi.fn()} onSessionExpired={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
 
     fireEvent.click(await screen.findByRole("button", { name: "Server settings" }));
-    fireEvent.click(await screen.findByRole("tab", { name: "Registration" }));
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Allow registrations" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Sign-in" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Default role" }), { target: { value: "guest" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(apiMocks.updateRegistrationSettings).toHaveBeenCalledWith({
-      enabled: false,
-      invitationRequired: true,
-      whitelistedDomains: [],
-      defaultRole: "member",
-    }));
+    await waitFor(() => expect(apiMocks.updateRegistrationSettings).toHaveBeenCalledWith({ defaultRole: "guest" }));
   });
 
   it.each([

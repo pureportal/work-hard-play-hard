@@ -96,9 +96,6 @@ export interface GongRing {
 export type MemberRole = "owner" | "admin" | "member" | "guest";
 
 export interface RegistrationSettings {
-  enabled: boolean;
-  invitationRequired: boolean;
-  whitelistedDomains: string[];
   defaultRole: Exclude<MemberRole, "owner">;
 }
 
@@ -122,14 +119,8 @@ export const DEFAULT_CORPORATE_IDENTITY: CorporateIdentity = {
   authenticationLayout: "split",
 };
 
-const EMAIL_DOMAIN_PATTERN = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
-
 export function normalizeEmailDomain(domain: string): string {
   return domain.normalize("NFC").trim().toLowerCase();
-}
-
-export function isValidEmailDomain(domain: string): boolean {
-  return EMAIL_DOMAIN_PATTERN.test(normalizeEmailDomain(domain));
 }
 
 export function getEmailDomain(email: string): string {
@@ -352,7 +343,6 @@ export interface BootstrapData extends WorkspaceAccessData {
   publicEconomy: import("./public-economy.js").PublicEconomy;
   gameSettings: GameSettings;
   kidnapping: KidnappingConfiguration;
-  registrationSettings?: RegistrationSettings;
 }
 
 export interface WorldPlayer {

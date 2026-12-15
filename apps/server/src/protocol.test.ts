@@ -2,27 +2,10 @@ import { describe, expect, it } from "vitest";
 import { clientCommandSchema, corporateIdentityBodySchema, registrationSettingsBodySchema } from "./protocol.js";
 
 describe("registration settings protocol", () => {
-  it("normalizes valid domains and rejects duplicates and owner defaults", () => {
-    const parsed = registrationSettingsBodySchema.safeParse({
-      enabled: true,
-      invitationRequired: true,
-      whitelistedDomains: [" Example.COM "],
-      defaultRole: "member",
-    });
-
-    expect(parsed.success && parsed.data.whitelistedDomains).toEqual(["example.com"]);
-    expect(registrationSettingsBodySchema.safeParse({
-      enabled: true,
-      invitationRequired: true,
-      whitelistedDomains: ["example.com", "EXAMPLE.COM"],
-      defaultRole: "member",
-    }).success).toBe(false);
-    expect(registrationSettingsBodySchema.safeParse({
-      enabled: true,
-      invitationRequired: true,
-      whitelistedDomains: [],
-      defaultRole: "owner",
-    }).success).toBe(false);
+  it("accepts only the default role and rejects owner defaults", () => {
+    expect(registrationSettingsBodySchema.safeParse({ defaultRole: "member" }).success).toBe(true);
+    expect(registrationSettingsBodySchema.safeParse({ defaultRole: "owner" }).success).toBe(false);
+    expect(registrationSettingsBodySchema.safeParse({ defaultRole: "member", whitelistedDomains: [] }).success).toBe(false);
   });
 });
 

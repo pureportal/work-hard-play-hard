@@ -7,7 +7,7 @@ import serverPackage from "../package.json" with { type: "json" };
 import { characterAppearanceSchema } from "./avatar/character-schema.js";
 import { registerIdentityRoutes } from "./identity/identity-routes.js";
 import { registerSignInConnectionRoutes } from "./identity/sign-in-connection-routes.js";
-import type { Viewer } from "./identity/viewers.js";
+import type { Principal, Viewer } from "./identity/viewers.js";
 import { createWorkspaceIdentity, type IdentitySettings, type WorkspaceIdentity } from "./identity/workspace-identity.js";
 import { RateLimiter } from "./security/rate-limiter.js";
 import {
@@ -286,14 +286,24 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
   });
   app.get("/v1/version", async () => ({ version: serverPackage.version, protocol: 13 }));
 
-  await registerIdentityRoutes(app, { identity, viewers, membership, store, publicOrigin, revokeAppAccess });
+  await registerIdentityRoutes(app, {
+    identity, viewers, membership, store, publicOrigin, revokeAppAccess,
+    registrationPolicies: () => billing.has("registration.policies"),
+  });
   registerSignInConnectionRoutes(app, { identity, viewers, pool: options.identity.pool, publicOrigin });
+
+  const setupRequired = async (principal: Principal | null) => {
+    if (!principal) return !await membership.hasUsers();
+    return principal.credential.kind === "session"
+      && await membership.isAdmin(principal.account.id)
+      && !(await identity.auth.settings()).configured;
+  };
 
   app.get("/v1/session", async (request): Promise<SessionState> => {
     const principal = await viewers.principal(request);
     const viewer = principal && await viewers.member(principal);
     return {
-      setupRequired: !principal && !await membership.hasUsers(),
+      setupRequired: await setupRequired(principal),
       user: principal?.account ?? null,
       member: Boolean(viewer),
       organizationId: await membership.organizationId(),
@@ -748,7 +758,7 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
       void Promise.all([identity.auth.maintain(), identity.oauth.cleanup()]).catch((error: unknown) => app.log.error(error));
     }, IDENTITY_MAINTENANCE_MS);
     const setupToken = await identity.auth.issueSetupToken();
-    if (setupToken) app.log.warn({ setupToken }, `Create the first owner at ${publicOrigin} with this setup token`);
+    if (setupToken) app.log.warn(`Create the first owner at ${publicOrigin}/#token=${setupToken}`);
   });
 
   app.addHook("onClose", async () => {

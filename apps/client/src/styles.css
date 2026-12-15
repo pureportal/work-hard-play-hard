@@ -1701,11 +1701,6 @@ button:disabled {
   font-size: 12px;
 }
 
-.registration-settings {
-  padding-bottom: 28px;
-  border-bottom: 1px solid var(--line);
-}
-
 .corporate-identity-settings {
   padding-bottom: 28px;
   border-bottom: 1px solid var(--line);
@@ -1777,36 +1772,6 @@ button:disabled {
   padding: 4px;
 }
 
-.registration-role,
-.registration-domains {
-  display: grid;
-  gap: 7px;
-  color: var(--muted);
-  min-width: 0;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.registration-role select,
-.registration-domain-input input {
-  width: 100%;
-  min-width: 0;
-  height: 42px;
-  padding: 0 10px;
-  color: var(--ink);
-  font-size: 12px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-}
-
-.registration-domain-input {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 7px;
-}
-
-.registration-domain-input button,
 .settings-save {
   min-height: 42px;
   padding: 0 13px;
@@ -1816,44 +1781,6 @@ button:disabled {
   background: var(--accent);
   border: 0;
   border-radius: 9px;
-}
-
-.registration-domain-list {
-  display: grid;
-  gap: 6px;
-  margin: 3px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.registration-domain-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 34px;
-  padding-left: 10px;
-  color: var(--ink);
-  gap: 8px;
-  font-size: 12px;
-  background: color-mix(in srgb, var(--ink) 6%, var(--panel));
-  border-radius: 8px;
-}
-
-.registration-domain-list button {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  flex: 0 0 auto;
-}
-
-.registration-domain-list li > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .settings-error {
@@ -4340,8 +4267,6 @@ button:disabled {
   .invite-form select,
   .identity-field input:not([type="color"]),
   .identity-field select,
-  .registration-role select,
-  .registration-domain-input input,
   .kidnapping-policy select,
   .message-input {
     font-size: 16px;

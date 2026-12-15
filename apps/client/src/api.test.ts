@@ -88,13 +88,8 @@ describe("client requests", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/v1/admin/members/member%2Fone/account");
   });
 
-  it("replaces registration settings through the administrator endpoint", async () => {
-    const settings = {
-      enabled: true,
-      invitationRequired: false,
-      whitelistedDomains: ["example.com"],
-      defaultRole: "guest" as const,
-    };
+  it("replaces the default role through the administrator endpoint", async () => {
+    const settings = { defaultRole: "guest" as const };
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(settings), {
       status: 200,
       headers: { "content-type": "application/json" },

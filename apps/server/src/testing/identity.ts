@@ -1,5 +1,7 @@
-import { hashPassword, type Mailer } from "@pureportal/auth";
+import { hashPassword } from "@pureportal/auth";
 import { VirtualAuthenticator } from "@pureportal/auth/testing";
+import { solveChallenge, type Challenge } from "altcha-lib";
+import { deriveKey } from "altcha-lib/algorithms/pbkdf2";
 import type { Member } from "@workhard/shared";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import pg from "pg";
@@ -33,8 +35,8 @@ export async function resetTestDatabase(): Promise<string> {
   return database;
 }
 
-export function testIdentitySettings(database: string, mailer: Mailer | null = null): IdentitySettings {
-  return { pool: new pg.Pool({ connectionString: databaseUrl(database), max: 4 }), secret: TEST_SECRET, mailer, breachCheck: null };
+export function testIdentitySettings(database: string): IdentitySettings {
+  return { pool: new pg.Pool({ connectionString: databaseUrl(database), max: 4 }), secret: TEST_SECRET, breachCheck: null };
 }
 
 export async function createTestAccounts(database: string, members: Member[], organizationName: string): Promise<void> {
@@ -66,6 +68,14 @@ export async function signIn(app: FastifyInstance, email: string, password = TES
   const response = await app.inject({ method: "POST", url: "/auth/password/sign-in", headers: authHeaders(), payload: { email, password } });
   if (response.statusCode !== 200) throw new Error(`Sign-in failed: ${response.statusCode} ${response.body}`);
   return cookiesFrom(response, "");
+}
+
+export async function startEmailSignIn(app: FastifyInstance, email: string): Promise<{ challengeId: string; cookie: string }> {
+  const challenge = (await app.inject({ url: "/auth/proof-of-work", headers: authHeaders() })).json() as Challenge;
+  const proofOfWork = { challenge, solution: await solveChallenge({ challenge, deriveKey }) };
+  const response = await app.inject({ method: "POST", url: "/auth/email/start", headers: authHeaders(), payload: { email, proofOfWork } });
+  if (response.statusCode !== 202) throw new Error(`Email start failed: ${response.statusCode} ${response.body}`);
+  return { challengeId: response.json().challengeId, cookie: response.cookies.map(({ name, value }) => `${name}=${value}`).join("; ") };
 }
 
 export async function signInWithPasskey(app: FastifyInstance, cookie: string): Promise<string> {

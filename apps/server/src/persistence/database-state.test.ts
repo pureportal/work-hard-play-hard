@@ -23,12 +23,7 @@ describe("database workspace state", () => {
     ]);
     source.purchaseAsset("user-maya", "chair-office", "database-purchase");
     source.updateGameSettings({ roomAccess: { mode: "open", assignedPersonIds: [] }, roomBuild: { mode: "open", assignedPersonIds: [] } });
-    source.updateRegistrationSettings({
-      enabled: true,
-      invitationRequired: false,
-      whitelistedDomains: ["example.com"],
-      defaultRole: "guest",
-    });
+    source.updateRegistrationSettings({ defaultRole: "guest" });
     source.updateCorporateIdentity({
       applicationName: "Acme Spaces",
       primaryColor: "#123abc",
@@ -56,12 +51,7 @@ describe("database workspace state", () => {
     });
     expect(restored.getPlayerEconomy("user-maya")).toEqual(source.getPlayerEconomy("user-maya"));
     expect(restored.getGameSettings()).toEqual({ roomAccess: { mode: "open", assignedPersonIds: [] }, roomBuild: { mode: "open", assignedPersonIds: [] } });
-    expect(restored.getRegistrationSettings()).toEqual({
-      enabled: true,
-      invitationRequired: false,
-      whitelistedDomains: ["example.com"],
-      defaultRole: "guest",
-    });
+    expect(restored.getRegistrationSettings()).toEqual({ defaultRole: "guest" });
     expect(restored.getCorporateIdentity()).toEqual({
       applicationName: "Acme Spaces",
       primaryColor: "#123abc",

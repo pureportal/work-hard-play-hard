@@ -1,4 +1,4 @@
-import { createAuth, pwnedPasswordsCheck, type Auth, type AuthHooks, type BreachCheck, type Mailer, type Theme } from "@pureportal/auth";
+import { createAuth, pwnedPasswordsCheck, type Auth, type AuthHooks, type AuthUser, type BreachCheck, type Theme } from "@pureportal/auth";
 import { createAuthorizationServer, type AuthorizationServer } from "@pureportal/oauth";
 import { createPgOAuthStore } from "@pureportal/oauth/pg";
 import type { CorporateIdentity } from "@workhard/shared";
@@ -21,9 +21,9 @@ export interface IdentityOptions {
   previousSecret?: string | undefined;
   appName: string;
   theme: Theme;
-  mailer: Mailer | null;
   breachCheck: BreachCheck | null;
   hooks?: AuthHooks;
+  isInstanceAdmin?: (user: AuthUser) => Promise<boolean>;
   now?: () => Date;
 }
 
@@ -39,16 +39,16 @@ export function createIdentity(options: IdentityOptions): Identity {
     kind: "business",
     methods: {
       passkey: origin.protocol === "https:" || origin.hostname === "localhost",
-      email: options.mailer !== null,
+      email: true,
       password: true,
     },
-    mailer: options.mailer,
     breachCheck: options.breachCheck,
     legalVersions: LEGAL_VERSIONS,
     theme: options.theme,
     actionPagePath: ACTION_PAGE_PATH,
-    federation: { privateNetwork: true, organizations: { roles: [...MEMBER_ROLES], adminRoles: [...ADMIN_ROLES], ownerRoles: [OWNER_ROLE] } },
+    federation: { privateNetwork: true, pureportal: {}, organizations: { roles: [...MEMBER_ROLES], adminRoles: [...ADMIN_ROLES], ownerRoles: [OWNER_ROLE] } },
     ...(options.hooks ? { hooks: options.hooks } : {}),
+    ...(options.isInstanceAdmin ? { isInstanceAdmin: options.isInstanceAdmin } : {}),
     ...(options.now ? { now: options.now } : {}),
   });
   const oauth = createAuthorizationServer({

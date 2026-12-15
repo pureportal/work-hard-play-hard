@@ -17,7 +17,7 @@ const LEGACY_SCHEMA = `
   create table auth_registration_links (token_hash varchar(255) primary key);
   create table invitations (id varchar(255) primary key, email varchar(255) not null);
   create table members (id varchar(255) primary key, name varchar(255) not null, role varchar(255) not null);
-  create table workspace_settings (id varchar(255) primary key, corporate_identity jsonb not null);
+  create table workspace_settings (id varchar(255) primary key, corporate_identity jsonb not null, registration_settings jsonb not null);
   ${LINKED_TABLES.map((table) => `create table ${table} (user_id varchar(255) primary key,
     constraint ${table}_user_id_foreign foreign key (user_id) references auth_accounts (id) on update cascade on delete cascade);`).join("\n")}
 `;
@@ -34,7 +34,7 @@ function databaseEnvironment(name: string) {
 }
 
 describe("identity migration", () => {
-  it("moves accounts into kit users, keeps member links, and drops the old credentials", async () => {
+  it("moves accounts and registration settings into the kit, keeps member links, and drops the old credentials", async () => {
     const name = `northstar_identity_${randomUUID().replaceAll("-", "")}`;
     const admin = new pg.Client({ connectionString: process.env.NORTHSTAR_TEST_POSTGRES_URL });
     await admin.connect();
@@ -50,7 +50,8 @@ describe("identity migration", () => {
       await db.execute("insert into auth_sessions values ('session', 'user-maya')");
       await db.execute("insert into invitations values ('invite', 'new@northstar.studio')");
       await db.execute("insert into members values ('user-maya', 'Maya Chen', 'owner'), ('user-leo', 'Leo Martins', 'guest')");
-      await db.execute(`insert into workspace_settings values ('workspace', '{"applicationName":"Studio North"}')`);
+      await db.execute(`insert into workspace_settings values ('workspace', '{"applicationName":"Studio North"}',
+        '{"enabled":true,"invitationRequired":false,"whitelistedDomains":["northstar.studio"],"defaultRole":"guest"}')`);
       await db.execute("insert into game_guide_states values ('user-leo')");
 
       await db.transactional(async (transaction) => {
@@ -77,6 +78,10 @@ describe("identity migration", () => {
         { member_id: "user-maya", email: "maya@northstar.studio", role: "owner" },
       ]);
       expect(await db.execute("select name, slug from organizations")).toEqual([{ name: "Studio North", slug: "northstar" }]);
+      expect(await db.execute("select registration, registration_domains from auth_settings"))
+        .toEqual([{ registration: "open", registration_domains: ["northstar.studio"] }]);
+      expect(await db.execute("select registration_settings from workspace_settings"))
+        .toEqual([{ registration_settings: { defaultRole: "guest" } }]);
       expect(await db.execute("select count(*)::int as count from auth_passwords")).toEqual([{ count: 0 }]);
       expect(await db.execute("select count(*)::int as count from auth_sessions")).toEqual([{ count: 0 }]);
       expect(await db.execute(`

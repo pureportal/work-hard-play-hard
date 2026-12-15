@@ -2,25 +2,29 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { PlanState } from "@pureportal/billing-react";
 import type { Member } from "@workhard/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchPlan, fetchPlanOffers, refreshPlan, startPlanCheckout } from "../../api";
+import { fetchPlan, fetchPlanOffers, fetchRegistrationSettings, refreshPlan, startPlanCheckout } from "../../api";
 import { createTestCorporateIdentity } from "../../test-fixtures";
 import { ServerAdminDialog } from "./ServerAdminDialog";
 
 vi.mock("../../api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../api")>(),
   fetchPlan: vi.fn(), refreshPlan: vi.fn(), fetchPlanOffers: vi.fn(), startPlanCheckout: vi.fn(), fetchPlanCheckoutStatus: vi.fn(), startPlanRestore: vi.fn(),
+  fetchRegistrationSettings: vi.fn(),
 }));
 vi.mock("../Avatar", () => ({ Avatar: () => null }));
 
 const free: PlanState = { plan: "free", entitlements: [], limits: { members: 10 }, validUntil: null };
 const pro: PlanState = { plan: "pro", entitlements: ["members.unlimited", "branding", "registration.policies", "integrations.spotify"], limits: { members: null }, validUntil: "2027-01-07T00:00:00.000Z" };
+const signInSettings = {
+  registration: "closed", registrationDomains: [], methods: { passkey: true, password: true, emailCode: true, emailLink: true }, pureportal: false,
+  configured: true, capabilities: { passkey: true, password: true, email: true }, mail: null, pureportalMode: "instance", pureportalAvailable: false,
+};
 const members = Array.from({ length: 10 }, (_, index) => ({ id: `user-${index}`, name: `Person ${index}`, email: `person${index}@example.com`, role: index === 0 ? "owner" : "member" }) as Member);
 
 function renderDialog() {
   const noop = vi.fn(async () => undefined);
   const organization = { available: true, invitations: [], invite: async () => null, revoke: noop, changeRole: noop, dialog: null };
   return render(<ServerAdminDialog members={members} currentUser={members[0]!} organization={organization} corporateIdentity={createTestCorporateIdentity()}
-    onRegistrationSettingsSave={noop}
     onCorporateIdentitySave={noop} onCorporateLogoUpload={noop} onCorporateLogoRemove={noop} onClose={vi.fn()} />);
 }
 
@@ -65,6 +69,20 @@ describe("server settings plan gating", () => {
 
     await waitFor(() => expect(open).toHaveBeenCalledWith("https://account.pureportal.io/checkout/ci_1", "_blank"));
     expect(startPlanCheckout).toHaveBeenCalledWith("northstar.pro.monthly.v1", "web");
+  });
+
+  it.each([[free, false], [pro, true]] as const)("shows the kit sign-in settings and gates the default role", async (plan, paid) => {
+    vi.mocked(fetchPlan).mockResolvedValue(plan);
+    vi.mocked(refreshPlan).mockResolvedValue(plan);
+    vi.mocked(fetchRegistrationSettings).mockResolvedValue({ defaultRole: "member" });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(signInSettings)));
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Sign-in" }));
+    expect(await screen.findByRole("radio", { name: "Invited people only" })).toHaveProperty("checked", true);
+    if (paid) expect(await screen.findByRole("combobox", { name: "Default role" })).toBeTruthy();
+    else expect(await screen.findByRole("button", { name: "Upgrade" })).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "Default role" }) !== null).toBe(paid);
   });
 
   it("shows the paid settings and plan management with Pro", async () => {

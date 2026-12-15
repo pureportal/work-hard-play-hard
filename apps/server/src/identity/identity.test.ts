@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createFirstOwner, createTestApplication } from "../testing/application.js";
 import { issueRecoveryLink } from "./recovery-link.js";
-import { authHeaders, signInWithPasskey, TEST_ORIGIN } from "../testing/identity.js";
+import { authHeaders, signInWithPasskey, startEmailSignIn, TEST_ORIGIN } from "../testing/identity.js";
+import { sentCode, startSmtpSink, type SmtpSink } from "../testing/smtp.js";
 
 type TestApplication = Awaited<ReturnType<typeof createTestApplication>>;
 
@@ -20,14 +21,12 @@ async function start(fixture: boolean): Promise<TestApplication> {
   return context;
 }
 
-async function createAccount(context: TestApplication, email: string) {
-  const { rows } = await context.identity.identity.auth.context.pool.query<{ id: string }>(
-    "insert into users (email, email_verified_at) values ($1, now()) returning id",
-    [email],
-  );
-  const user = { id: rows[0]!.id, email, emailVerifiedAt: new Date(), displayName: null, locale: null, status: "active" as const };
-  await context.identity.identity.auth.context.hooks.userCreated!(user);
-  return user;
+function saveSignInSettings(context: TestApplication, cookie: string, patch: Record<string, unknown>) {
+  return context.app.inject({ method: "PUT", url: "/auth/settings", headers: authHeaders(cookie), payload: patch });
+}
+
+async function setupStep(context: TestApplication, cookie?: string): Promise<string | null> {
+  return (await context.app.inject({ url: "/auth/config", headers: authHeaders(cookie) })).json().setup;
 }
 
 async function organizationRole(context: TestApplication, userId: string): Promise<string | undefined> {
@@ -103,34 +102,83 @@ async function authorizeNativeApp(context: TestApplication, cookie: string) {
   return token.json() as { access_token: string; refresh_token: string };
 }
 
-describe("first owner setup", () => {
-  it("creates the owner and organisation from the one-time setup token", async () => {
+describe("first run", () => {
+  it("creates the owner, asks for sign-in settings, then opens the workspace", async () => {
     const context = await start(false);
     expect((await context.app.inject({ url: "/v1/session" })).json()).toMatchObject({ setupRequired: true, user: null, organizationId: null });
+    expect(await setupStep(context)).toBe("owner");
 
     const cookie = await createFirstOwner(context, "owner@example.com");
+    expect(await setupStep(context, cookie)).toBe("settings");
+    expect((await context.app.inject({ url: "/v1/session", headers: { cookie } })).json()).toMatchObject({ setupRequired: true, member: true });
+    expect((await context.app.inject({ url: "/v1/session" })).json().setupRequired).toBe(false);
+
+    expect((await saveSignInSettings(context, cookie, { registration: "closed", methods: { passkey: true, password: true } })).statusCode).toBe(200);
+    expect(await setupStep(context, cookie)).toBeNull();
     const session = (await context.app.inject({ url: "/v1/session", headers: { cookie } })).json();
     expect(session).toMatchObject({ setupRequired: false, member: true, user: { email: "owner@example.com" } });
     expect(session.organizationId).toEqual(expect.any(String));
     expect(context.store.getMember(session.user.id)?.role).toBe("owner");
     expect(await organizationRole(context, session.user.id)).toBe("owner");
     expect(await context.identity.identity.auth.issueSetupToken()).toBeNull();
-    expect((await context.app.inject({ url: "/v1/session" })).json().setupRequired).toBe(false);
   });
 });
 
-describe("registration policy", () => {
-  it("adds new accounts only as the workspace registration settings allow", async () => {
-    const context = await start(true);
-    context.store.updateRegistrationSettings({ enabled: true, invitationRequired: true, whitelistedDomains: ["northstar.studio"], defaultRole: "guest" });
-    const allowed = await createAccount(context, "new@northstar.studio");
-    const outside = await createAccount(context, "new@example.com");
-    expect(await organizationRole(context, allowed.id)).toBe("guest");
-    expect(await organizationRole(context, outside.id)).toBeUndefined();
+describe("registration", () => {
+  let sink: SmtpSink;
 
-    context.store.updateRegistrationSettings({ enabled: false, invitationRequired: true, whitelistedDomains: ["northstar.studio"], defaultRole: "member" });
-    const closed = await createAccount(context, "late@northstar.studio");
-    expect(await organizationRole(context, closed.id)).toBeUndefined();
+  beforeEach(async () => {
+    sink = await startSmtpSink();
+  });
+
+  afterEach(async () => {
+    await sink.close();
+  });
+
+  async function startWithRegistration(patch: Record<string, unknown>): Promise<TestApplication> {
+    const context = await start(true);
+    const owner = await context.signIn("maya");
+    const saved = await saveSignInSettings(context, owner, { ...patch, smtp: { url: sink.url, from: "office@northstar.studio" } });
+    expect(saved.statusCode).toBe(200);
+    return context;
+  }
+
+  async function signUp(context: TestApplication, email: string): Promise<string | null> {
+    const started = await startEmailSignIn(context.app, email);
+    if (!sink.messages.some((message) => message.to.includes(email))) return null;
+    const verified = await context.app.inject({
+      method: "POST",
+      url: "/auth/email/verify",
+      headers: authHeaders(started.cookie),
+      payload: { challengeId: started.challengeId, code: sentCode(sink, email) },
+    });
+    expect(verified.statusCode).toBe(200);
+    return verified.cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+  }
+
+  async function accountExists(context: TestApplication, email: string): Promise<boolean> {
+    const { rows } = await context.identity.identity.auth.context.pool.query("select 1 from users where email = $1", [email]);
+    return rows.length > 0;
+  }
+
+  it("refuses a new email sign-up while registration is closed", async () => {
+    const context = await startWithRegistration({ registration: "closed" });
+
+    expect(await signUp(context, "new@example.com")).toBeNull();
+    expect(await accountExists(context, "new@example.com")).toBe(false);
+  });
+
+  it("admits only the listed domains and gives them the default role", async () => {
+    const context = await startWithRegistration({ registration: "open", registrationDomains: ["Northstar.Studio"] });
+    context.store.updateRegistrationSettings({ defaultRole: "guest" });
+
+    expect(await signUp(context, "new@example.com")).toBeNull();
+    expect(await accountExists(context, "new@example.com")).toBe(false);
+    const cookie = await signUp(context, "new@northstar.studio");
+    expect(cookie).not.toBeNull();
+    const bootstrap = await context.app.inject({ url: "/v1/bootstrap", headers: { cookie: cookie! } });
+    expect(bootstrap.statusCode).toBe(200);
+    expect(bootstrap.json().members).toContainEqual(expect.objectContaining({ email: "new@northstar.studio", role: "guest" }));
   });
 });
 
@@ -156,7 +204,7 @@ describe("invitations", () => {
   });
   it("creates the invited account from the shared link while registration is closed", async () => {
     const context = await start(true);
-    context.store.updateRegistrationSettings({ enabled: false, invitationRequired: true, whitelistedDomains: [], defaultRole: "member" });
+    await context.identity.identity.auth.updateSettings({ registration: "closed" });
     const owner = await signInWithPasskey(context.app, await context.signIn("maya"));
     const { organizationId } = (await context.app.inject({ url: "/v1/session", headers: { cookie: owner } })).json();
     const invitation = await context.app.inject({

@@ -1,4 +1,4 @@
-import type { MemberRole } from "@workhard/shared";
+import { normalizeEmailDomain, type MemberRole } from "@workhard/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { WorkspaceStore } from "../store.js";
@@ -10,7 +10,12 @@ import type { Viewer, Viewers } from "./viewers.js";
 const INVITATION_PATH = /^\/auth\/organizations\/[^/]+\/invitations\/?$/;
 const MEMBER_PATH = /^\/auth\/organizations\/[^/]+\/members\/([^/]+)\/?$/;
 const PASSWORD_PATH = /^\/auth\/password\/?$/;
+const SETTINGS_PATH = /^\/auth\/settings\/?$/;
 const roleSchema = z.object({ role: z.enum(["admin", "member", "guest"]) });
+const registrationPatchSchema = z.object({
+  registration: z.enum(["open", "closed"]).optional(),
+  registrationDomains: z.array(z.string()).optional(),
+});
 
 interface IdentityRouteOptions {
   identity: Identity;
@@ -19,10 +24,11 @@ interface IdentityRouteOptions {
   store: WorkspaceStore;
   publicOrigin: string;
   revokeAppAccess: (userId: string) => Promise<void>;
+  registrationPolicies: () => boolean;
 }
 
 export async function registerIdentityRoutes(app: FastifyInstance, options: IdentityRouteOptions): Promise<void> {
-  const { identity, viewers, membership, store, publicOrigin, revokeAppAccess } = options;
+  const { identity, viewers, membership, store, publicOrigin, revokeAppAccess, registrationPolicies } = options;
 
   const requestedRole = async (request: FastifyRequest): Promise<{ viewer: Viewer; role: Exclude<MemberRole, "owner"> } | null> => {
     const viewer = await viewers.viewer(request);
@@ -56,9 +62,20 @@ export async function registerIdentityRoutes(app: FastifyInstance, options: Iden
     return request.method === "DELETE" ? rejectRemoval(request, member[1]!) : null;
   };
 
+  const rejectRegistrationChange = async (request: FastifyRequest, path: string): Promise<string | null> => {
+    if (request.method !== "PUT" || !SETTINGS_PATH.test(path) || registrationPolicies()) return null;
+    const patch = registrationPatchSchema.safeParse(parseJson(request.body));
+    if (!patch.success) return null;
+    const current = await identity.auth.settings();
+    const { registration, registrationDomains } = patch.data;
+    const changed = (registration !== undefined && registration !== current.registration)
+      || (registrationDomains !== undefined && !sameDomains(registrationDomains, current.registrationDomains));
+    return changed ? "upgrade_required" : null;
+  };
+
   const handleAuth = async (request: FastifyRequest, reply: FastifyReply) => {
     const path = request.url.split("?")[0]!;
-    const rejection = await rejectMembershipChange(request, path);
+    const rejection = await rejectMembershipChange(request, path) ?? await rejectRegistrationChange(request, path);
     if (rejection) return reply.code(403).header("cache-control", "no-store").send({ error: rejection });
     const changesPassword = request.method !== "GET" && PASSWORD_PATH.test(path);
     const passwordOwner = changesPassword ? await viewers.principal(request) : null;
@@ -94,6 +111,11 @@ export async function registerIdentityRoutes(app: FastifyInstance, options: Iden
     if (!requestId || requestId.length > 128) return reply.code(400).send({ code: "CONSENT_INVALID", message: "Start again from your app." });
     return identity.oauth.loadConsent(requestId, viewer.accountId);
   });
+}
+
+function sameDomains(requested: string[], current: string[]): boolean {
+  const normalized = new Set(requested.map(normalizeEmailDomain));
+  return normalized.size === current.length && current.every((domain) => normalized.has(domain));
 }
 
 function parseJson(body: unknown): unknown {

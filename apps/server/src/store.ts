@@ -24,12 +24,9 @@ import {
   MAX_LAYOUT_WALLS_PER_FLOOR,
   getAssetDefinition,
   getAssetVariants,
-  getEmailDomain,
   DEFAULT_CORPORATE_IDENTITY,
   hasMemberPermission,
-  isValidEmailDomain,
   kidnappingPolicyAllows,
-  normalizeEmailDomain,
   permissionsForMemberRole,
   randomCharacterAppearance,
 } from "@workhard/shared";
@@ -113,12 +110,7 @@ interface GameRoundScoreInput {
   fallingBlocks?: FallingBlocksSpecialCounts;
 }
 
-const DEFAULT_REGISTRATION_SETTINGS: RegistrationSettings = {
-  enabled: true,
-  invitationRequired: true,
-  whitelistedDomains: [],
-  defaultRole: "member",
-};
+const DEFAULT_REGISTRATION_SETTINGS: RegistrationSettings = { defaultRole: "member" };
 
 export class WorkspaceStore {
   private data: BootstrapData;
@@ -183,7 +175,6 @@ export class WorkspaceStore {
         player: this.getPlayerKidnappingSettings(currentUserId),
       },
       corporateIdentity: this.getCorporateIdentity(),
-      ...(this.canManageGlobalSettings(currentUserId) ? { registrationSettings: this.getRegistrationSettings() } : {}),
       ...access,
     });
   }
@@ -388,20 +379,10 @@ export class WorkspaceStore {
   }
 
   updateRegistrationSettings(settings: RegistrationSettings): RegistrationSettings {
-    const normalized = {
-      ...settings,
-      whitelistedDomains: settings.whitelistedDomains.map(normalizeEmailDomain),
-    };
-    validateRegistrationSettings(normalized);
-    this.registrationSettings = structuredClone(normalized);
+    validateRegistrationSettings(settings);
+    this.registrationSettings = { defaultRole: settings.defaultRole };
     this.dirty = true;
     return this.getRegistrationSettings();
-  }
-
-  registrationRole(email: string): Exclude<MemberRole, "owner"> | null {
-    const settings = this.registrationSettings;
-    if (!settings.enabled) return null;
-    return !settings.invitationRequired || settings.whitelistedDomains.includes(getEmailDomain(email)) ? settings.defaultRole : null;
   }
 
   addMember(user: AuthUser, role: MemberRole): Member {
@@ -1166,28 +1147,8 @@ function indexMessageSequences(messages: ChatMessage[]): Map<string, number> {
 }
 
 function validateRegistrationSettings(settings: RegistrationSettings | undefined): void {
-  if (
-    !settings
-    || typeof settings !== "object"
-    || typeof settings.enabled !== "boolean"
-    || typeof settings.invitationRequired !== "boolean"
-    || !["admin", "member", "guest"].includes(settings.defaultRole)
-    || !Array.isArray(settings.whitelistedDomains)
-    || settings.whitelistedDomains.length > 100
-  ) {
+  if (!settings || typeof settings !== "object" || !["admin", "member", "guest"].includes(settings.defaultRole)) {
     throw new Error("REGISTRATION_SETTINGS_INVALID");
-  }
-  const domains = new Set<string>();
-  for (const domain of settings.whitelistedDomains) {
-    if (
-      typeof domain !== "string"
-      || domain !== normalizeEmailDomain(domain)
-      || !isValidEmailDomain(domain)
-      || domains.has(domain)
-    ) {
-      throw new Error("REGISTRATION_SETTINGS_INVALID");
-    }
-    domains.add(domain);
   }
 }
 

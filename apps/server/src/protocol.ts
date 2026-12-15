@@ -19,8 +19,6 @@ import {
   TIC_TAC_TOE_DEFINITION_ID,
   TIC_TAC_TOE_PIECE_SIZES,
   TIC_TAC_TOE_VARIANTS,
-  isValidEmailDomain,
-  normalizeEmailDomain,
 } from "@workhard/shared";
 
 const requestId = z.string().min(1).max(80);
@@ -256,16 +254,7 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("chess.draw_respond"), requestId, matchId: chessMatchId, accept: z.boolean() }).strict(),
 ]);
 
-const emailDomainSchema = z.string().max(253)
-  .transform(normalizeEmailDomain)
-  .refine(isValidEmailDomain);
-
 export const registrationSettingsBodySchema = z.object({
-  enabled: z.boolean(),
-  invitationRequired: z.boolean(),
-  whitelistedDomains: z.array(emailDomainSchema)
-    .max(100)
-    .refine((domains) => new Set(domains).size === domains.length),
   defaultRole: z.enum(["admin", "member", "guest"]),
 }).strict();
 

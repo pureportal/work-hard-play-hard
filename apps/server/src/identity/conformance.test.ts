@@ -1,4 +1,3 @@
-import type { Mailer } from "@pureportal/auth";
 import { authChecks, type ConformanceTarget } from "@pureportal/conformance";
 import { conformanceSuite } from "@pureportal/conformance/vitest";
 import type { FastifyInstance } from "fastify";
@@ -6,11 +5,14 @@ import { afterAll } from "vitest";
 import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createTestApplication } from "../testing/application.js";
 import { TEST_ORIGIN } from "../testing/identity.js";
+import { startSmtpSink, type SmtpSink } from "../testing/smtp.js";
 
 const applications: FastifyInstance[] = [];
+const sinks: SmtpSink[] = [];
 
 afterAll(async () => {
   await Promise.all(applications.splice(0).map((app) => app.close()));
+  await Promise.all(sinks.splice(0).map((sink) => sink.close()));
 });
 
 async function inject(app: FastifyInstance, request: Request): Promise<Response> {
@@ -30,9 +32,14 @@ async function inject(app: FastifyInstance, request: Request): Promise<Response>
   return new Response(empty ? null : response.rawPayload, { status: response.statusCode, headers });
 }
 
-async function northstar(mailer: Mailer | null): Promise<ConformanceTarget> {
-  const application = await createTestApplication({ database: new MemoryDatabase(), fixture: true, ...(mailer ? { mailer } : {}) });
+async function northstar(email: boolean): Promise<ConformanceTarget> {
+  const application = await createTestApplication({ database: new MemoryDatabase(), fixture: true });
   applications.push(application.app);
+  if (email) {
+    const sink = await startSmtpSink();
+    sinks.push(sink);
+    await application.identity.identity.auth.updateSettings({ smtp: { url: sink.url, from: "office@northstar.studio" } });
+  }
   return {
     url: TEST_ORIGIN,
     slug: "northstar",
@@ -43,5 +50,5 @@ async function northstar(mailer: Mailer | null): Promise<ConformanceTarget> {
   };
 }
 
-conformanceSuite("kit conformance without email", () => northstar(null), authChecks);
-conformanceSuite("kit conformance with email", () => northstar({ send: async () => undefined }), authChecks);
+conformanceSuite("kit conformance without email", () => northstar(false), authChecks);
+conformanceSuite("kit conformance with email", () => northstar(true), authChecks);
