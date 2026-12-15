@@ -50,7 +50,7 @@ export function SettingsPanel({ onRescue, connected, members, currentUserId, cor
       <button className="secondary-button" disabled={!connected} onClick={onRescue}>Rescue Me</button>
       {!isNativeClient() && <details className="settings-section" open={securityRequested}>
         <summary>Account security</summary>
-        <AuthTheme identity={corporateIdentity}><SecuritySettings onSignedOut={onSignedOut} deletionBlocked={ownerDeletionBlocked} /></AuthTheme>
+        <AuthTheme identity={corporateIdentity}><SecuritySettings onSignedOut={onSignedOut} deletionBlocked={ownerDeletionBlocked} connectedApps /></AuthTheme>
       </details>}
       {hasEntitlement(plan, "integrations.spotify")
         ? <SpotifySettings />

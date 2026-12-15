@@ -29,6 +29,16 @@ export interface IdentityOptions {
 
 export function createIdentity(options: IdentityOptions): Identity {
   const origin = new URL(options.publicOrigin);
+  const oauth = createAuthorizationServer({
+    issuer: origin.origin,
+    resourcePath: "/v1",
+    resourceName: options.appName,
+    tokenPrefix: "nst",
+    secret: options.secret,
+    store: createPgOAuthStore(options.pool),
+    consentPath: CONSENT_PAGE_PATH,
+    ...(options.now ? { now: options.now } : {}),
+  });
   const auth = createAuth({
     appName: options.appName,
     slug: "northstar",
@@ -46,19 +56,10 @@ export function createIdentity(options: IdentityOptions): Identity {
     legalVersions: LEGAL_VERSIONS,
     theme: options.theme,
     actionPagePath: ACTION_PAGE_PATH,
+    connectedApps: oauth,
     federation: { privateNetwork: true, pureportal: {}, organizations: { roles: [...MEMBER_ROLES], adminRoles: [...ADMIN_ROLES], ownerRoles: [OWNER_ROLE] } },
     ...(options.hooks ? { hooks: options.hooks } : {}),
     ...(options.isInstanceAdmin ? { isInstanceAdmin: options.isInstanceAdmin } : {}),
-    ...(options.now ? { now: options.now } : {}),
-  });
-  const oauth = createAuthorizationServer({
-    issuer: origin.origin,
-    resourcePath: "/v1",
-    resourceName: options.appName,
-    tokenPrefix: "nst",
-    secret: options.secret,
-    store: createPgOAuthStore(options.pool),
-    consentPath: CONSENT_PAGE_PATH,
     ...(options.now ? { now: options.now } : {}),
   });
   return { auth, oauth };

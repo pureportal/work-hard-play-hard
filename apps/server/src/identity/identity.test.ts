@@ -290,6 +290,29 @@ describe("native app authorization", () => {
     expect((await context.app.inject({ url: "/v1/bootstrap", headers: { cookie } })).statusCode).toBe(200);
   });
 
+  it("revokes a removed member's app access after they signed out of the browser", async () => {
+    const context = await start(true);
+    const member = await context.signIn("jonas");
+    const tokens = await authorizeNativeApp(context, member);
+    const bearer = { authorization: `Bearer ${tokens.access_token}` };
+    expect((await context.app.inject({ method: "POST", url: "/auth/sign-out", headers: authHeaders(member) })).statusCode).toBeLessThan(300);
+    expect((await context.app.inject({ url: "/v1/bootstrap", headers: bearer })).statusCode).toBe(200);
+
+    const owner = await signInWithPasskey(context.app, await context.signIn("maya"));
+    const { organizationId } = (await context.app.inject({ url: "/v1/session", headers: { cookie: owner } })).json();
+    const { rows } = await context.identity.identity.auth.context.pool.query<{ id: string }>(
+      "select id from users where email = 'jonas@northstar.studio'",
+    );
+    const removed = await context.app.inject({
+      method: "DELETE",
+      url: `/auth/organizations/${organizationId}/members/${rows[0]!.id}`,
+      headers: authHeaders(owner),
+    });
+    expect(removed.statusCode).toBeLessThan(300);
+    expect(await context.identity.identity.oauth.connectedApps(rows[0]!.id)).toEqual([]);
+    expect((await context.app.inject({ url: "/v1/bootstrap", headers: bearer })).statusCode).toBe(401);
+  });
+
   it("publishes authorization server metadata for the app origin", async () => {
     const context = await start(false);
     const metadata = await context.app.inject({ url: "/.well-known/oauth-authorization-server", headers: { host: new URL(TEST_ORIGIN).host } });
