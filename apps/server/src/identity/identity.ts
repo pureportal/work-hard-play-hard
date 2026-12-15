@@ -22,6 +22,7 @@ export interface IdentityOptions {
   appName: string;
   theme: Theme;
   breachCheck: BreachCheck | null;
+  pureportalIssuer?: string | undefined;
   hooks?: AuthHooks;
   isInstanceAdmin?: (user: AuthUser) => Promise<boolean>;
   now?: () => Date;
@@ -57,7 +58,7 @@ export function createIdentity(options: IdentityOptions): Identity {
     theme: options.theme,
     actionPagePath: ACTION_PAGE_PATH,
     connectedApps: oauth,
-    federation: { privateNetwork: true, pureportal: {}, organizations: { roles: [...MEMBER_ROLES], adminRoles: [...ADMIN_ROLES], ownerRoles: [OWNER_ROLE] } },
+    federation: { privateNetwork: true, pureportal: options.pureportalIssuer ? { issuer: options.pureportalIssuer } : {}, organizations: { roles: [...MEMBER_ROLES], adminRoles: [...ADMIN_ROLES], ownerRoles: [OWNER_ROLE] } },
     ...(options.hooks ? { hooks: options.hooks } : {}),
     ...(options.isInstanceAdmin ? { isInstanceAdmin: options.isInstanceAdmin } : {}),
     ...(options.now ? { now: options.now } : {}),
@@ -81,6 +82,10 @@ export function readBreachCheck(environment: NodeJS.ProcessEnv = process.env): B
   if (setting === "off") return null;
   if (setting !== "on") throw new Error("PASSWORD_BREACH_CHECK must be on or off.");
   return pwnedPasswordsCheck();
+}
+
+export function readPurePortalIssuer(environment: NodeJS.ProcessEnv = process.env): string | undefined {
+  return environment.PUREPORTAL_ACCOUNT_URL?.trim().replace(/\/+$/, "") || undefined;
 }
 
 export function readAuthSecret(environment: NodeJS.ProcessEnv = process.env): { secret: string; previousSecret?: string } {

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createFirstOwner, createTestApplication } from "../testing/application.js";
 import { issueRecoveryLink } from "./recovery-link.js";
+import { createIdentity, readPurePortalIssuer } from "./identity.js";
+import pg from "pg";
 import { authHeaders, signInWithPasskey, startEmailSignIn, TEST_ORIGIN } from "../testing/identity.js";
 import { sentCode, startSmtpSink, type SmtpSink } from "../testing/smtp.js";
 
@@ -121,6 +123,31 @@ describe("first run", () => {
     expect(context.store.getMember(session.user.id)?.role).toBe("owner");
     expect(await organizationRole(context, session.user.id)).toBe("owner");
     expect(await context.identity.identity.auth.issueSetupToken()).toBeNull();
+  });
+});
+
+describe("PurePortal sign-in", () => {
+  it("uses the PurePortal account URL as the instance-mode issuer", async () => {
+    const issuerFor = async (environment: NodeJS.ProcessEnv) => {
+      const pool = new pg.Pool();
+      try {
+        const { auth } = createIdentity({
+          pool,
+          publicOrigin: TEST_ORIGIN,
+          secret: "s".repeat(32),
+          appName: "Northstar",
+          theme: { logoUrl: null, accent: "#336699", foreground: "#172033", background: "#ffffff", radius: "8px", fontFamily: "Inter" },
+          breachCheck: null,
+          pureportalIssuer: readPurePortalIssuer(environment),
+        });
+        return auth.context.pureportalClient;
+      } finally {
+        await pool.end();
+      }
+    };
+
+    expect(await issuerFor({ PUREPORTAL_ACCOUNT_URL: "https://account.pureportal.test/" })).toEqual({ mode: "instance", issuer: "https://account.pureportal.test", brokered: [] });
+    expect(await issuerFor({})).toEqual({ mode: "instance", issuer: "https://account.pureportal.io", brokered: [] });
   });
 });
 

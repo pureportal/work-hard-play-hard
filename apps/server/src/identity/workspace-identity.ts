@@ -14,6 +14,7 @@ export interface IdentitySettings {
   secret: string;
   previousSecret?: string | undefined;
   breachCheck: BreachCheck | null;
+  pureportalIssuer?: string | undefined;
   now?: () => Date;
 }
 
@@ -81,6 +82,7 @@ export function createWorkspaceIdentity(options: WorkspaceIdentityOptions): Work
     appName: corporateIdentity.applicationName,
     theme: authTheme(corporateIdentity, options.publicOrigin),
     breachCheck: settings.breachCheck,
+    pureportalIssuer: settings.pureportalIssuer,
     ...(settings.now ? { now: settings.now } : {}),
     isInstanceAdmin: (user) => membership.isAdmin(user.id),
     hooks: {
