@@ -46,7 +46,6 @@
     "@types/pg": "^8.23.1",
     "@types/smtp-server": "3.5.13",
     "@types/ws": "^8.18.1",
-    "altcha-lib": "2.10.0",
     "embedded-postgres": "18.7.0-beta.19",
     "smtp-server": "3.21.12",
     "tsup": "^8.5.0",

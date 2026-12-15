@@ -85,9 +85,4 @@ export class Membership {
     const role = rows[0]?.default_role;
     return role && role !== OWNER_ROLE && MEMBER_ROLES.has(role) ? role as MemberRole : null;
   }
-
-  async hasUsers(): Promise<boolean> {
-    const { rows } = await this.pool.query("select 1 from users limit 1");
-    return rows.length > 0;
-  }
 }

@@ -7,7 +7,8 @@ import serverPackage from "../package.json" with { type: "json" };
 import { characterAppearanceSchema } from "./avatar/character-schema.js";
 import { registerIdentityRoutes } from "./identity/identity-routes.js";
 import { registerSignInConnectionRoutes } from "./identity/sign-in-connection-routes.js";
-import type { Principal, Viewer } from "./identity/viewers.js";
+import { clientInfo, toFetchRequest } from "./identity/fetch-bridge.js";
+import type { Viewer } from "./identity/viewers.js";
 import { createWorkspaceIdentity, type IdentitySettings, type WorkspaceIdentity } from "./identity/workspace-identity.js";
 import { RateLimiter } from "./security/rate-limiter.js";
 import {
@@ -184,6 +185,7 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     runtime,
     persist,
     onSessionsRevoked: revalidateRealtime,
+    registrationPolicies: () => billing.has("registration.policies"),
   });
   const { identity, membership, viewers, revokeAppAccess } = workspaceIdentity;
   const authenticatedUser = async (request: FastifyRequest) => (await viewers.viewer(request))?.user;
@@ -286,24 +288,21 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
   });
   app.get("/v1/version", async () => ({ version: serverPackage.version, protocol: 13 }));
 
-  await registerIdentityRoutes(app, {
-    identity, viewers, membership, store, publicOrigin, revokeAppAccess,
-    registrationPolicies: () => billing.has("registration.policies"),
-  });
+  await registerIdentityRoutes(app, { identity, viewers, membership, store, publicOrigin, revokeAppAccess });
   registerSignInConnectionRoutes(app, { identity, viewers, pool: options.identity.pool, publicOrigin });
 
-  const setupRequired = async (principal: Principal | null) => {
-    if (!principal) return !await membership.hasUsers();
-    return principal.credential.kind === "session"
-      && await membership.isAdmin(principal.account.id)
-      && !(await identity.auth.settings()).configured;
+  const setupRequired = async (request: FastifyRequest) => {
+    const { headers } = toFetchRequest(request, publicOrigin);
+    const config = await identity.auth.handle(new Request(`${publicOrigin}/auth/config`, { headers }), clientInfo(request));
+    if (!config?.ok) throw new Error(`Sign-in configuration failed: ${config?.status}`);
+    return (await config.json() as { setup: string | null }).setup !== null;
   };
 
   app.get("/v1/session", async (request): Promise<SessionState> => {
     const principal = await viewers.principal(request);
     const viewer = principal && await viewers.member(principal);
     return {
-      setupRequired: await setupRequired(principal),
+      setupRequired: await setupRequired(request),
       user: principal?.account ?? null,
       member: Boolean(viewer),
       organizationId: await membership.organizationId(),

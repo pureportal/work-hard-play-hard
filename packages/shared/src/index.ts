@@ -123,11 +123,6 @@ export function normalizeEmailDomain(domain: string): string {
   return domain.normalize("NFC").trim().toLowerCase();
 }
 
-export function getEmailDomain(email: string): string {
-  const separator = email.lastIndexOf("@");
-  return separator < 0 ? "" : normalizeEmailDomain(email.slice(separator + 1));
-}
-
 export * from "./personal-spaces.js";
 export * from "./server-settings.js";
 

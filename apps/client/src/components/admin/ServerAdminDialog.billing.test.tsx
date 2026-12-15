@@ -80,6 +80,7 @@ describe("server settings plan gating", () => {
 
     fireEvent.click(await screen.findByRole("tab", { name: "Sign-in" }));
     expect(await screen.findByRole("radio", { name: "Invited people only" })).toHaveProperty("checked", true);
+    expect(screen.queryByRole("heading", { name: "Sign-in" })).toBeNull();
     if (paid) expect(await screen.findByRole("combobox", { name: "Default role" })).toBeTruthy();
     else expect(await screen.findByRole("button", { name: "Upgrade" })).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "Default role" }) !== null).toBe(paid);

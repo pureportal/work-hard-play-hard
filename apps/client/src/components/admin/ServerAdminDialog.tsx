@@ -44,7 +44,7 @@ export function ServerAdminDialog(props: ServerAdminDialogProps) {
       <div className="server-admin-content">
         {tab === "members" && <MemberAdministration {...props} canInvite={memberLimit === null || props.members.length < memberLimit} onUpgrade={upgrade} />}
         {tab === "sign-in" && <>
-          <AuthTheme identity={props.corporateIdentity}><SignInSettingsPanel /></AuthTheme>
+          <AuthTheme identity={props.corporateIdentity}><SignInSettingsPanel embedded /></AuthTheme>
           {paid("registration.policies", <DefaultRoleEditor canAssignAdministrators={props.currentUser.role === "owner"} />)}
           {props.currentUser.role === "owner" && <SignInProviderEditor identity={props.corporateIdentity} />}
         </>}

@@ -93,7 +93,7 @@ describe("Northstar plan", () => {
 
     const opened = await save({ registration: "open" });
     expect(opened.statusCode).toBe(403);
-    expect(opened.json().error).toBe("upgrade_required");
+    expect(opened.json()).toEqual({ error: "settings_blocked", reason: "upgrade_required" });
     expect((await save({ registration: "closed", registrationDomains: ["example.com"] })).statusCode).toBe(403);
     expect((await save({ registration: "closed", registrationDomains: [], methods: { password: true } })).statusCode).toBe(200);
     expect((await context.identity.identity.auth.settings()).registration).toBe("closed");

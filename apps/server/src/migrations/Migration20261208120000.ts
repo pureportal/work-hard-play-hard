@@ -1,7 +1,8 @@
 import { Migration } from "@mikro-orm/migrations";
 import { identityMigrations, MEMBER_ACCOUNTS_SQL } from "../identity/schema.js";
 
-const UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+const REGISTRATION_DOMAIN_PATTERN = String.raw`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9]){0,1}\.)+[a-z]{2,63}$`;
+const UUID_PATTERN ="^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 
 export class Migration20261208120000 extends Migration {
   override up(): void {
@@ -10,7 +11,8 @@ export class Migration20261208120000 extends Migration {
     this.addSql(`insert into auth_settings (registration, registration_domains, passkey, password, email_code, email_link, pureportal)
       select case when ("registration_settings"->>'enabled')::boolean and not ("registration_settings"->>'invitationRequired')::boolean
           then 'open' else 'closed' end,
-        array(select jsonb_array_elements_text("registration_settings"->'whitelistedDomains')), true, true, true, true, false
+        array(select domain from jsonb_array_elements_text("registration_settings"->'whitelistedDomains') domain
+          where length(domain) <= 253 and domain ~ '${REGISTRATION_DOMAIN_PATTERN}'), true, true, true, true, false
       from "workspace_settings" limit 1;`);
     this.addSql(`update "workspace_settings" set "registration_settings" = jsonb_build_object('defaultRole', "registration_settings"->'defaultRole');`);
     this.addSql(MEMBER_ACCOUNTS_SQL);

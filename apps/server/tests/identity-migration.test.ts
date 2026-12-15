@@ -51,7 +51,7 @@ describe("identity migration", () => {
       await db.execute("insert into invitations values ('invite', 'new@northstar.studio')");
       await db.execute("insert into members values ('user-maya', 'Maya Chen', 'owner'), ('user-leo', 'Leo Martins', 'guest')");
       await db.execute(`insert into workspace_settings values ('workspace', '{"applicationName":"Studio North"}',
-        '{"enabled":true,"invitationRequired":false,"whitelistedDomains":["northstar.studio"],"defaultRole":"guest"}')`);
+        '{"enabled":true,"invitationRequired":false,"whitelistedDomains":["northstar.studio","intranet","bad_domain.example"],"defaultRole":"guest"}')`);
       await db.execute("insert into game_guide_states values ('user-leo')");
 
       await db.transactional(async (transaction) => {
