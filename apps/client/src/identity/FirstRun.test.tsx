@@ -17,7 +17,7 @@ const corporateIdentity = createTestCorporateIdentity();
 const owner = { id: "owner", name: "Owner", email: "owner@example.com" };
 const signInSettings = {
   registration: "closed", registrationDomains: [], methods: { passkey: true, password: true, emailCode: true, emailLink: true }, pureportal: false,
-  configured: false, capabilities: { passkey: true, password: true, email: true }, mail: null, pureportalMode: "instance", pureportalAvailable: false,
+  configured: false, capabilities: { passkey: true, password: true, email: true }, required: [], mail: null, pureportalMode: "instance", pureportalAvailable: false,
 };
 
 afterEach(() => {

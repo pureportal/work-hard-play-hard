@@ -44,7 +44,7 @@ describe("simulated workplace persistence", () => {
       const database = await PostgreSqlDatabase.connect(environment);
       const pool = new pg.Pool(readPostgreSqlConnection(environment));
       const application = await createApplication({ database, clientUrl: "http://localhost:5173",
-        identity: { pool, secret: "workplace-seed-test-secret-with-32-bytes", mailer: null, breachCheck: null } });
+        identity: { pool, secret: "workplace-seed-test-secret-with-32-bytes", breachCheck: null } });
       try {
         for (const account of accounts) {
           const response = await application.app.inject({ method: "POST", url: "/auth/password/sign-in",

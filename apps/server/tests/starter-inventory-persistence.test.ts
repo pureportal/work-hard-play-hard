@@ -28,7 +28,7 @@ describe("starter inventory PostgreSQL persistence", () => {
       const store = new WorkspaceStore();
       store.restoreMutableState((await repository.load())!.store);
       const userId = "starter-player";
-      store.addMember({ id: userId, username: "starter", email: "starter@example.com" });
+      store.addMember({ id: userId, name: "starter", email: "starter@example.com" }, "member");
       const inventory = store.getPlayerEconomy(userId).inventory;
       expect(inventory.map((asset) => asset.assetId)).toEqual(["desk-straight", "chair-office", "decor-monitor", "decor-coffee", "decor-laptop"]);
       const desk = inventory.find((asset) => asset.assetId === "desk-straight")!;

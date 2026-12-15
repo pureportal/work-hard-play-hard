@@ -17,7 +17,7 @@ const free: PlanState = { plan: "free", entitlements: [], limits: { members: 10 
 const pro: PlanState = { plan: "pro", entitlements: ["members.unlimited", "branding", "registration.policies", "integrations.spotify"], limits: { members: null }, validUntil: "2027-01-07T00:00:00.000Z" };
 const signInSettings = {
   registration: "closed", registrationDomains: [], methods: { passkey: true, password: true, emailCode: true, emailLink: true }, pureportal: false,
-  configured: true, capabilities: { passkey: true, password: true, email: true }, mail: null, pureportalMode: "instance", pureportalAvailable: false,
+  configured: true, capabilities: { passkey: true, password: true, email: true }, required: [], mail: null, pureportalMode: "instance", pureportalAvailable: false,
 };
 const members = Array.from({ length: 10 }, (_, index) => ({ id: `user-${index}`, name: `Person ${index}`, email: `person${index}@example.com`, role: index === 0 ? "owner" : "member" }) as Member);
 

@@ -25,7 +25,7 @@ describe("demo data cleanup", () => {
       const state = (await database.loadWorkspaceState())!;
       const store = new WorkspaceStore();
       store.restoreMutableState(state.store);
-      store.addMember({ id: "real-user", username: "alex", email: "alex@example.test" });
+      store.addMember({ id: "real-user", name: "alex", email: "alex@example.test" }, "member");
       store.addMessage("conversation-team", "real-user", "Actual project update");
       const layout = structuredClone(store.getLayout("floor-studio")!);
       const board = layout.objects.find((object) => object.assetId === "equipment-whiteboard")!;

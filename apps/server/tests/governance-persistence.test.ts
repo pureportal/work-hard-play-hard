@@ -29,7 +29,7 @@ describe("governance PostgreSQL persistence", () => {
       await repository.save({ players: [], store: store.exportMutableState() });
       const em = orm.em.fork();
       await em.execute("alter table workspace_settings drop column spotify_app_settings");
-      await em.execute("alter table invitations add column permissions jsonb not null default '[]'");
+      await em.execute("create table invitations (permissions jsonb not null default '[]')");
       await em.execute("update members set permissions = '[\"manage_members\",\"build\"]'::jsonb where role in ('owner','admin')");
       await em.execute(`update workspace_settings set organisation = organisation || '{"removalVotes":[]}'::jsonb,
         public_economy = jsonb_set(public_economy, '{funds,0}', public_economy->'funds'->0 || '{"weeklyAllowance":500,"allowances":[],"spendingLimits":{}}'::jsonb)`);
