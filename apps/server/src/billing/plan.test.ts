@@ -51,7 +51,7 @@ function fakeHub(options: { intentStatus: "open" | "completed" }) {
         return Response.json({
           slug: "northstar", name: "Northstar", holder: "installation", channels: ["web"], freeLimits: { members: 10 }, plans: [],
           web: { available: true, reason: null, vatExempt: true },
-          offers: [{ id: "northstar.pro.monthly.v1", plan: "pro", kind: "subscription", interval: "month", channel: "web", price: { amountMinor: 1900, currency: "EUR" }, seatPrice: null, product: { store: "stripe", product: "pp-northstar-pro", lookupKey: "northstar.pro.monthly.v1" } }],
+          offers: [{ id: "northstar.pro.monthly.v1", plan: "pro", kind: "subscription", interval: "month", channel: "web", price: { amountMinor: 1900, currency: "EUR" }, seatPrice: null, product: null }],
         });
       case "POST /api/v1/checkout-intents":
         return Response.json({ id: "ci_1", url: "https://account.pureportal.io/checkout/ci_1", status: "open", refusal: null, offerId: "northstar.pro.monthly.v1", expiresAt: new Date(Date.now() + 3_600_000).toISOString() }, { status: 201 });
