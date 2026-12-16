@@ -19,7 +19,7 @@ COPY apps/server apps/server
 COPY packages/shared packages/shared
 
 RUN pnpm --filter @workhard/server build
-RUN pnpm --filter @workhard/server --prod deploy /opt/server
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=secret,id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN pnpm --filter @workhard/server --prod deploy /opt/server
 
 FROM node:24.14-alpine
 
