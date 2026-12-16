@@ -21,7 +21,12 @@ const kitRepository = `        maven {
             }
         }`;
 const appGradlePath = fileURLToPath(new URL("../src-tauri/gen/android/app/build.gradle.kts", import.meta.url));
-const noticesScript = 'apply(from = "../../../android/third-party-notices.gradle.kts")';
+const noticesBuild = await readFile(
+  new URL("../src-tauri/android/third-party-notices.gradle.kts", import.meta.url),
+  "utf8",
+);
+const noticesTask = 'tasks.register<PrepareThirdPartyNotices>("prepareThirdPartyNotices")';
+const licenseReportClasspath = 'classpath("com.github.jk1:gradle-license-report:3.1.6")';
 const manifest = await readFile(manifestPath, "utf8");
 
 if (!manifest.includes(internetPermission)) {
@@ -53,19 +58,29 @@ if (configuredManifest.includes("leanback")) {
 }
 await writeFile(manifestPath, configuredManifest);
 const gradle = (await readFile(gradlePath, "utf8")).replace(/\r\n/g, "\n");
-if (!gradle.includes("pureportal/pureportal-kit")) {
-  const configuredGradle = gradle.replace(
-    /(allprojects \{\n\s*repositories \{\n\s*google\(\)\n\s*mavenCentral\(\)\n)/,
+const configuredGradle = gradle
+  .replace(
+    /(allprojects \{\n\s*repositories \{\n\s*google\(\)\n\s*mavenCentral\(\)\n)(?!\s*maven \{)/,
     `$1${kitRepository}\n`,
+  )
+  .replace(
+    /(classpath\("org\.jetbrains\.kotlin:kotlin-gradle-plugin:[^"]+"\))(?![\s\S]*gradle-license-report)/,
+    `$1\n        ${licenseReportClasspath}`,
+  )
+  .replace(
+    /(buildscript \{\s*repositories \{\s*google\(\)\s*mavenCentral\(\))(?![\s\S]*includeGroup\("com\.github\.jk1"\))/,
+    '$1\n        gradlePluginPortal { content { includeGroup("com.github.jk1") } }',
   );
-  if (!configuredGradle.includes("pureportal/pureportal-kit")) {
-    throw new Error("Generated Android Gradle build does not have the expected allprojects repositories.");
-  }
-  await writeFile(gradlePath, configuredGradle);
+if (!configuredGradle.includes("pureportal/pureportal-kit")) {
+  throw new Error("Generated Android Gradle build does not have the expected allprojects repositories.");
 }
+if (!configuredGradle.includes(licenseReportClasspath)) {
+  throw new Error("Generated Android Gradle build does not have the expected buildscript dependencies.");
+}
+await writeFile(gradlePath, configuredGradle);
 const appGradle = await readFile(appGradlePath, "utf8");
-if (!appGradle.includes(noticesScript)) {
-  await writeFile(appGradlePath, `${appGradle.trimEnd()}\n${noticesScript}\n`);
+if (!appGradle.includes(noticesTask)) {
+  await writeFile(appGradlePath, `${appGradle.trimEnd()}\n\n${noticesBuild}`);
 }
 await cp(iconSourcePath, resourcePath, { recursive: true, force: true });
 for (const source of ["MainActivity.kt", "SecureStorePlugin.kt"]) {

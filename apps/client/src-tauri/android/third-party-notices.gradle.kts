@@ -1,18 +1,4 @@
-import com.android.build.api.variant.ApplicationAndroidComponentsExtension
-import com.github.jk1.license.LicenseReportExtension
-import com.github.jk1.license.LicenseReportPlugin
-import com.github.jk1.license.render.TextReportRenderer
-
-buildscript {
-    repositories {
-        gradlePluginPortal()
-    }
-    dependencies {
-        classpath("com.github.jk1:gradle-license-report:3.1.6")
-    }
-}
-
-apply<LicenseReportPlugin>()
+apply(plugin = "com.github.jk1.dependency-license-report")
 
 abstract class PrepareThirdPartyNotices : DefaultTask() {
     @get:InputFiles
@@ -36,15 +22,17 @@ abstract class PrepareThirdPartyNotices : DefaultTask() {
 val androidNoticesName = "THIRD_PARTY_NOTICES_ANDROID.txt"
 val androidNoticesDirectory = layout.buildDirectory.dir("reports/third-party-notices")
 
-configure<LicenseReportExtension> {
+configure<com.github.jk1.license.LicenseReportExtension> {
     outputDir = androidNoticesDirectory.get().asFile.absolutePath
-    renderers = arrayOf(TextReportRenderer(androidNoticesName))
+    renderers = arrayOf<com.github.jk1.license.render.ReportRenderer>(
+        com.github.jk1.license.render.TextReportRenderer(androidNoticesName)
+    )
 }
 
 afterEvaluate {
     val releaseClasspaths = project.configurations.names
         .filter { it == "releaseRuntimeClasspath" || it.endsWith("ReleaseRuntimeClasspath") }
-    configure<LicenseReportExtension> {
+    configure<com.github.jk1.license.LicenseReportExtension> {
         configurations = releaseClasspaths.toTypedArray()
     }
 }
@@ -58,7 +46,11 @@ val prepareThirdPartyNotices = tasks.register<PrepareThirdPartyNotices>("prepare
     outputDirectory.set(layout.buildDirectory.dir("generated/third-party-notices"))
 }
 
-val androidComponents = extensions.getByType<ApplicationAndroidComponentsExtension>()
-androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
-    variant.sources.assets?.addGeneratedSourceDirectory(prepareThirdPartyNotices, PrepareThirdPartyNotices::outputDirectory)
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            prepareThirdPartyNotices,
+            PrepareThirdPartyNotices::outputDirectory
+        )
+    }
 }
