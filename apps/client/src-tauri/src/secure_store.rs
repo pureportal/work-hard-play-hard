@@ -18,7 +18,9 @@ mod platform {
     }
 
     pub fn set<R: Runtime>(_app: &AppHandle<R>, key: &str, value: &str) -> Result<(), String> {
-        entry(key)?.set_password(value).map_err(|error| error.to_string())
+        entry(key)?
+            .set_password(value)
+            .map_err(|error| error.to_string())
     }
 
     pub fn delete<R: Runtime>(_app: &AppHandle<R>, key: &str) -> Result<(), String> {
@@ -51,7 +53,8 @@ mod platform {
     pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         Builder::new("secure-store")
             .setup(|app, api| {
-                let handle = api.register_android_plugin("io.pureportal.northstar", "SecureStorePlugin")?;
+                let handle =
+                    api.register_android_plugin("io.pureportal.northstar", "SecureStorePlugin")?;
                 app.manage(AndroidKeystore(handle));
                 Ok(())
             })
@@ -89,12 +92,19 @@ pub use platform::plugin;
 use tauri::{AppHandle, Runtime};
 
 #[tauri::command]
-pub fn secure_store_get<R: Runtime>(app: AppHandle<R>, key: String) -> Result<Option<String>, String> {
+pub fn secure_store_get<R: Runtime>(
+    app: AppHandle<R>,
+    key: String,
+) -> Result<Option<String>, String> {
     platform::get(&app, &key)
 }
 
 #[tauri::command]
-pub fn secure_store_set<R: Runtime>(app: AppHandle<R>, key: String, value: String) -> Result<(), String> {
+pub fn secure_store_set<R: Runtime>(
+    app: AppHandle<R>,
+    key: String,
+    value: String,
+) -> Result<(), String> {
     platform::set(&app, &key, &value)
 }
 

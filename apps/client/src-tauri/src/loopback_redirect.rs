@@ -7,7 +7,8 @@ use tauri::{AppHandle, Emitter, Runtime};
 const CALLBACK_PATH: &str = "/callback";
 const WAIT_LIMIT: Duration = Duration::from_secs(600);
 const POLL_INTERVAL: Duration = Duration::from_millis(200);
-const PAGE: &str = "<!doctype html><meta charset=\"utf-8\"><title>Northstar</title><p>Return to Northstar.</p>";
+const PAGE: &str =
+    "<!doctype html><meta charset=\"utf-8\"><title>Northstar</title><p>Return to Northstar.</p>";
 
 fn request_target(stream: &TcpStream) -> Option<String> {
     let mut line = String::new();
@@ -43,7 +44,9 @@ fn serve<R: Runtime>(app: AppHandle<R>, listener: TcpListener) {
                     _ => respond(&stream, "404 Not Found", ""),
                 }
             }
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => thread::sleep(POLL_INTERVAL),
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                thread::sleep(POLL_INTERVAL)
+            }
             Err(_) => return,
         }
     }
@@ -52,8 +55,13 @@ fn serve<R: Runtime>(app: AppHandle<R>, listener: TcpListener) {
 #[tauri::command]
 pub fn start_loopback_redirect<R: Runtime>(app: AppHandle<R>) -> Result<u16, String> {
     let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| error.to_string())?;
-    listener.set_nonblocking(true).map_err(|error| error.to_string())?;
-    let port = listener.local_addr().map_err(|error| error.to_string())?.port();
+    listener
+        .set_nonblocking(true)
+        .map_err(|error| error.to_string())?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| error.to_string())?
+        .port();
     thread::spawn(move || serve(app, listener));
     Ok(port)
 }
