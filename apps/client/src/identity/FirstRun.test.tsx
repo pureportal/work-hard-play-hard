@@ -41,7 +41,7 @@ it("creates the owner from the setup link, saves sign-in settings, then loads th
     const method = init?.method ?? "GET";
     requests.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null });
     if (path === "/auth/config") {
-      return Response.json({ appName: "Northstar", methods: { passkey: true, email: false, password: true }, emailLink: false,
+      return Response.json({ appName: "Northstar", methods: { passkey: true, email: false, password: true }, usernames: false, emailLink: false,
         registration: "closed", rpId: "localhost", setup: step });
     }
     if (path === "/auth/setup") {

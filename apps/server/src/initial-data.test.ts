@@ -45,7 +45,7 @@ describe("workspace initialization", () => {
         method: "POST",
         url: "/auth/password/sign-in",
         headers: authHeaders(),
-        payload: { email: "maya@northstar.studio", password: TEST_PASSWORD },
+        payload: { login: "maya@northstar.studio", password: TEST_PASSWORD },
       });
       expect(response.statusCode).toBe(401);
       expect((await context.app.inject({ url: "/v1/session" })).json().setupRequired).toBe(true);

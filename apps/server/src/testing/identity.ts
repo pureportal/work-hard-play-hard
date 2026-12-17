@@ -63,7 +63,7 @@ export function authHeaders(cookie?: string): Record<string, string> {
 }
 
 export async function signIn(app: FastifyInstance, email: string, password = TEST_PASSWORD): Promise<string> {
-  const response = await app.inject({ method: "POST", url: "/auth/password/sign-in", headers: authHeaders(), payload: { email, password } });
+  const response = await app.inject({ method: "POST", url: "/auth/password/sign-in", headers: authHeaders(), payload: { login: email, password } });
   if (response.statusCode !== 200) throw new Error(`Sign-in failed: ${response.statusCode} ${response.body}`);
   return cookiesFrom(response, "");
 }

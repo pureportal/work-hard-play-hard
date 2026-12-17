@@ -49,7 +49,7 @@ describe("simulated workplace persistence", () => {
         for (const account of accounts) {
           const response = await application.app.inject({ method: "POST", url: "/auth/password/sign-in",
             headers: { origin: "http://localhost:5173", "content-type": "application/json" },
-            payload: { email: account.email, password: "password" } });
+            payload: { login: account.email, password: "password" } });
           expect(response.statusCode).toBe(200);
           const cookie = response.cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
           const bootstrap = (await application.app.inject({ url: "/v1/bootstrap", headers: { cookie } })).json();

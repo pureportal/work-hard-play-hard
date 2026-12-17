@@ -31,8 +31,8 @@ url = "2"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "54470612cec8b5e6496cc5540d8a613245bd9279", default-features = false, optional = true }
-tauri-plugin-pureportal-play-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "54470612cec8b5e6496cc5540d8a613245bd9279", optional = true }
+pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "2eacb763869e09d450ce9f517982746f94c5929a", default-features = false, optional = true }
+tauri-plugin-pureportal-play-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "2eacb763869e09d450ce9f517982746f94c5929a", optional = true }
 
 [profile.release]
 codegen-units = 1
