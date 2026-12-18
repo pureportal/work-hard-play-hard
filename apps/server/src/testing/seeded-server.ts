@@ -11,6 +11,7 @@ import { createSimulatedWorkplace, createWorkplaceAccounts } from "../seeding/wo
 const SERVER = fileURLToPath(new URL("../../dist/index.js", import.meta.url));
 const READY_ATTEMPTS = 480;
 const START_ATTEMPTS = 3;
+const OUTPUT_TAIL_LENGTH = 4000;
 
 class EarlyExitError extends Error {}
 
@@ -80,11 +81,16 @@ async function startServerOnce({ port, database, clientUrl }: SeededServerOption
       NORTHSTAR_LAN_DISCOVERY: "off",
       POSTGRES_DB_NAME: database,
     },
-    stdio: ["ignore", "ignore", "inherit"],
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  let output = "";
+  server.stdout.setEncoding("utf8");
+  server.stdout.on("data", (chunk: string) => {
+    output = (output + chunk).slice(-OUTPUT_TAIL_LENGTH);
   });
   const health = `http://127.0.0.1:${port}/v1/health/ready`;
   for (let attempt = 0; attempt < READY_ATTEMPTS; attempt += 1) {
-    if (server.exitCode !== null) throw new EarlyExitError(`Northstar exited with ${server.exitCode}`);
+    if (server.exitCode !== null) throw new EarlyExitError(`Northstar exited with ${server.exitCode}: ${output.trim()}`);
     const ready = await fetch(health).then((response) => response.ok, () => false);
     if (ready) return server;
     await new Promise((resolve) => setTimeout(resolve, 250));
