@@ -107,10 +107,9 @@ People, rooms, conversations, messages and meetings are resources
 MCP endpoint accepts.
 
 `NORTHSTAR_LAN_DISCOVERY=on` advertises the MCP server on the local network as
-`_pureportal-mcp._tcp`, so Machdoch lists it under Detected. The advertisement
-carries this machine's host name and the scheme and port of `CLIENT_URL`;
-`CLIENT_URL` must use that host name for the connection to work. In Docker the
-server needs host networking for mDNS.
+`_pureportal-mcp._tcp` with the host name, scheme and port of `CLIENT_URL`, so
+Machdoch lists it under Detected. `CLIENT_URL` must use a host name the other
+computers can resolve. In Docker the server needs host networking for mDNS.
 
 Every tool call is recorded with its client and tool for 30 days and shown in
 Connected apps. A client's first call and bursts of writes are logged as

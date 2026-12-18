@@ -15,7 +15,14 @@ export function advertiseOnLan(app: FastifyInstance, { publicOrigin, name }: { p
   const scheme = origin.protocol === "https:" ? "https" : "http";
   let advertisement: { stop(): Promise<void> } | undefined;
   app.addHook("onListen", async () => {
-    advertisement = advertiseLanServer({ name, app: SLUG, port: Number(origin.port) || DEFAULT_PORTS[scheme], path: "/mcp", scheme });
+    advertisement = advertiseLanServer({
+      name,
+      app: SLUG,
+      host: origin.hostname,
+      port: Number(origin.port) || DEFAULT_PORTS[scheme],
+      path: "/mcp",
+      scheme,
+    });
     app.log.info({ origin: origin.origin }, "Advertising the MCP server on the local network");
   });
   app.addHook("onClose", async () => {
