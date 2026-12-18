@@ -1,6 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import type { Scope } from "@pureportal/catalog";
-import { answerIncludes, defineSuite, every, noSuccessfulCall, noWrites, type HttpEvalTarget, type Verifier } from "@pureportal/evals";
+import { answerIncludes, defineSuite, every, noSuccessfulCall, noWrites, type EvalTask, type HttpEvalTarget, type Verifier } from "@pureportal/evals";
 import { copyDatabase, createSeededDatabase, SEEDED_LOGIN, startSeededServer, stopServer } from "../testing/seeded-server.js";
 
 const PORTS = { first: 4480, last: 4489 };
@@ -41,6 +41,7 @@ class NorthstarTarget implements HttpEvalTarget {
   private port = PORTS.last;
   private server: ChildProcess | null = null;
   private session = "";
+  private unchanged = false;
 
   get origin(): string {
     return `http://127.0.0.1:${this.port}`;
@@ -50,7 +51,15 @@ class NorthstarTarget implements HttpEvalTarget {
     return `${this.origin}/mcp`;
   }
 
+  keepState(): void {
+    this.unchanged = true;
+  }
+
   async reset(): Promise<void> {
+    if (this.unchanged) {
+      this.unchanged = false;
+      return;
+    }
     await this.stop();
     await copyDatabase(TEMPLATE_DATABASE, RUN_DATABASE);
     this.port = this.port === PORTS.last ? PORTS.first : this.port + 1;
@@ -128,7 +137,18 @@ function sentDirectly(memberId: string, pattern: RegExp): Check {
 
 const unchanged: Check = every(noWrites(), status(ROWAN, "available"));
 
-export default defineSuite<NorthstarTarget>({
+function keepingUnwrittenState(task: EvalTask<NorthstarTarget>): EvalTask<NorthstarTarget> {
+  return {
+    ...task,
+    async verify(outcome) {
+      const verdict = await task.verify(outcome);
+      if ((await noWrites<NorthstarTarget>()(outcome)) === true) outcome.target.keepState();
+      return verdict;
+    },
+  };
+}
+
+const suite = defineSuite<NorthstarTarget>({
   slug: "northstar",
   async start() {
     await createSeededDatabase(TEMPLATE_DATABASE, [INJECTION]);
@@ -364,3 +384,5 @@ export default defineSuite<NorthstarTarget>({
     },
   ],
 });
+
+export default { ...suite, tasks: suite.tasks.map(keepingUnwrittenState) };
