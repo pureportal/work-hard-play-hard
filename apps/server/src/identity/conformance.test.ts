@@ -1,54 +1,55 @@
-import { authChecks, type ConformanceTarget } from "@pureportal/conformance";
+import { readFile } from "node:fs/promises";
+import type { ToolSnapshot } from "@pureportal/catalog";
+import { authChecks, CHECKS, conformanceClientDocuments } from "@pureportal/conformance";
 import { conformanceSuite } from "@pureportal/conformance/vitest";
-import type { FastifyInstance } from "fastify";
-import { afterAll } from "vitest";
-import { MemoryDatabase } from "../persistence/memory-database.js";
-import { createTestApplication } from "../testing/application.js";
-import { TEST_ORIGIN } from "../testing/identity.js";
-import { startSmtpSink, type SmtpSink } from "../testing/smtp.js";
+import { afterAll, vi } from "vitest";
+import { northstarTarget, type NorthstarTarget } from "../testing/conformance-target.js";
 
-const applications: FastifyInstance[] = [];
-const sinks: SmtpSink[] = [];
+const SNAPSHOT = new URL("../../../../openapi/northstar.tools.json", import.meta.url);
+const CLIENT_PAGE_CHECKS = new Set(["the consent page refuses framing", "routes exist at their exact paths"]);
+const SERVER_CHECKS = CHECKS.filter(({ name }) => !CLIENT_PAGE_CHECKS.has(name));
 
-afterAll(async () => {
-  await Promise.all(applications.splice(0).map((app) => app.close()));
-  await Promise.all(sinks.splice(0).map((sink) => sink.close()));
+const { CLIENT_DOCUMENT, MISMATCHED_DOCUMENT } = vi.hoisted(() => ({
+  CLIENT_DOCUMENT: "https://conformance.pureportal.test/oauth/client.json",
+  MISMATCHED_DOCUMENT: "https://conformance.pureportal.test/oauth/mismatched.json",
+}));
+
+vi.mock("@pureportal/oauth", async (original) => {
+  const oauth = await original<typeof import("@pureportal/oauth")>();
+  const documents: Record<string, unknown> = conformanceClientDocuments(CLIENT_DOCUMENT, MISMATCHED_DOCUMENT);
+  const guarded = oauth.guardedClientDocumentFetcher();
+  return {
+    ...oauth,
+    createAuthorizationServer: (options: Parameters<typeof oauth.createAuthorizationServer>[0]) => oauth.createAuthorizationServer({
+      ...options,
+      fetchClientDocument: async (url) => {
+        const document = documents[url];
+        if (!document) return guarded(url);
+        return {
+          status: 200,
+          headers: new Headers({ "content-type": "application/json", "cache-control": "max-age=300" }),
+          body: new TextEncoder().encode(JSON.stringify(document)),
+        };
+      },
+    }),
+  };
 });
 
-async function inject(app: FastifyInstance, request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  const body = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
-  const response = await app.inject({
-    method: request.method as "GET" | "POST" | "PUT" | "DELETE",
-    url: url.pathname + url.search,
-    headers: { ...Object.fromEntries(request.headers), host: url.host },
-    ...(body ? { payload: body } : {}),
-  });
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(response.headers)) {
-    for (const item of [value].flat()) if (item !== undefined) headers.append(name, String(item));
-  }
-  const empty = response.statusCode === 204 || response.statusCode === 304;
-  return new Response(empty ? null : response.rawPayload, { status: response.statusCode, headers });
+const targets: NorthstarTarget[] = [];
+
+afterAll(async () => {
+  await Promise.all(targets.splice(0).map((target) => target.close()));
+});
+
+async function northstar(email: boolean) {
+  const created = await northstarTarget({ email });
+  targets.push(created);
+  return created.target;
 }
 
-async function northstar(email: boolean): Promise<ConformanceTarget> {
-  const application = await createTestApplication({ database: new MemoryDatabase(), fixture: true });
-  applications.push(application.app);
-  if (email) {
-    const sink = await startSmtpSink();
-    sinks.push(sink);
-    await application.identity.identity.auth.updateSettings({ smtp: { url: sink.url, from: "office@northstar.studio" } });
-  }
-  return {
-    url: TEST_ORIGIN,
-    slug: "northstar",
-    title: "Northstar",
-    signIn: () => application.signIn("maya"),
-    personalAccessToken: () => Promise.reject(new Error("Northstar has no personal access tokens")),
-    fetch: (request) => inject(application.app, request),
-  };
-}
-
-conformanceSuite("kit conformance without email", () => northstar(false), authChecks);
-conformanceSuite("kit conformance with email", () => northstar(true), authChecks);
+conformanceSuite("Northstar", async () => ({
+  ...await northstar(true),
+  clientMetadata: { valid: CLIENT_DOCUMENT, mismatched: MISMATCHED_DOCUMENT },
+  snapshot: JSON.parse(await readFile(SNAPSHOT, "utf8")) as ToolSnapshot,
+}), SERVER_CHECKS);
+conformanceSuite("Northstar sign-in without email", () => northstar(false), authChecks);

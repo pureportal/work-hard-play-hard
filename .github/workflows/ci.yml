@@ -106,6 +106,9 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm install --frozen-lockfile
 
+      - name: Check the API document and generated client
+        run: pnpm api:check
+
       - name: Validate workspace
         run: pnpm check
 
@@ -154,8 +157,8 @@ jobs:
       - name: Verify client and API health
         run: curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8080/v1/health/ready
 
-      - name: Verify client cache headers and missing assets
-        run: node scripts/client-delivery-check.mjs http://127.0.0.1:8080
+      - name: Verify client pages, assets and agent routes
+        run: node scripts/client-delivery-check.mjs http://localhost:8080
 
       - name: Show deployment logs
         if: failure()

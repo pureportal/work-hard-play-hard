@@ -37,4 +37,29 @@ for (const path of ["/assets/client-delivery-missing.js", "/optimized-images/cli
   assert.notEqual(await response.text(), index, path);
 }
 
-console.log("Verified HTML revalidation, immutable assets, and uncached missing-asset responses.");
+for (const path of ["/oauth/consent?request=delivery-check", "/settings/connected-apps", "/settings/access-tokens", "/settings/connect-agent", "/settings/webhooks"]) {
+  const response = await request(path);
+  assert.equal(response.status, 200, path);
+  assert.equal(await response.text(), index, path);
+  assert.equal(response.headers.get("x-frame-options"), "DENY", path);
+  assert.match(response.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/, path);
+}
+
+for (const [path, type] of [["/api/v1/openapi.json", /json/], ["/api/docs", /html/], ["/icon.svg", /svg/], ["/icon-512.png", /png/],
+  ["/.well-known/oauth-protected-resource/mcp", /json/], ["/.well-known/oauth-authorization-server", /json/]]) {
+  const response = await request(path);
+  assert.equal(response.status, 200, path);
+  assert.match(response.headers.get("content-type") ?? "", type, path);
+  await response.arrayBuffer();
+}
+
+const mcp = await fetch(new URL("/mcp", origin), {
+  method: "POST",
+  headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  signal: AbortSignal.timeout(10_000),
+});
+assert.equal(mcp.status, 401, "/mcp");
+assert.match(mcp.headers.get("www-authenticate") ?? "", /resource_metadata=/, "/mcp");
+
+console.log("Verified HTML revalidation, immutable assets, uncached missing assets, framing protection and the routes agents use.");

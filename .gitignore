@@ -1,6 +1,8 @@
 node_modules/
 dist/
 apps/client/dist-native/
+apps/client/parity-results/
+apps/client/test-results/
 .data/
 .vite/
 coverage/
