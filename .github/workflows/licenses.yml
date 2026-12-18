@@ -34,7 +34,7 @@ jobs:
           tool: cargo-deny,cargo-about
       - run: pnpm install --frozen-lockfile --ignore-scripts
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
         working-directory: app
       - run: pnpm run licenses:check
         working-directory: app

@@ -103,7 +103,7 @@ jobs:
 
       - name: Install dependencies
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
         run: pnpm install --frozen-lockfile
 
       - name: Check the API document and generated client
@@ -148,7 +148,7 @@ jobs:
 
       - name: Build deployment images
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
         run: docker compose --env-file .env.example build server client
 
       - name: Start deployment
