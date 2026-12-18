@@ -12,7 +12,7 @@ const fixture = createArcadeReviewFixture();
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   await fixture.install(context);
-  await context.route("**/v1/me/game-guide", (route) => route.fulfill({ json: { status: "completed" } }));
+  await context.route("**/api/v1/game-guides/current", (route) => route.fulfill({ json: { status: "completed" } }));
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
   await page.goto("http://127.0.0.1:5173", { waitUntil: "domcontentloaded" });

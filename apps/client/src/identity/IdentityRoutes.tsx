@@ -6,7 +6,7 @@ import { ConsentPage } from "./ConsentPage";
 import { LEGAL_LINKS } from "./legal-links";
 
 export const ACTION_PATH = "/sign-in/action";
-export const CONSENT_PATH = "/sign-in/consent";
+export const CONSENT_PATH = "/oauth/consent";
 export const SECURITY_QUERY = "security";
 
 export function isIdentityRoute(pathname: string): boolean {

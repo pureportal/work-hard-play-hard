@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ServerCog } from "lucide-react";
+import { Bot, ServerCog } from "lucide-react";
 import { SecuritySettings } from "@pureportal/auth-react";
 import type { CorporateIdentity, Member, PlayerKidnappingSettings } from "@workhard/shared";
 import { version as clientVersion } from "../../package.json";
@@ -14,6 +14,7 @@ import { hasEntitlement, requestPlanTab, useServerPlan } from "../billing/use-se
 import { AuthTheme } from "../identity/AuthTheme";
 import { SECURITY_QUERY } from "../identity/IdentityRoutes";
 import { isNativeClient } from "../native-client";
+import { CONNECT_AGENT_PATH } from "../settings/agent-settings-routes";
 
 const ownerDeletionBlocked = () => "The server owner's account can't be deleted.";
 
@@ -52,6 +53,7 @@ export function SettingsPanel({ onRescue, connected, members, currentUserId, cor
         <summary>Account security</summary>
         <AuthTheme identity={corporateIdentity}><SecuritySettings onSignedOut={onSignedOut} deletionBlocked={ownerDeletionBlocked} connectedApps /></AuthTheme>
       </details>}
+      {!isNativeClient() && <a className="secondary-button" href={CONNECT_AGENT_PATH}><Bot size={18} />Agents and integrations</a>}
       {hasEntitlement(plan, "integrations.spotify")
         ? <SpotifySettings />
         : plan && onServerSettings && <section className="settings-section" aria-label="Spotify"><h3>Spotify</h3>

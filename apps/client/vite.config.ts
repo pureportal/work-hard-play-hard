@@ -3,12 +3,16 @@ import react from "@vitejs/plugin-react";
 
 const tauriDevHost = process.env.TAURI_DEV_HOST;
 
-const server = { target: "http://127.0.0.1:3001", xfwd: true };
+const server = { target: process.env.NORTHSTAR_API_URL ?? "http://127.0.0.1:3001", xfwd: true };
 const apiProxy = {
   "/v1": { ...server, ws: true },
   "^/auth(/|$)": server,
-  "/oauth/": server,
+  "/api/": server,
+  "^/mcp(/|$)": server,
+  "/open/": server,
+  "^/oauth/(authorize|token|register|revoke)(\\?|$)": server,
   "/.well-known/oauth-": server,
+  "^/icon(\\.svg|-512\\.png)$": server,
 };
 
 export default defineConfig({

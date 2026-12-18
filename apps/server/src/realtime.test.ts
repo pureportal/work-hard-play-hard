@@ -11,6 +11,10 @@ type TestApplication = Awaited<ReturnType<typeof createTestApplication>>;
 const applications: TestApplication[] = [];
 const sockets: WebSocket[] = [];
 
+function setBusy(context: TestApplication, cookie: string) {
+  return context.app.inject({ method: "PUT", url: "/api/v1/statuses/current", headers: authHeaders(cookie), payload: { availability: "busy" } });
+}
+
 afterEach(async () => {
   for (const socket of sockets.splice(0)) {
     socket.terminate();
@@ -58,11 +62,7 @@ describe("realtime transport", () => {
         && event.member.id === "user-maya"
         && event.member.availability === "busy",
     );
-    socket.send(JSON.stringify({
-      type: "presence.set_availability",
-      requestId: "set-busy",
-      availability: "busy",
-    }));
+    expect((await setBusy(context, cookie)).statusCode).toBe(200);
     await expect(presence).resolves.toMatchObject({
       type: "presence.changed",
       member: { id: "user-maya", availability: "busy" },
@@ -99,7 +99,7 @@ describe("realtime transport", () => {
       .toBeLessThan(events.findIndex((event) => event.type === "session.synced"));
     const response = waitForEvent(socket, (event) => event.type === "presence.changed"
       && event.member.id === "user-maya" && event.member.availability === "busy");
-    socket.send(JSON.stringify({ type: "presence.set_availability", requestId: "after-sync", availability: "busy" }));
+    expect((await setBusy(context, cookie)).statusCode).toBe(200);
     await expect(response).resolves.toMatchObject({ type: "presence.changed", member: { id: "user-maya", availability: "busy" } });
   });
 

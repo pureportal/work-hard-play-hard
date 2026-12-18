@@ -113,7 +113,6 @@ const SNAPSHOT_COMMAND_TYPES = new Set<ClientCommand["type"]>([
   "kidnapping.stop",
   "kidnapping.global_settings_update",
   "kidnapping.player_settings_update",
-  "presence.set_availability",
   "presence.set_idle",
   "proximity.set_media",
   "proximity.leave",
@@ -203,6 +202,7 @@ interface RecentGroupReaction {
 }
 
 export class WorldRuntime {
+  private meetingChanged: ((meeting: Meeting, change: "started" | "ended") => void) | undefined;
   private readonly players = new Map<string, WorldPlayer>();
   private readonly connectedPlayersByFloor = new Map<string, Set<WorldPlayer>>();
   private tickRoomOccupancy: Map<string, Map<string, number>> | undefined;
@@ -492,9 +492,6 @@ export class WorldRuntime {
         case "kidnapping.player_settings_update":
           this.updatePlayerKidnappingSettings(peer, command.settings);
           break;
-        case "presence.set_availability":
-          this.setAvailability(peer, command.availability);
-          break;
         case "presence.set_idle":
           this.setIdle(peer, command.idle);
           break;
@@ -507,9 +504,6 @@ export class WorldRuntime {
           break;
         case "proximity.signal":
           this.proximitySessions.signal(peer.id, command.sessionId, command.targetSessionId, command.signal);
-          break;
-        case "chat.send":
-          this.sendChat(peer, command.requestId, command.conversationId, command.body);
           break;
         case "project.edit":
           this.projects.edit(peer, command.requestId, command.baseRevision, command.fundId, command.edit, command.draftId, command.proposalId);
@@ -733,6 +727,10 @@ export class WorldRuntime {
       }
       return player;
     });
+  }
+
+  watchMeetings(listener: (meeting: Meeting, change: "started" | "ended") => void): void {
+    this.meetingChanged = listener;
   }
 
   publishChatMessage(message: ChatMessage): void {
@@ -1873,30 +1871,29 @@ export class WorldRuntime {
     }
   }
 
-  private setAvailability(peer: Peer, availability: WorldPlayer["availability"]): void {
-    const player = this.players.get(peer.userId);
-    if (!player) {
-      throw new Error("WORLD_NOT_READY");
+  setAvailability(userId: string, availability: WorldPlayer["availability"]): Member {
+    const member = this.store.updateAvailability(userId, availability);
+    this.refreshDerivedAway(userId);
+    const player = this.players.get(userId);
+    if (player) {
+      player.availability = this.store.getVisibleMember(userId)!.availability;
+      this.dirtySnapshotFloorIds.add(player.floorId);
     }
-    peer.idle = false;
-    const member = this.store.updateAvailability(peer.userId, availability);
-    this.refreshDerivedAway(peer.userId);
-    player.availability = this.store.getVisibleMember(peer.userId)!.availability;
-    this.dirtySnapshotFloorIds.add(player.floorId);
     this.broadcast({ type: "presence.changed", member });
     if (availability === "dnd") {
-      for (const [userId, movement] of this.movements) {
-        if (movement.approachUserId === peer.userId) {
-          this.cancelApproach(userId, movement, "PERSON_UNAVAILABLE");
+      for (const [approacherId, movement] of this.movements) {
+        if (movement.approachUserId === userId) {
+          this.cancelApproach(approacherId, movement, "PERSON_UNAVAILABLE");
         }
       }
       for (const call of this.calls.values()) {
-        if (call.state === "ringing" && call.targetUserId === peer.userId) {
+        if (call.state === "ringing" && call.targetUserId === userId) {
           this.finishCall(call, "declined");
         }
       }
     }
     this.reconcileProximityCalls();
+    return this.store.getVisibleMember(userId)!;
   }
 
   private setIdle(peer: Peer, idle: boolean): void {
@@ -1954,12 +1951,6 @@ export class WorldRuntime {
       player.proximity = { microphone: session.microphone, camera: session.camera, ...(session.callId ? { callId: session.callId } : {}) };
     }
     for (const player of this.players.values()) if (!readyUserIds.has(player.userId)) delete player.proximity;
-  }
-
-  private sendChat(peer: Peer, requestId: string, conversationId: string, body: string): void {
-    const message = this.store.addMessage(conversationId, peer.userId, body);
-    this.publishChatMessage(message);
-    peer.send({ type: "chat.ack", requestId, messageId: message.id });
   }
 
   private rescuePlayer(peer: Peer, requestId: string): void {
@@ -3736,7 +3727,9 @@ export class WorldRuntime {
     }
     this.clearRecentGroupReactionsForUser(userId);
     this.endCallsForUser(userId);
+    const previousStatus = meeting.status;
     const joined = this.store.joinMeeting(meeting.id, userId);
+    if (previousStatus !== "live") this.meetingChanged?.(joined, "started");
     this.proximitySessions.delete(userId);
     const player = this.players.get(userId);
     if (player) {
@@ -3755,7 +3748,9 @@ export class WorldRuntime {
       return;
     }
     this.activeMeetings.delete(userId);
+    const previousStatus = this.store.getMeeting(meetingId)?.status;
     const meeting = this.store.leaveMeeting(meetingId, userId);
+    if (previousStatus === "live" && meeting.status !== "live") this.meetingChanged?.(meeting, "ended");
     this.reconcileProximityCalls();
     this.meetingSessions.removeUser(userId, requestId);
     this.sendToUser(userId, { type: "workspace.access_updated", access: this.store.getWorkspaceAccess(userId) });

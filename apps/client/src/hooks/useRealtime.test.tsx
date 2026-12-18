@@ -152,9 +152,9 @@ describe("useRealtime", () => {
     act(() => vi.advanceTimersByTime(0));
     const socket = MockWebSocket.instances[0]!;
     const command: ClientCommand = {
-      type: "presence.set_availability",
+      type: "presence.set_idle",
       requestId: "request-one",
-      availability: "busy",
+      idle: true,
     };
 
     act(() => socket.open());
@@ -334,12 +334,7 @@ describe("useRealtime", () => {
 
     let sent = true;
     act(() => {
-      sent = result.current.send({
-        type: "chat.send",
-        requestId: "buffered-message",
-        conversationId: "conversation-one",
-        body: "Keep this draft",
-      });
+      sent = result.current.send({ type: "movement.stop", requestId: "buffered-command" });
     });
     expect(sent).toBe(false);
     expect(socket.sent).toHaveLength(0);

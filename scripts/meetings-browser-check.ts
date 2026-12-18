@@ -54,10 +54,17 @@ async function command(page: Page, input: ClientCommand) {
   const response = await page.waitForFunction(({ input, after }) => globalThis.meetingCheck.events.slice(after).find((event) => {
     if ("requestId" in input && "requestId" in event && input.requestId === event.requestId) return true;
     if (input.type === "meeting.lock") return event.type === "meeting.media_state" && event.session.sessionId === input.sessionId && event.session.locked === input.locked;
-    if (input.type === "chat.send") return event.type === "chat.message_created" && event.message.body === input.body && event.message.conversationId === input.conversationId;
     return false;
   }), { input, after }, { timeout: 10_000 });
   return response.jsonValue();
+}
+
+async function postMeetingChat(page: Page, body: string): Promise<number> {
+  return page.evaluate(async (value) => (await fetch("/api/v1/conversations/conversation-daily/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ body: value }),
+  })).status, body);
 }
 
 async function join(page: Page, meetingId = "meeting-product-crit", invitationId?: string): Promise<MeetingMediaSession> {
@@ -138,7 +145,7 @@ try {
   await connected(theo, 2);
   checks.push("Locked entry is denied, an invitation admits its recipient, and an old leave cannot close the new session");
 
-  await command(maya, { type: "chat.send", requestId: crypto.randomUUID(), conversationId: "conversation-daily", body: "Browser meeting check" });
+  assert.equal(await postMeetingChat(maya, "Browser meeting check"), 201);
   await Promise.all([leo, theo].map((page) => page.waitForFunction(() => globalThis.meetingCheck.events.some((event) => event.type === "chat.message_created" && event.message.body === "Browser meeting check"))));
   await leo.evaluate(() => globalThis.meetingCheck.socket.close());
   await maya.waitForFunction(() => globalThis.meetingCheck.connection!.getSnapshot().session.participants.length === 2);
@@ -146,8 +153,7 @@ try {
   await connected(maya, 1);
   const outsider = await command(theo, { type: "meeting.leave", requestId: crypto.randomUUID(), meetingId: rejoined.meetingId, sessionId: rejoined.sessionId });
   assert.equal(outsider?.type, "meeting.left");
-  const blockedChat = await command(theo, { type: "chat.send", requestId: crypto.randomUUID(), conversationId: "conversation-daily", body: "Must not send" });
-  assert.equal(blockedChat?.type, "command.error");
+  assert.equal(await postMeetingChat(theo, "Must not send"), 404);
   checks.push("Meeting chat reaches participants, access ends on leave, and interrupted connections remove peers and stop capture");
 
   await leo.reload();

@@ -1,0 +1,49 @@
+.consent-card h1 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.consent-card > p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.consent-client {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.consent-client img {
+  border-radius: 8px;
+}
+
+.consent-scopes {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+  padding: 0;
+  border: 0;
+}
+
+.consent-scopes legend {
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.consent-scopes label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.consent-card [role="alert"] {
+  color: var(--danger);
+}
+
+.consent-card .auth-form {
+  margin-top: 20px;
+}

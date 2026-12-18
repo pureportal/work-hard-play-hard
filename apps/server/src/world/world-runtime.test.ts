@@ -382,37 +382,25 @@ describe("WorldRuntime calls", () => {
     const mayaEvents: ServerEvent[] = [];
     const leoEvents: ServerEvent[] = [];
     const mayaPeer = connect(runtime, "user-maya", mayaEvents);
-    const leoPeer = connect(runtime, "user-leo", leoEvents);
+    connect(runtime, "user-leo", leoEvents);
 
     send(runtime, mayaPeer, {
       type: "call.request",
       requestId: "ring-leo",
       targetUserId: "user-leo",
     });
-    send(runtime, leoPeer, {
-      type: "presence.set_availability",
-      requestId: "enable-dnd",
-      availability: "dnd",
-    });
+    runtime.setAvailability("user-leo", "dnd");
 
     expect(latestCall(mayaEvents)).toMatchObject({ state: "declined", direction: "outgoing" });
     expect(latestCall(leoEvents)).toMatchObject({ state: "declined", direction: "incoming" });
 
-    send(runtime, leoPeer, {
-      type: "presence.set_availability",
-      requestId: "disable-dnd",
-      availability: "available",
-    });
+    runtime.setAvailability("user-leo", "available");
     send(runtime, mayaPeer, {
       type: "movement.approach_user",
       requestId: "approach-leo",
       targetUserId: "user-leo",
     });
-    send(runtime, leoPeer, {
-      type: "presence.set_availability",
-      requestId: "enable-dnd-again",
-      availability: "dnd",
-    });
+    runtime.setAvailability("user-leo", "dnd");
 
     expect(mayaEvents).toContainEqual(expect.objectContaining({
       type: "command.error",
@@ -1393,40 +1381,20 @@ describe("WorldRuntime private-room access", () => {
 
 describe("WorldRuntime chat privacy", () => {
   it("delivers direct messages only to conversation participants", () => {
-    const runtime = new WorldRuntime(new WorkspaceStore(createTestData()));
+    const store = new WorkspaceStore(createTestData());
+    const runtime = new WorldRuntime(store);
     const mayaEvents: ServerEvent[] = [];
     const leoEvents: ServerEvent[] = [];
     const jonasEvents: ServerEvent[] = [];
-    const mayaPeer = connect(runtime, "user-maya", mayaEvents);
+    connect(runtime, "user-maya", mayaEvents);
     connect(runtime, "user-leo", leoEvents);
     connect(runtime, "user-jonas", jonasEvents);
 
-    send(runtime, mayaPeer, {
-      type: "chat.send",
-      requestId: "private-message",
-      conversationId: "conversation-leo",
-      body: "Direct only.",
-    });
+    runtime.publishChatMessage(store.addMessage("conversation-leo", "user-maya", "Direct only."));
 
     expect(mayaEvents).toContainEqual(expect.objectContaining({ type: "chat.message_created" }));
     expect(leoEvents).toContainEqual(expect.objectContaining({ type: "chat.message_created" }));
     expect(jonasEvents.some((event) => event.type === "chat.message_created")).toBe(false);
-    runtime.stop();
-  });
-
-  it("rejects messages to a direct conversation the sender does not belong to", () => {
-    const runtime = new WorldRuntime(new WorkspaceStore(createTestData()));
-    const jonasEvents: ServerEvent[] = [];
-    const jonasPeer = connect(runtime, "user-jonas", jonasEvents);
-
-    send(runtime, jonasPeer, {
-      type: "chat.send",
-      requestId: "forbidden-message",
-      conversationId: "conversation-leo",
-      body: "Should not send.",
-    });
-
-    expect(jonasEvents.at(-1)).toMatchObject({ type: "command.error", code: "CONVERSATION_FORBIDDEN" });
     runtime.stop();
   });
 });

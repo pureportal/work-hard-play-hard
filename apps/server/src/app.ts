@@ -5,6 +5,8 @@ import { FALLING_BLOCKS_DEFINITION_ID, type ClientCommand, type ServerEvent, typ
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import serverPackage from "../package.json" with { type: "json" };
 import { characterAppearanceSchema } from "./avatar/character-schema.js";
+import { registerAgentAccess } from "./api/agent-access.js";
+import { advertiseOnLan } from "./api/lan-discovery.js";
 import { registerIdentityRoutes } from "./identity/identity-routes.js";
 import { registerSignInConnectionRoutes } from "./identity/sign-in-connection-routes.js";
 import { clientInfo, toFetchRequest } from "./identity/fetch-bridge.js";
@@ -28,7 +30,6 @@ import { PostgreSqlDatabase } from "./persistence/postgresql-database.js";
 import {
   clientCommandSchema,
   corporateIdentityBodySchema,
-  directConversationBodySchema,
   registrationSettingsBodySchema,
 } from "./protocol.js";
 import { createInitialData } from "./initial-data.js";
@@ -45,7 +46,6 @@ import { registerGitHubAdminRoutes } from "./github/github-admin-routes.js";
 import { approvalRatesSchema } from "./economy/public-economy-schema.js";
 import { GitHubService } from "./github/github-service.js";
 import { registerGitHubRoutes } from "./github/github-routes.js";
-import { registerGameGuideRoutes } from "./guide/game-guide-routes.js";
 import { GITHUB_TRAY_ASSET_ID, canUseWorkObject } from "@workhard/shared";
 import type { FastifyReply } from "fastify";
 import { Billing, type NorthstarEntitlement } from "./billing/billing.js";
@@ -55,7 +55,7 @@ import { registerPlanRoutes } from "./billing/plan-routes.js";
 const UPLOAD_WINDOW_MS = 15 * 60 * 1_000;
 const IDENTITY_MAINTENANCE_MS = 60 * 60 * 1_000;
 const REALTIME_PROTOCOL = "northstar";
-const SELF_GUARDED_PATHS = ["/auth/", "/auth?", "/oauth/", "/.well-known/"];
+const SELF_GUARDED_PATHS = ["/auth/", "/auth?", "/oauth/", "/.well-known/", "/api/", "/mcp", "/open/", "/icon.svg", "/icon-512.png"];
 const AUTHENTICATION_CLOSE_CODE = 4_401;
 const REALTIME_COMMAND_LIMIT = 200;
 const REALTIME_COMMAND_WINDOW_MS = 1_000;
@@ -81,6 +81,7 @@ interface ApplicationOptions {
   trustProxy?: string;
   chessNow?: () => Date;
   billing?: Billing;
+  lanDiscovery?: boolean;
 }
 
 export interface ApplicationContext {
@@ -96,7 +97,7 @@ export interface ApplicationContext {
 export async function createApplication(options: ApplicationOptions): Promise<ApplicationContext> {
   const initialSpotifyConfig = options.spotifyConfig === null ? undefined : options.spotifyConfig ?? readSpotifyConfig();
   const clientUrl = normalizeClientUrl(options.clientUrl ?? process.env.CLIENT_URL ?? "http://127.0.0.1:5173");
-  const clientOrigins = resolveClientOrigins(clientUrl, options.clientOrigins ?? parseClientOrigins(process.env.CLIENT_ORIGINS));
+  const clientOrigins = resolveClientOrigins(clientUrl, options.clientOrigins ?? parseList(process.env.CLIENT_ORIGINS));
   const publicOrigin = new URL(clientUrl).origin;
   const app = Fastify({ logger: options.logger ?? false, trustProxy: options.trustProxy ?? false });
   const database = options.database ?? await PostgreSqlDatabase.connect();
@@ -290,6 +291,18 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
 
   await registerIdentityRoutes(app, { identity, viewers, membership, store, publicOrigin, revokeAppAccess });
   registerSignInConnectionRoutes(app, { identity, viewers, pool: options.identity.pool, publicOrigin });
+  const officeEvents = await registerAgentAccess(app, {
+    pool: options.identity.pool,
+    publicOrigin,
+    secret: options.identity.secret,
+    version: serverPackage.version,
+    store,
+    runtime,
+    database,
+    workspaceIdentity,
+    allowedHostnames: parseList(process.env.NORTHSTAR_MCP_ALLOWED_HOSTS),
+  });
+  if (options.lanDiscovery) advertiseOnLan(app, { publicOrigin, name: store.getCorporateIdentity().applicationName });
 
   const setupRequired = async (request: FastifyRequest) => {
     const { headers } = toFetchRequest(request, publicOrigin);
@@ -309,8 +322,6 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
       corporateIdentity: store.getCorporateIdentity(),
     };
   });
-
-  registerGameGuideRoutes(app, database, authenticatedUser);
 
   app.get("/v1/bootstrap", async (request, reply) => {
     const user = await authenticatedUser(request);
@@ -504,28 +515,6 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     return member;
   });
 
-  app.post("/v1/conversations/direct", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    const parsed = directConversationBodySchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ code: "DIRECT_CONVERSATION_INVALID", message: "Choose a person." });
-    }
-    try {
-      const result = store.getOrCreateDirectConversation(user.id, parsed.data.targetUserId);
-      if (result.created) {
-        runtime.publishConversation(result.conversation);
-      }
-      return reply.code(result.created ? 201 : 200).send(result.conversation);
-    } catch (error) {
-      const code = error instanceof Error ? error.message : "DIRECT_CONVERSATION_FAILED";
-      const status = code === "USER_NOT_FOUND" ? 404 : 400;
-      return reply.code(status).send({ code, message: code === "USER_NOT_FOUND" ? "Person not found." : "Choose another person." });
-    }
-  });
-
   app.post("/v1/conversations/:conversationId/images", async (request, reply) => {
     const user = await authenticatedUser(request);
     if (!user) {
@@ -557,6 +546,7 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     try {
       const message = store.addMessage(conversationId, user.id, "", [attachment]);
       runtime.publishChatMessage(message);
+      officeEvents.messagePosted(message);
       return reply.code(201).send(message);
     } catch (error) {
       await chatImages.remove(imageId);
@@ -916,7 +906,7 @@ function decodeFileName(header: string | string[] | undefined): string | undefin
   }
 }
 
-function parseClientOrigins(value: string | undefined): string[] {
+function parseList(value: string | undefined): string[] {
   return value?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [];
 }
 

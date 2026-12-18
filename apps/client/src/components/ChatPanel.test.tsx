@@ -39,8 +39,8 @@ afterEach(() => {
 });
 
 describe("ChatPanel", () => {
-  it("renders Markdown and submits multiline drafts with Enter while preserving Shift+Enter and composition", () => {
-    const onSend = vi.fn(() => true);
+  it("renders Markdown and submits multiline drafts with Enter while preserving Shift+Enter and composition", async () => {
+    const onSend = vi.fn(async () => true);
     render(<ChatPanel conversations={[conversation]} messages={[{ ...message, body: "**Ready** for `review`" }]} members={[member]} currentUserId={member.id}
       onConversationChange={vi.fn()} onSend={onSend} onSendImage={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText("Ready").tagName).toBe("STRONG");
@@ -52,7 +52,7 @@ describe("ChatPanel", () => {
     expect(onSend).not.toHaveBeenCalled();
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onSend).toHaveBeenCalledWith(conversation.id, "- First\n- Second");
-    expect(input.value).toBe("");
+    await waitFor(() => expect(input.value).toBe(""));
   });
 
   it("follows the visible viewport while the keyboard opens, scrolls, and closes", () => {
@@ -60,7 +60,7 @@ describe("ChatPanel", () => {
     vi.stubGlobal("visualViewport", viewport);
     const removeListener = vi.spyOn(viewport, "removeEventListener");
     const view = render(<ChatPanel conversations={[conversation]} messages={[]} members={[member]} currentUserId={member.id}
-      onConversationChange={vi.fn()} onSend={vi.fn()} onSendImage={vi.fn()} onClose={vi.fn()} />);
+      onConversationChange={vi.fn()} onSend={vi.fn(async () => true)} onSendImage={vi.fn()} onClose={vi.fn()} />);
     const panel = screen.getByRole("complementary", { name: "Messages" });
     viewport.height = window.innerHeight - 300;
     viewport.dispatchEvent(new Event("resize"));
@@ -81,8 +81,8 @@ describe("ChatPanel", () => {
     expect(removeListener).toHaveBeenCalledWith("scroll", expect.any(Function));
   });
 
-  it("renders seeded history and submits a new message", () => {
-    const onSend = vi.fn(() => true);
+  it("renders seeded history and submits a new message", async () => {
+    const onSend = vi.fn(async () => true);
     render(
       <ChatPanel
         conversations={[conversation]}
@@ -102,10 +102,10 @@ describe("ChatPanel", () => {
     fireEvent.click(screen.getByLabelText("Send message"));
 
     expect(onSend).toHaveBeenCalledWith(conversation.id, "On my way.");
-    expect((screen.getByLabelText("Message Northstar") as HTMLInputElement).value).toBe("");
+    await waitFor(() => expect((screen.getByLabelText("Message Northstar") as HTMLInputElement).value).toBe(""));
   });
 
-  it("preserves a draft when the connection cannot send it", () => {
+  it("preserves a draft when the message cannot be sent", async () => {
     render(
       <ChatPanel
         conversations={[conversation]}
@@ -114,7 +114,7 @@ describe("ChatPanel", () => {
         currentUserId={member.id}
         selectedConversationId={conversation.id}
         onConversationChange={vi.fn()}
-        onSend={() => false}
+        onSend={async () => false}
         onSendImage={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -122,7 +122,9 @@ describe("ChatPanel", () => {
 
     const input = screen.getByLabelText("Message Northstar") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Keep this draft." } });
-    fireEvent.click(screen.getByLabelText("Send message"));
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("Send message"));
+    });
 
     expect(input.value).toBe("Keep this draft.");
   });
@@ -153,7 +155,7 @@ describe("ChatPanel", () => {
         currentUserId={member.id}
         selectedConversationId={direct.id}
         onConversationChange={vi.fn()}
-        onSend={vi.fn()}
+        onSend={vi.fn(async () => true)}
         onSendImage={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -180,7 +182,7 @@ describe("ChatPanel", () => {
         currentUserId={member.id}
         selectedConversationId={conversation.id}
         onConversationChange={onConversationChange}
-        onSend={vi.fn()}
+        onSend={vi.fn(async () => true)}
         onSendImage={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -206,7 +208,7 @@ describe("ChatPanel", () => {
         currentUserId={member.id}
         selectedConversationId={conversation.id}
         onConversationChange={vi.fn()}
-        onSend={vi.fn()}
+        onSend={vi.fn(async () => true)}
         onSendImage={vi.fn()}
         onClose={vi.fn()}
       />,
@@ -238,7 +240,7 @@ describe("ChatPanel", () => {
         currentUserId={member.id}
         selectedConversationId={conversation.id}
         onConversationChange={vi.fn()}
-        onSend={vi.fn()}
+        onSend={vi.fn(async () => true)}
         onSendImage={onSendImage}
         onClose={vi.fn()}
       />,

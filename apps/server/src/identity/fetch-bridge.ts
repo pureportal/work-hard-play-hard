@@ -1,3 +1,5 @@
+import { Readable } from "node:stream";
+import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import type { ClientInfo } from "@pureportal/auth";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -27,5 +29,5 @@ export async function sendFetchResponse(reply: FastifyReply, response: Response)
   }
   const cookies = response.headers.getSetCookie();
   if (cookies.length) reply.header("set-cookie", cookies);
-  return reply.send(Buffer.from(await response.arrayBuffer()));
+  return reply.send(response.body ? Readable.fromWeb(response.body as WebReadableStream) : null);
 }

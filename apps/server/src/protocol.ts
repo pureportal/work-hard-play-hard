@@ -161,12 +161,10 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("kidnapping.stop"), requestId }).strict(),
   z.object({ type: z.literal("kidnapping.global_settings_update"), requestId, settings: globalKidnappingSettings }).strict(),
   z.object({ type: z.literal("kidnapping.player_settings_update"), requestId, settings: playerKidnappingSettings }).strict(),
-  z.object({ type: z.literal("presence.set_availability"), requestId, availability: z.enum(["available", "busy", "dnd", "away"]) }),
   z.object({ type: z.literal("presence.set_idle"), requestId, idle: z.boolean() }),
   z.object({ type: z.literal("proximity.set_media"), requestId, sessionId: z.string().uuid(), microphone: z.boolean(), camera: z.boolean() }).strict(),
   z.object({ type: z.literal("proximity.leave"), requestId, sessionId: z.string().uuid() }).strict(),
   z.object({ type: z.literal("proximity.signal"), requestId, sessionId: z.string().uuid(), targetSessionId: z.string().uuid(), signal: mediaSignalSchema }).strict(),
-  z.object({ type: z.literal("chat.send"), requestId, conversationId: z.string().min(1).max(100), body: z.string().trim().min(1).max(500) }),
   z.object({
     type: z.literal("player_asset.purchase_place"), requestId,
     baseRevision: z.number().int().nonnegative(), assetId: z.string().min(1).max(100),
@@ -265,8 +263,4 @@ export const corporateIdentityBodySchema = z.object({
   primaryColor: brandColorSchema,
   secondaryColor: brandColorSchema,
   authenticationLayout: z.enum(["split", "centered"]),
-}).strict();
-
-export const directConversationBodySchema = z.object({
-  targetUserId: z.string().min(1).max(100),
 }).strict();

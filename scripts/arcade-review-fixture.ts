@@ -38,7 +38,7 @@ export function createArcadeReviewFixture() {
         const bootstrap = store.getBootstrap(userId);
         bootstrap.economy.dailyReward.claimable = false;
         await route.fulfill({ json: bootstrap, headers });
-      } else if (path === "/v1/me/game-guide") {
+      } else if (path === "/api/v1/game-guides/current") {
         await route.fulfill({ json: { status: "completed" }, headers });
       } else {
         throw new Error(`Unexpected arcade review request: ${path}`);

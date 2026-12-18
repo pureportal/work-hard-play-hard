@@ -1,6 +1,7 @@
 import { DEFAULT_CORPORATE_IDENTITY } from "@workhard/shared";
 import pg from "pg";
 import { authTheme, createIdentity, readAuthSecret } from "./identity/identity.js";
+import { Membership } from "./identity/membership.js";
 import { issueRecoveryLink } from "./identity/recovery-link.js";
 import { readPostgreSqlConnection } from "./persistence/database-config.js";
 
@@ -20,6 +21,7 @@ try {
     appName: DEFAULT_CORPORATE_IDENTITY.applicationName,
     theme: authTheme(DEFAULT_CORPORATE_IDENTITY, publicOrigin),
     breachCheck: null,
+    membership: new Membership(pool),
   });
   const link = await issueRecoveryLink(auth, publicOrigin, email);
   if (link) {

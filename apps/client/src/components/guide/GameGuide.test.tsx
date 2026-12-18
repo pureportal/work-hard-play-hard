@@ -2,11 +2,11 @@ import { StrictMode, type ComponentProps } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOrganisation, type GameGuideState } from "@workhard/shared";
-import { fetchGameGuideState, saveGameGuideStatus } from "../../api";
+import { fetchGameGuideState, saveGameGuideStatus } from "../../office-api/office";
 import { createTestEconomy, createTestGameSettings } from "../../test-fixtures";
 import { GameGuide } from "./GameGuide";
 
-vi.mock("../../api", () => ({ fetchGameGuideState: vi.fn(), saveGameGuideStatus: vi.fn() }));
+vi.mock("../../office-api/office", () => ({ fetchGameGuideState: vi.fn(), saveGameGuideStatus: vi.fn() }));
 vi.mock("react-joyride", () => ({
   EVENTS: { TOUR_END: "tour:end", TARGET_NOT_FOUND: "error:target_not_found", ERROR: "error" },
   Joyride: ({ onEvent }: { onEvent: (event: { type: string; status?: string }) => void }) => <div role="dialog" aria-label="Guide">

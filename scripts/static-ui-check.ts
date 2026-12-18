@@ -765,14 +765,18 @@ async function respondToRequest(request: HTTPRequest): Promise<void> {
     await jsonResponse(request, { status: "completed" });
     return;
   }
-  if (url.pathname === "/v1/conversations/direct") {
-    const targetUserId = JSON.parse(request.postData() ?? "{}")?.targetUserId as string | undefined;
+  if (url.pathname === "/api/v1/direct-conversations") {
+    const memberId = JSON.parse(request.postData() ?? "{}")?.memberId as string | undefined;
+    const participants = [bootstrap.currentUserId, memberId].map((id) => ({ id, name: bootstrap.members.find((member) => member.id === id)?.name ?? "" }));
     await jsonResponse(request, {
       id: "conversation-created",
-      name: "Direct message",
+      title: participants[1]?.name ?? "",
+      webUrl: `${url.origin}/open/conversation/conversation-created`,
       type: "direct",
-      participantIds: [bootstrap.currentUserId, targetUserId],
-      unread: 0,
+      participants,
+      roomId: null,
+      meetingId: null,
+      lastMessageAt: null,
     }, 201);
     return;
   }

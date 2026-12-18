@@ -749,8 +749,6 @@ Colyseus supplies the transport handshake, room lifecycle, state patches, heartb
 | `movement.input` | Sequenced directional vector and buttons. Clamp values; reject impossible rate/sequence. |
 | `movement.set_destination` | Floor, fixed-point target, and request ID. Server computes a route through connected stairs. |
 | `movement.cancel` | Cancel current path without changing position. |
-| `presence.set_availability` | Set allowed explicit state and optional expiry. Offline cannot be set directly. |
-| `chat.send` | Conversation ID, request ID, bounded plain text. Server reauthorizes conversation membership and persists before ack. |
 | `chat.typing` | Rate-limited ephemeral indicator; no persistence. |
 | `area.request_entry` | Target area/access-grant reference. Raw private-room password is exchanged through the REST access endpoint, not broadcast through a room handler. |
 | `area.lock` / `area.unlock` | Authorized meeting/private-area state change. |
@@ -771,7 +769,7 @@ Colyseus supplies the transport handshake, room lifecycle, state patches, heartb
 | `layout.chunk_snapshot` / `layout.chunk_delta` | Reliable initial/revisioned chunk data. A delta with an unknown base causes a new snapshot request decided by the server. |
 | `layout.applied` / `layout.conflict` | Accepted revision and canonical operations, or current overlapping chunk/revision information. |
 | `presence.changed` | Roster-level online/availability/area event within visibility policy. |
-| `chat.message_created` / `chat.ack` | Durable message event or idempotent acknowledgement. |
+| `chat.message_created` | Durable message event. |
 | `nearby.chat` | Ephemeral payload to the current proximity group only. |
 | `area.entry_result` / `area.members_changed` | Boundary/access outcome and authorized occupancy. |
 | `call.incoming` / `call.state` | Ring and application call lifecycle. Media grants are delivered only to their subject. |
@@ -1007,10 +1005,10 @@ Typing indicators, wave animations, transient reactions, and call rings are soft
 
 #### Durable send path
 
-1. The client sends `chat.send` with conversation ID, request ID, and plain text.
+1. The client calls `POST /api/v1/conversations/{conversationId}/messages` (`post_message`) with plain text; agents use the same operation through MCP with `mcp:execute`.
 2. The server validates size/schema, active membership, conversation access, block/moderation state, and rate limit.
-3. A transaction allocates the next conversation sequence and inserts under a uniqueness constraint on `(conversation_id, sender_id, client_request_id)`.
-4. After commit, the sender gets an ack and online authorized participants receive `chat.message_created`.
+3. The store allocates the next conversation sequence; an `Idempotency-Key` header makes retries safe.
+4. Online authorized participants receive `chat.message_created`, and webhook subscribers receive `northstar.message.posted`.
 5. Reconnect/cold clients fetch messages after their cursor over REST.
 
 Messages render as text, never raw HTML. Safe URL detection is presentation only. Proposed MVP limits are 4,000 Unicode code points per durable message and 500 per nearby message; final limits should be abuse-tested.

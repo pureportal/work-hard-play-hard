@@ -1,6 +1,6 @@
 import type { GameGuideStatus } from "@workhard/shared";
 import { useEffect, useRef, useState } from "react";
-import { fetchGameGuideState, saveGameGuideStatus } from "../../api";
+import { fetchGameGuideState, saveGameGuideStatus } from "../../office-api/office";
 
 export function useGuideProgress() {
   const [status, setStatus] = useState<GameGuideStatus | null>();

@@ -11,7 +11,7 @@ export function MeetingChat({ messages, members, currentUserId, disabled, onSend
   members: Member[];
   currentUserId: string;
   disabled: boolean;
-  onSend: (body: string) => boolean;
+  onSend: (body: string) => Promise<boolean>;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
@@ -33,11 +33,12 @@ export function MeetingChat({ messages, members, currentUserId, disabled, onSend
     return () => observer.disconnect();
   }, []);
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (disabled || !body.trim() || !onSend(body.trim())) return;
+    const value = body.trim();
+    if (disabled || !value || !await onSend(value)) return;
     jump();
-    setBody("");
+    setBody((current) => current.trim() === value ? "" : current);
   };
 
   return <aside className="meeting-chat" aria-label="Meeting chat">
@@ -63,7 +64,7 @@ export function MeetingChat({ messages, members, currentUserId, disabled, onSend
       </div>
       {showJump && <button className="jump-to-latest" onClick={jump}><ArrowDown size={15} />Jump to latest</button>}
     </div>
-    <form onSubmit={submit}>
+    <form onSubmit={(event) => void submit(event)}>
       <MessageInput label="Meeting message" value={body} placeholder="Message" disabled={disabled} onChange={setBody} />
       <button aria-label="Send meeting message" disabled={disabled || !body.trim()}><Send size={16} /></button>
     </form>

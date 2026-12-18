@@ -25,7 +25,7 @@ await context.route("**/v1/**", async (route) => {
     } });
   } else if (path === "/v1/bootstrap") {
     await route.fulfill({ json: store.getBootstrap("user-maya") });
-  } else if (path === "/v1/me/game-guide") {
+  } else if (path === "/api/v1/game-guides/current") {
     await route.fulfill({ json: { status: null } });
   } else {
     await route.fulfill({ status: 404, json: { error: "Unexpected request" } });

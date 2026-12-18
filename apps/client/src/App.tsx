@@ -26,7 +26,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ASSET_CATALOG,
   ARCADE_GAMES,
@@ -88,8 +88,10 @@ import type {
   ServerEvent,
   WorldObject,
   WorldPlayer,
+  Availability,
 } from "@workhard/shared";
-import { ApiError, createDirectConversation, fetchBootstrap, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updatePlayerCharacter, uploadChatImage, uploadCorporateLogo, uploadWhiteboardImage } from "./api";
+import { OPEN_CONVERSATION_QUERY, openDirectConversation, postMessage, setStatus } from "./office-api/office";
+import { ApiError, fetchBootstrap, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updatePlayerCharacter, uploadChatImage, uploadCorporateLogo, uploadWhiteboardImage } from "./api";
 import { applyCorporateIdentity } from "./branding";
 import { Avatar } from "./components/Avatar";
 import { GameGuide } from "./components/guide/GameGuide";
@@ -99,6 +101,7 @@ import { DeferredContent } from "./components/DeferredContent";
 import { RoomKnockNotice } from "./components/RoomKnockNotice";
 import { IdentityScreen } from "./identity/IdentityScreen";
 import { IdentityRoute, isIdentityRoute, safeReturnTo, SECURITY_QUERY } from "./identity/IdentityRoutes";
+import { agentSettingsSection } from "./settings/agent-settings-routes";
 import { signOut as endSession } from "./identity/sign-out";
 import { useOrganizationAdmin } from "./identity/useOrganizationAdmin";
 import { ServerScreen } from "./components/ServerScreen";
@@ -160,6 +163,7 @@ const PlayerBuildPanel = lazy(() => import("./components/PlayerBuildPanel").then
 const SettingsPanel = lazy(() => import("./components/SettingsPanel").then((module) => ({ default: module.SettingsPanel })));
 const ServerAdminDialog = lazy(() => import("./components/admin/ServerAdminDialog").then((module) => ({ default: module.ServerAdminDialog })));
 const WorkObjectDialog = lazy(() => import("./components/WorkObjectDialog").then((module) => ({ default: module.WorkObjectDialog })));
+const AgentSettingsPage = lazy(() => import("./settings/AgentSettingsPage").then((module) => ({ default: module.AgentSettingsPage })));
 const GitHubMailroom = lazy(() => import("./github/GitHubMailroom").then((module) => ({ default: module.GitHubMailroom })));
 const loadFallingBlocksGame = () => import("./components/FallingBlocksGame").then((module) => ({ default: module.FallingBlocksGame }));
 const loadChessGame = () => import("./components/ChessGame").then((module) => ({ default: module.ChessGame }));
@@ -220,6 +224,8 @@ function clearInitialWorkspacePromise(pending: Promise<InitialWorkspaceState>): 
 
 export function App() {
   const pathname = window.location.pathname;
+  const settingsSection = agentSettingsSection(pathname);
+  if (settingsSection) return <Suspense fallback={null}><AgentSettingsPage section={settingsSection} /></Suspense>;
   return isIdentityRoute(pathname) ? <IdentityRoute pathname={pathname} navigate={(destination) => window.location.assign(destination)} /> : <ServerApp />;
 }
 
@@ -501,8 +507,9 @@ export function Workspace({
   const pendingProjectEdit = useRef<string | undefined>(undefined);
   const pendingApprovalSubmission = useRef<string | undefined>(undefined);
   const [floorId, setFloorId] = useState(initialData.members.find((member) => member.id === initialData.currentUserId)?.floorId ?? initialData.floors[0]!.id);
-  const [activePanel, setActivePanel] = useState<WorkspacePanel>(() => ["spotify", "github", SECURITY_QUERY].some((key) => new URLSearchParams(window.location.search).has(key)) ? "settings" : window.innerWidth > 980 ? "people" : null);
-  const [conversationId, setConversationId] = useState(initialData.conversations[0]!.id);
+  const [openedConversationId] = useState(() => new URLSearchParams(window.location.search).get(OPEN_CONVERSATION_QUERY));
+  const [activePanel, setActivePanel] = useState<WorkspacePanel>(() => openedConversationId ? "chat" : ["spotify", "github", SECURITY_QUERY].some((key) => new URLSearchParams(window.location.search).has(key)) ? "settings" : window.innerWidth > 980 ? "people" : null);
+  const [conversationId, setConversationId] = useState(openedConversationId ?? initialData.conversations[0]!.id);
   const [editingTool, setEditingTool] = useState<LayoutTool | null>(null);
   const [editingAssetId, setEditingAssetId] = useState(DEFAULT_ASSET_ID);
   const [editingAssetVariantId, setEditingAssetVariantId] = useState(DEFAULT_ASSET_VARIANT_ID);
@@ -1733,12 +1740,19 @@ export function Workspace({
     }
   };
 
-  const sendMessage = (targetConversationId: string, body: string): boolean => request({
-    type: "chat.send",
-    requestId: requestId(),
-    conversationId: targetConversationId,
-    body,
-  });
+  const sendMessage = async (targetConversationId: string, body: string): Promise<boolean> => {
+    try {
+      await postMessage(targetConversationId, body);
+      return true;
+    } catch (reason) {
+      showToast(reason instanceof Error ? reason.message : "Message could not be sent.");
+      return false;
+    }
+  };
+
+  const changeAvailability = (availability: Availability) => {
+    void setStatus(availability).catch((reason: unknown) => showToast(reason instanceof Error ? reason.message : "Status could not be changed."));
+  };
 
   const sendImage = async (targetConversationId: string, file: File) => {
     const message = await uploadChatImage(targetConversationId, file);
@@ -1762,11 +1776,7 @@ export function Workspace({
       conversation.type === "direct" && conversation.participantIds?.includes(userId) && conversation.participantIds.includes(data.currentUserId),
     );
     try {
-      const direct = existing ?? await createDirectConversation(userId);
-      setData((current) => current.conversations.some((conversation) => conversation.id === direct.id)
-        ? current
-        : { ...current, conversations: [...current.conversations, direct] });
-      selectConversation(direct.id);
+      selectConversation(existing?.id ?? await openDirectConversation(userId));
       setActivePanel("chat");
     } catch (reason) {
       showToast(reason instanceof Error ? reason.message : "Conversation could not be opened.");
@@ -2916,7 +2926,7 @@ export function Workspace({
           cameraOn={cameraOn}
           onMutedChange={setMuted}
           onCameraChange={setCameraOn}
-          onAvailabilityChange={(availability) => request({ type: "presence.set_availability", requestId: requestId(), availability })}
+          onAvailabilityChange={changeAvailability}
           onReact={sendReaction}
           reactionsDisabled={connection !== "online"}
         />}
@@ -2981,7 +2991,7 @@ export function Workspace({
             onMutedChange={setMuted}
             onCameraChange={setCameraOn}
             onReact={sendReaction}
-            onSendMessage={(body) => Boolean(meetingConversation && sendMessage(meetingConversation.id, body))}
+            onSendMessage={(body) => meetingConversation ? sendMessage(meetingConversation.id, body) : Promise.resolve(false)}
             onViewChange={(small) => {
               setMeetingView(small ? "small" : "full");
               if (small) {

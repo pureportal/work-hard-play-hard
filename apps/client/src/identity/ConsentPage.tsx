@@ -1,40 +1,38 @@
 import { DEFAULT_CORPORATE_IDENTITY } from "@workhard/shared";
 import { useEffect, useState } from "react";
-import { ApiError, fetchSession } from "../api";
+import { fetchSession } from "../api";
 import { BrandMark } from "../components/BrandMark";
-import { resolveServerUrl } from "../server-url";
+import { officeApi } from "../office-api/client";
+import type { paths } from "../office-api/schema";
+import "./consent.css";
 
-interface ConsentView {
-  requestId: string;
-  csrf: string;
-  clientName: string;
-  scopes: string[];
-}
+type AuthorizationRequest = paths["/authorization-requests/{requestId}"]["get"]["responses"][200]["content"]["application/json"];
+type ReadyRequest = Extract<AuthorizationRequest, { status: "ready" }>;
+type Scope = ReadyRequest["scopes"][number];
+
+const OPTIONAL_SCOPES: { scope: Scope; label: string }[] = [
+  { scope: "mcp:write", label: "Change your status and open conversations" },
+  { scope: "mcp:execute", label: "Post messages as you" },
+];
 
 type ConsentState =
   | { status: "loading" }
-  | { status: "ready"; view: ConsentView }
+  | { status: "ready"; request: ReadyRequest; organizationId: string | null }
   | { status: "invalid"; message: string };
 
-async function loadConsent(requestId: string): Promise<ConsentState> {
-  const response = await fetch(resolveServerUrl(`/v1/oauth/consent?request=${encodeURIComponent(requestId)}`), {
-    credentials: "include",
-    cache: "no-store",
-  });
-  if (response.status === 401) throw new ApiError("Sign in to continue.", 401);
-  const body = await response.json() as { status: string; location?: string; view?: ConsentView; message?: string };
-  if (body.status === "redirect" && body.location) {
-    window.location.replace(body.location);
-    return { status: "loading" };
-  }
-  if (body.status === "ready" && body.view) return { status: "ready", view: body.view };
-  return { status: "invalid", message: body.message ?? "Start again from your app." };
+function TrustLine({ trust }: { trust: ReadyRequest["trust"] }) {
+  if (trust.kind === "verified") return <p>Published by {trust.domain}</p>;
+  if (trust.kind === "desktop") return <p>App on this device</p>;
+  return <p>Unverified app. It returns to {trust.redirectHost}.</p>;
 }
 
 export function ConsentPage() {
   const requestId = new URLSearchParams(window.location.search).get("request") ?? "";
   const [state, setState] = useState<ConsentState>({ status: "loading" });
   const [identity, setIdentity] = useState(DEFAULT_CORPORATE_IDENTITY);
+  const [granted, setGranted] = useState<Scope[]>([]);
+  const [deciding, setDeciding] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -45,30 +43,79 @@ export function ConsentPage() {
         window.location.replace(`/?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         return;
       }
-      const next = await loadConsent(requestId);
-      if (active) setState(next);
-    }).catch((reason: unknown) => {
-      if (active) setState({ status: "invalid", message: reason instanceof Error ? reason.message : "Start again from your app." });
+      const { data } = await officeApi.GET("/authorization-requests/{requestId}", { params: { path: { requestId } } });
+      if (!active) return;
+      if (data?.status === "redirect") {
+        window.location.replace(data.location);
+        return;
+      }
+      if (data?.status === "ready") {
+        setGranted(data.scopes.filter((scope) => scope !== "mcp:read"));
+        setState({ status: "ready", request: data, organizationId: session.organizationId });
+        return;
+      }
+      setState({ status: "invalid", message: data?.message ?? "This request has expired. Start again from your app." });
+    }).catch(() => {
+      if (active) setState({ status: "invalid", message: "This request has expired. Start again from your app." });
     });
     return () => {
       active = false;
     };
   }, [requestId]);
 
+  const decide = async (decision: "allow" | "deny") => {
+    if (state.status !== "ready") return;
+    setDeciding(true);
+    setFailed(false);
+    const { data } = await officeApi.POST("/authorization-requests/{requestId}/decide", {
+      params: { path: { requestId } },
+      body: { decision, scopes: ["mcp:read", ...granted], tenantId: state.organizationId },
+    }).catch(() => ({ data: undefined }));
+    if (data) {
+      window.location.assign(data.location);
+      return;
+    }
+    setFailed(true);
+    setDeciding(false);
+  };
+
+  const request = state.status === "ready" ? state.request : null;
+  const requested = request ? OPTIONAL_SCOPES.filter(({ scope }) => request.scopes.includes(scope)) : [];
+
   return (
     <main className="auth-shell centered">
       <div className="auth-layout">
-        <section className="auth-card" aria-labelledby="consent-title">
+        <section className="auth-card consent-card" aria-labelledby="consent-title">
           <span className="auth-brand"><BrandMark identity={identity} size={27} /></span>
-          {state.status === "ready" && <>
-            <h1 id="consent-title">Allow {state.view.clientName}?</h1>
-            <form className="auth-form" method="post" action={resolveServerUrl("/v1/oauth/consent")}>
-              <input type="hidden" name="request" value={state.view.requestId} />
-              <input type="hidden" name="csrf" value={state.view.csrf} />
-              {state.view.scopes.map((scope) => <input key={scope} type="hidden" name="scope" value={scope} />)}
-              <button type="submit" name="decision" value="allow" className="auth-submit">Allow</button>
-              <button type="submit" name="decision" value="deny" className="auth-link-button">Deny</button>
-            </form>
+          {request && <>
+            <div className="consent-client">
+              {request.logoUri && <img src={request.logoUri} alt="" width={40} height={40} />}
+              <h1 id="consent-title">
+                {request.purpose === "first_party" ? `Sign in to ${request.clientName}?` : `Connect ${request.clientName} to ${identity.applicationName}?`}
+              </h1>
+            </div>
+            <TrustLine trust={request.trust} />
+            {request.purpose === "mcp" && <fieldset className="consent-scopes">
+              <legend>It can</legend>
+              <label><input type="checkbox" checked disabled /> See people, rooms, conversations and meetings</label>
+              {requested.map(({ scope, label }) => (
+                <label key={scope}>
+                  <input
+                    type="checkbox"
+                    checked={granted.includes(scope)}
+                    onChange={(event) => setGranted((current) => event.target.checked ? [...current, scope] : current.filter((value) => value !== scope))}
+                  />
+                  {" "}{label}
+                </label>
+              ))}
+            </fieldset>}
+            {failed && <p role="alert">That did not work. Start again from your app.</p>}
+            <div className="auth-form">
+              <button type="button" className="auth-submit" disabled={deciding} onClick={() => void decide("allow")}>
+                {request.purpose === "first_party" ? "Sign in" : "Connect"}
+              </button>
+              <button type="button" className="auth-link-button" disabled={deciding} onClick={() => void decide("deny")}>Cancel</button>
+            </div>
           </>}
           {state.status === "invalid" && <h1 id="consent-title">{state.message}</h1>}
         </section>

@@ -142,7 +142,7 @@ describe("WorldRuntime snapshot fanout", () => {
     const runtime = new WorldRuntime(new WorkspaceStore(createTestData()));
     const studioEvents: ServerEvent[] = [];
     const rooftopEvents: ServerEvent[] = [];
-    const studioPeerId = runtime.connect("user-maya", "floor-studio", (event) => studioEvents.push(event));
+    runtime.connect("user-maya", "floor-studio", (event) => studioEvents.push(event));
     runtime.connect("user-noah", "floor-rooftop", (event) => rooftopEvents.push(event));
 
     runtime.runTickForTest();
@@ -150,11 +150,7 @@ describe("WorldRuntime snapshot fanout", () => {
     studioEvents.length = 0;
     rooftopEvents.length = 0;
     for (let tick = 0; tick < 100; tick += 1) {
-      runtime.handleCommand(studioPeerId, {
-        type: "presence.set_availability",
-        requestId: `availability-${tick}`,
-        availability: tick % 2 === 0 ? "away" : "available",
-      });
+      runtime.setAvailability("user-maya", tick % 2 === 0 ? "away" : "available");
       runtime.runTickForTest();
     }
 
@@ -230,9 +226,10 @@ describe("WorldRuntime snapshot fanout", () => {
   });
 
   it("suppresses unchanged snapshots while retaining an idle heartbeat", () => {
-    const runtime = new WorldRuntime(new WorkspaceStore(createTestData()));
+    const store = new WorkspaceStore(createTestData());
+    const runtime = new WorldRuntime(store);
     const events: ServerEvent[] = [];
-    const peerId = runtime.connect("user-maya", "floor-studio", (event) => events.push(event));
+    runtime.connect("user-maya", "floor-studio", (event) => events.push(event));
     events.length = 0;
 
     runtime.runTickForTest();
@@ -240,12 +237,7 @@ describe("WorldRuntime snapshot fanout", () => {
     expect(events.filter((event) => event.type === "world.snapshot")).toHaveLength(1);
     events.length = 0;
 
-    runtime.handleCommand(peerId, {
-      type: "chat.send",
-      requestId: "chat-request",
-      conversationId: "conversation-team",
-      body: "Hello",
-    });
+    runtime.publishChatMessage(store.addMessage("conversation-team", "user-maya", "Hello"));
     runtime.runTickForTest();
     runtime.runTickForTest();
     expect(events.filter((event) => event.type === "world.snapshot")).toHaveLength(0);

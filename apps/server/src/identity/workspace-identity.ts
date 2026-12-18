@@ -85,6 +85,7 @@ export function createWorkspaceIdentity(options: WorkspaceIdentityOptions): Work
     pureportalIssuer: settings.pureportalIssuer,
     ...(settings.now ? { now: settings.now } : {}),
     isInstanceAdmin: (user) => membership.isAdmin(user.id),
+    membership,
     hooks: {
       async userCreated(user, source) {
         if ((source !== "registration" && source !== "connection") || !await membership.organizationId()) return;

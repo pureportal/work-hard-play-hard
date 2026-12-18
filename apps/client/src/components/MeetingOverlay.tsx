@@ -31,7 +31,7 @@ interface MeetingOverlayProps {
   onMutedChange: (muted: boolean) => void;
   onCameraChange: (enabled: boolean) => void;
   onReact: (reaction: ReactionKind) => void;
-  onSendMessage: (body: string) => boolean;
+  onSendMessage: (body: string) => Promise<boolean>;
   onViewChange: (small: boolean) => void;
   onLeave: () => void;
 }

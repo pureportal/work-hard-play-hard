@@ -60,7 +60,7 @@ try {
       if (route.request().method() === "OPTIONS") await route.fulfill({ status: 204, headers: { ...headers, "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET, POST, PUT" } });
       else if (path === "/v1/auth/session") await route.fulfill({ headers, json: { user: { id: userId, username: userId, email: `${userId}@example.test` }, setupRequired: false, registration: { enabled: false, invitationRequired: true }, magicLinkEnabled: false, corporateIdentity: store.getCorporateIdentity() } });
       else if (path === "/v1/bootstrap") await route.fulfill({ headers, json: store.getBootstrap(userId) });
-      else if (path === "/v1/me/game-guide") {
+      else if (path === "/api/v1/game-guides/current") {
         if (route.request().method() === "PUT") guideStatus = route.request().postDataJSON().status;
         await route.fulfill({ headers, json: { status: guideStatus } });
       } else await route.fulfill({ headers, status: 404, json: { error: "Unexpected request" } });
@@ -145,7 +145,7 @@ try {
       await page.locator(`.game-guide-tooltip[data-guide-step="${id}"]`).waitFor({ state: "hidden" });
     }
     assert.equal(stepIds.at(-1), "explore", "Guide completes");
-    await page.waitForFunction(async () => (await (await fetch("/v1/me/game-guide")).json()).status === "completed");
+    await page.waitForFunction(async () => (await (await fetch("/api/v1/game-guides/current")).json()).status === "completed");
     await page.reload();
     await page.getByRole("button", { name: "How to play", exact: true }).waitFor();
     assert.equal(await dialog.count(), 0, "Claimed bonus does not auto-open on rejoin");

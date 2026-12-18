@@ -67,32 +67,11 @@ export async function registerIdentityRoutes(app: FastifyInstance, options: Iden
     return response ? sendFetchResponse(reply, response) : reply.code(404).send({ error: "not_found" });
   };
 
-  const handleOAuth = async (request: FastifyRequest, reply: FastifyReply) => {
-    const response = await identity.oauth.handle(toFetchRequest(request, publicOrigin), { clientAddress: request.ip });
-    return response ? sendFetchResponse(reply, response) : reply.code(404).send({ error: "not_found" });
-  };
-
   await app.register(async (scope) => {
     scope.removeAllContentTypeParsers();
     scope.addContentTypeParser("*", { parseAs: "buffer", bodyLimit: 256 * 1024 }, (_request, body, done) => done(null, body));
     scope.all("/auth", handleAuth);
     scope.all("/auth/*", handleAuth);
-    scope.all("/oauth/*", handleOAuth);
-    scope.get("/.well-known/oauth-authorization-server", handleOAuth);
-    scope.get("/.well-known/oauth-protected-resource/v1", handleOAuth);
-    scope.post("/v1/oauth/consent", async (request, reply) => {
-      const viewer = await viewers.viewer(request);
-      if (!viewer || viewer.credential.kind !== "session") return reply.code(401).type("text/plain").send("Sign in to continue.");
-      return sendFetchResponse(reply, await identity.oauth.submitConsent(toFetchRequest(request, publicOrigin), viewer.accountId));
-    });
-  });
-
-  app.get<{ Querystring: { request?: string } }>("/v1/oauth/consent", async (request, reply) => {
-    const viewer = await viewers.viewer(request);
-    if (!viewer || viewer.credential.kind !== "session") return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    const requestId = request.query.request;
-    if (!requestId || requestId.length > 128) return reply.code(400).send({ code: "CONSENT_INVALID", message: "Start again from your app." });
-    return identity.oauth.loadConsent(requestId, viewer.accountId);
   });
 }
 

@@ -246,23 +246,18 @@ describe("application API", () => {
   it("opens an idempotent direct conversation between any two members", async () => {
     const context = await application();
     const leoCookie = await loginCookie(context, "leo");
-    const first = await context.app.inject({
+    const open = () => context.app.inject({
       method: "POST",
-      url: "/v1/conversations/direct",
-      headers: { cookie: leoCookie },
-      payload: { targetUserId: "user-jonas" },
+      url: "/api/v1/direct-conversations",
+      headers: authHeaders(leoCookie),
+      payload: { memberId: "user-jonas" },
     });
-    const second = await context.app.inject({
-      method: "POST",
-      url: "/v1/conversations/direct",
-      headers: { cookie: leoCookie },
-      payload: { targetUserId: "user-jonas" },
-    });
+    const first = await open();
+    const second = await open();
 
     expect(first.statusCode).toBe(201);
-    expect(second.statusCode).toBe(200);
     expect(second.json().id).toBe(first.json().id);
-    expect(first.json().participantIds).toEqual(["user-leo", "user-jonas"]);
+    expect(first.json().participants.map((person: { id: string }) => person.id)).toEqual(["user-leo", "user-jonas"]);
     expect(context.store.getBootstrap("user-jonas").conversations).toContainEqual(expect.objectContaining({ id: first.json().id }));
     expect(context.store.getBootstrap("user-maya").conversations).not.toContainEqual(expect.objectContaining({ id: first.json().id }));
   });

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createFirstOwner, createTestApplication } from "../testing/application.js";
 import { issueRecoveryLink } from "./recovery-link.js";
-import { createIdentity, readPurePortalIssuer } from "./identity.js";
+import { APP_CLIENT_ID, createIdentity, readPurePortalIssuer } from "./identity.js";
+import { Membership } from "./membership.js";
 import pg from "pg";
 import { authHeaders, signInWithPasskey, startEmailSignIn, TEST_ORIGIN } from "../testing/identity.js";
 import { sentCode, startSmtpSink, type SmtpSink } from "../testing/smtp.js";
@@ -11,6 +12,7 @@ import { sentCode, startSmtpSink, type SmtpSink } from "../testing/smtp.js";
 type TestApplication = Awaited<ReturnType<typeof createTestApplication>>;
 
 const NATIVE_REDIRECT = "http://127.0.0.1:43110/callback";
+const APP_RESOURCE = `${TEST_ORIGIN}/api/v1`;
 const applications: TestApplication[] = [];
 
 afterEach(async () => {
@@ -46,44 +48,36 @@ function form(values: Record<string, string | string[]>): string {
 }
 
 async function authorizeNativeApp(context: TestApplication, cookie: string) {
-  const registration = await context.app.inject({
-    method: "POST",
-    url: "/oauth/register",
-    headers: authHeaders(),
-    payload: { client_name: "Northstar", redirect_uris: [NATIVE_REDIRECT], application_type: "native" },
-  });
-  expect(registration.statusCode).toBe(201);
-  const clientId = registration.json().client_id as string;
   const verifier = randomBytes(32).toString("base64url");
   const authorize = await context.app.inject({
     url: `/oauth/authorize?${new URLSearchParams({
       response_type: "code",
-      client_id: clientId,
+      client_id: APP_CLIENT_ID,
       redirect_uri: NATIVE_REDIRECT,
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
-      scope: "mcp:read mcp:write",
-      resource: `${TEST_ORIGIN}/v1`,
+      scope: "app",
+      resource: APP_RESOURCE,
       state: "native-state",
     })}`,
     headers: { host: new URL(TEST_ORIGIN).host },
   });
   expect(authorize.statusCode).toBe(302);
   const consentPage = new URL(authorize.headers.location!, TEST_ORIGIN);
-  expect(consentPage.pathname).toBe("/sign-in/consent");
+  expect(consentPage.pathname).toBe("/oauth/consent");
   const requestId = consentPage.searchParams.get("request")!;
 
-  const consent = await context.app.inject({ url: `/v1/oauth/consent?request=${requestId}`, headers: { cookie } });
+  const consent = await context.app.inject({ url: `/api/v1/authorization-requests/${requestId}`, headers: authHeaders(cookie) });
   expect(consent.statusCode).toBe(200);
-  expect(consent.json()).toMatchObject({ status: "ready", view: { clientName: "Northstar" } });
+  expect(consent.json()).toMatchObject({ status: "ready", purpose: "first_party", trust: { kind: "desktop" } });
   const decision = await context.app.inject({
     method: "POST",
-    url: "/v1/oauth/consent",
-    headers: { ...authHeaders(cookie), "content-type": "application/x-www-form-urlencoded" },
-    payload: form({ request: requestId, csrf: consent.json().view.csrf, decision: "allow", scope: ["mcp:read", "mcp:write"] }),
+    url: `/api/v1/authorization-requests/${requestId}/decide`,
+    headers: authHeaders(cookie),
+    payload: { decision: "allow" },
   });
-  expect(decision.statusCode).toBe(303);
-  const callback = new URL(decision.headers.location!);
+  expect(decision.statusCode).toBe(200);
+  const callback = new URL(decision.json().location);
   expect(`${callback.origin}${callback.pathname}`).toBe(NATIVE_REDIRECT);
   expect(callback.searchParams.get("state")).toBe("native-state");
 
@@ -93,11 +87,11 @@ async function authorizeNativeApp(context: TestApplication, cookie: string) {
     headers: { host: new URL(TEST_ORIGIN).host, "content-type": "application/x-www-form-urlencoded" },
     payload: form({
       grant_type: "authorization_code",
-      client_id: clientId,
+      client_id: APP_CLIENT_ID,
       redirect_uri: NATIVE_REDIRECT,
       code: callback.searchParams.get("code")!,
       code_verifier: verifier,
-      resource: `${TEST_ORIGIN}/v1`,
+      resource: APP_RESOURCE,
     }),
   });
   expect(token.statusCode).toBe(200);
@@ -139,6 +133,7 @@ describe("PurePortal sign-in", () => {
           theme: { logoUrl: null, accent: "#336699", foreground: "#172033", background: "#ffffff", radius: "8px", fontFamily: "Inter" },
           breachCheck: null,
           pureportalIssuer: readPurePortalIssuer(environment),
+          membership: new Membership(pool),
         });
         return auth.context.pureportalClient;
       } finally {
@@ -304,7 +299,14 @@ describe("native app authorization", () => {
     expect(bootstrap.statusCode).toBe(200);
     expect(bootstrap.json().currentUserId).toBe("user-maya");
     expect((await context.app.inject({ url: "/v1/session", headers: bearer })).json()).toMatchObject({ member: true, user: { email: "maya@northstar.studio" } });
-    expect((await context.app.inject({ method: "POST", url: "/v1/oauth/consent", headers: bearer, payload: "" })).statusCode).toBe(401);
+    expect((await context.app.inject({ url: "/api/v1/me", headers: bearer })).json()).toMatchObject({ id: "user-maya" });
+    const mcp = await context.app.inject({
+      method: "POST",
+      url: "/mcp",
+      headers: { ...bearer, host: new URL(TEST_ORIGIN).host, "content-type": "application/json", accept: "application/json, text/event-stream" },
+      payload: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+    });
+    expect(mcp.statusCode).toBe(401);
 
     const changed = await context.app.inject({
       method: "PUT",

@@ -1,5 +1,6 @@
 import pg from "pg";
 import { createApplication } from "./app.js";
+import { readLanDiscovery } from "./api/lan-discovery.js";
 import { readAuthSecret, readBreachCheck, readPurePortalIssuer } from "./identity/identity.js";
 import { readPostgreSqlConnection } from "./persistence/database-config.js";
 
@@ -9,6 +10,7 @@ const { secret, previousSecret } = readAuthSecret();
 const pool = new pg.Pool(readPostgreSqlConnection());
 const { app } = await createApplication({
   logger: true,
+  lanDiscovery: readLanDiscovery(),
   ...(process.env.TRUST_PROXY ? { trustProxy: process.env.TRUST_PROXY } : {}),
   identity: { pool, secret, previousSecret, breachCheck: readBreachCheck(), pureportalIssuer: readPurePortalIssuer() },
 });

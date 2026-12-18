@@ -506,6 +506,14 @@ export class WorkspaceStore {
     return this.data.conversations.find((conversation) => conversation.id === conversationId);
   }
 
+  getConversations(): Conversation[] {
+    return this.data.conversations;
+  }
+
+  getMessages(): ChatMessage[] {
+    return this.data.messages;
+  }
+
   getOrCreateDirectConversation(userId: string, targetUserId: string): { conversation: Conversation; created: boolean } {
     if (userId === targetUserId) {
       throw new Error("DIRECT_CONVERSATION_SELF");

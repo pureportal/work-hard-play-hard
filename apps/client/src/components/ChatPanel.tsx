@@ -19,7 +19,7 @@ interface ChatPanelProps {
   currentUserId: string;
   selectedConversationId?: string | undefined;
   onConversationChange: (conversationId: string) => void;
-  onSend: (conversationId: string, body: string) => boolean;
+  onSend: (conversationId: string, body: string) => Promise<boolean>;
   onSendImage: (conversationId: string, file: File) => Promise<void>;
   onClose: () => void;
 }
@@ -143,18 +143,19 @@ export function ChatPanel({
     }
   }, [selected?.id]);
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const form = event.currentTarget;
     const value = body.trim();
     if (!value || !selected) {
       return;
     }
-    if (!onSend(selected.id, value)) {
+    if (!await onSend(selected.id, value)) {
       return;
     }
     jumpToLatest();
-    setBody("");
-    event.currentTarget.querySelector("textarea")?.focus();
+    setBody((current) => current.trim() === value ? "" : current);
+    form.querySelector("textarea")?.focus();
   };
 
   const sendImages = async (source: FileList | File[]) => {
@@ -327,7 +328,7 @@ export function ChatPanel({
       </div>
 
       <div className="message-composer-shell">
-        <form className="message-composer" onSubmit={submit}>
+        <form className="message-composer" onSubmit={(event) => void submit(event)}>
           <MessageInput
             value={body}
             label={`Message ${selectedName}`}

@@ -32,6 +32,10 @@ export class Membership {
     return role && MEMBER_ROLES.has(role) ? role as MemberRole : null;
   }
 
+  async allowsTenant(userId: string, tenantId: string): Promise<boolean> {
+    return tenantId === await this.organizationId() && await this.role(userId) !== null;
+  }
+
   async isAdmin(userId: string): Promise<boolean> {
     const role = await this.role(userId);
     return role !== null && (ADMIN_ROLES as readonly string[]).includes(role);
@@ -64,6 +68,11 @@ export class Membership {
   async userId(memberId: string): Promise<string | null> {
     const { rows } = await this.pool.query<{ user_id: string }>("select user_id::text from member_accounts where member_id = $1", [memberId]);
     return rows[0]?.user_id ?? null;
+  }
+
+  async userIds(memberIds: readonly string[]): Promise<string[]> {
+    const { rows } = await this.pool.query<{ user_id: string }>("select user_id::text from member_accounts where member_id = any($1)", [memberIds]);
+    return rows.map((row) => row.user_id);
   }
 
   async hasOpenInvitation(email: string): Promise<boolean> {

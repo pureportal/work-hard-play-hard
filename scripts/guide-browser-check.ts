@@ -90,7 +90,7 @@ async function connect(scenario: Scenario) {
     if (route.request().method() === "OPTIONS") await route.fulfill({ status: 204, headers: { ...headers, "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET, POST" } });
     else if (path === "/v1/auth/session") await route.fulfill({ headers, json: { user: { id: userId, username: userId, email: `${userId}@example.test` }, setupRequired: false, registration: { enabled: false, invitationRequired: true }, magicLinkEnabled: false, corporateIdentity: store.getCorporateIdentity() } });
     else if (path === "/v1/bootstrap") await route.fulfill({ headers, json: store.getBootstrap(userId) });
-    else if (path === "/v1/me/game-guide") {
+    else if (path === "/api/v1/game-guides/current") {
       if (route.request().method() === "PUT") guideStatus = route.request().postDataJSON().status;
       await route.fulfill({ headers, json: { status: guideStatus } });
     }
@@ -186,7 +186,7 @@ async function verifyStep(page: Page, id: string) {
 
 async function waitForGuideStatus(page: Page, status: GameGuideStatus) {
   await page.waitForFunction(async expected => {
-    const response = await fetch("/v1/me/game-guide");
+    const response = await fetch("/api/v1/game-guides/current");
     return (await response.json()).status === expected;
   }, status);
 }

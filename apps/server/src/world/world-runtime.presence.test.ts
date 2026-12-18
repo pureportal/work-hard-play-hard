@@ -64,7 +64,7 @@ describe("idle presence", () => {
     expect(store.getVisibleMember("user-maya")?.availability).toBe("away");
 
     for (const availability of ["busy", "dnd", "away"] as const) {
-      runtime.handleCommand(peerId, { type: "presence.set_availability", requestId: availability, availability });
+      runtime.setAvailability("user-maya", availability);
       expect(store.getVisibleMember("user-maya")?.availability).toBe(availability);
       runtime.handleCommand(peerId, { type: "presence.set_idle", requestId: `${availability}-idle`, idle: true });
       expect(store.getVisibleMember("user-maya")?.availability).toBe(availability);

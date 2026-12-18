@@ -27,7 +27,7 @@ await context.route("**/v1/**", async (route) => {
       registration: { enabled: false, invitationRequired: true }, magicLinkEnabled: false, corporateIdentity: store.getCorporateIdentity() } });
   } else if (path === "/v1/bootstrap") {
     await route.fulfill({ headers, json: store.getBootstrap(userId) });
-  } else if (path === "/v1/me/game-guide") {
+  } else if (path === "/api/v1/game-guides/current") {
     await route.fulfill({ headers, json: { status: "completed" } });
   } else {
     await route.fulfill({ headers, status: 404, json: { error: "Unexpected request" } });

@@ -399,7 +399,6 @@ export type ServerEvent =
   | { type: "presence.changed"; member: Member }
   | { type: "conversation.created"; conversation: Conversation }
   | { type: "chat.message_created"; message: ChatMessage }
-  | { type: "chat.ack"; requestId: string; messageId: string }
   | { type: "layout.updated"; layout: FloorLayout; requestId?: string }
   | { type: "floor.updated"; floor: Floor }
   | { type: "player.rescued"; requestId: string; floorId: string }
@@ -466,12 +465,10 @@ export type ClientCommand =
   | { type: "kidnapping.stop"; requestId: string }
   | { type: "kidnapping.global_settings_update"; requestId: string; settings: GlobalKidnappingSettings }
   | { type: "kidnapping.player_settings_update"; requestId: string; settings: PlayerKidnappingSettings }
-  | { type: "presence.set_availability"; requestId: string; availability: Availability }
   | { type: "presence.set_idle"; requestId: string; idle: boolean }
   | { type: "proximity.set_media"; requestId: string; sessionId: string; microphone: boolean; camera: boolean }
   | { type: "proximity.leave"; requestId: string; sessionId: string }
   | { type: "proximity.signal"; requestId: string; sessionId: string; targetSessionId: string; signal: import("./media.js").MediaSignal }
-  | { type: "chat.send"; requestId: string; conversationId: string; body: string }
   | { type: "player_asset.purchase_place"; requestId: string; baseRevision: number; assetId: string; position: Position; variantId: string; rotation: AssetRotation; draftId?: string; proposalId?: string }
   | { type: "player_asset.place"; requestId: string; baseRevision: number; ownedAssetId: string; position: Position; variantId: string; rotation: AssetRotation }
   | { type: "player_asset.move"; requestId: string; baseRevision: number; objectId: string; position: Position; variantId: string; rotation: AssetRotation }

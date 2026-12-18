@@ -4,7 +4,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { isNativeClient } from "../native-client";
 import { resolveServerUrl } from "../server-url";
 
-const SCOPE = "mcp:read mcp:write";
+const CLIENT_ID = "northstar-app";
+const SCOPE = "app";
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 const EXPIRY_MARGIN_MS = 30_000;
 const CALLBACK_PATH = "/callback";
@@ -24,15 +25,11 @@ let accessToken: AccessToken | null = null;
 let refreshing: Promise<string | null> | null = null;
 
 function resource(): string {
-  return resolveServerUrl("/v1").replace(/\/$/, "");
+  return resolveServerUrl("/api/v1").replace(/\/$/, "");
 }
 
 function serverKey(): string {
   return new URL(resolveServerUrl("/")).origin;
-}
-
-function clientStorageKey(redirectUri: string): string {
-  return `northstar.oauthClient:${serverKey()}:${redirectUri}`;
 }
 
 function base64Url(bytes: Uint8Array): string {
@@ -55,29 +52,15 @@ async function postForm(path: string, values: Record<string, string>): Promise<R
   });
 }
 
-async function registeredClient(redirectUri: string): Promise<string> {
-  const stored = localStorage.getItem(clientStorageKey(redirectUri));
-  if (stored) return stored;
-  const response = await fetch(resolveServerUrl("/oauth/register"), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ client_name: "Northstar", redirect_uris: [redirectUri], application_type: "native" }),
-  });
-  if (!response.ok) throw new Error("This server does not accept app sign-in.");
-  const { client_id: clientId } = await response.json() as { client_id: string };
-  localStorage.setItem(clientStorageKey(redirectUri), clientId);
-  return clientId;
-}
-
-async function storeTokens(clientId: string, tokens: TokenResponse): Promise<string> {
+async function storeTokens(tokens: TokenResponse): Promise<string> {
   accessToken = { value: tokens.access_token, expiresAt: Date.now() + tokens.expires_in * 1000 };
-  await invoke("secure_store_set", { key: serverKey(), value: JSON.stringify({ clientId, refreshToken: tokens.refresh_token }) });
+  await invoke("secure_store_set", { key: serverKey(), value: JSON.stringify({ refreshToken: tokens.refresh_token }) });
   return tokens.access_token;
 }
 
-async function storedRefresh(): Promise<{ clientId: string; refreshToken: string } | null> {
+async function storedRefresh(): Promise<{ refreshToken: string } | null> {
   const value = await invoke<string | null>("secure_store_get", { key: serverKey() });
-  return value ? JSON.parse(value) as { clientId: string; refreshToken: string } : null;
+  return value ? JSON.parse(value) as { refreshToken: string } : null;
 }
 
 async function waitForRedirect(port: number, state: string): Promise<URL> {
@@ -100,13 +83,12 @@ async function waitForRedirect(port: number, state: string): Promise<URL> {
 export async function signInWithBrowser(): Promise<void> {
   const port = await invoke<number>("start_loopback_redirect");
   const redirectUri = `http://127.0.0.1:${port}${CALLBACK_PATH}`;
-  const clientId = await registeredClient(`http://127.0.0.1${CALLBACK_PATH}`);
   const verifier = randomValue();
   const state = randomValue();
   const authorize = new URL(resolveServerUrl("/oauth/authorize"));
   authorize.search = new URLSearchParams({
     response_type: "code",
-    client_id: clientId,
+    client_id: CLIENT_ID,
     redirect_uri: redirectUri,
     code_challenge: await challengeFor(verifier),
     code_challenge_method: "S256",
@@ -121,14 +103,14 @@ export async function signInWithBrowser(): Promise<void> {
   if (!code) throw new Error("Sign-in was cancelled.");
   const response = await postForm("/oauth/token", {
     grant_type: "authorization_code",
-    client_id: clientId,
+    client_id: CLIENT_ID,
     redirect_uri: redirectUri,
     code,
     code_verifier: verifier,
     resource: resource(),
   });
   if (!response.ok) throw new Error("Sign-in failed. Try again.");
-  await storeTokens(clientId, await response.json() as TokenResponse);
+  await storeTokens(await response.json() as TokenResponse);
 }
 
 async function refreshAccessToken(): Promise<string | null> {
@@ -136,7 +118,7 @@ async function refreshAccessToken(): Promise<string | null> {
   if (!stored) return null;
   const response = await postForm("/oauth/token", {
     grant_type: "refresh_token",
-    client_id: stored.clientId,
+    client_id: CLIENT_ID,
     refresh_token: stored.refreshToken,
     resource: resource(),
   });
@@ -145,7 +127,7 @@ async function refreshAccessToken(): Promise<string | null> {
     return null;
   }
   if (!response.ok) throw new Error("Server could not be reached.");
-  return storeTokens(stored.clientId, await response.json() as TokenResponse);
+  return storeTokens(await response.json() as TokenResponse);
 }
 
 export async function nativeAccessToken(): Promise<string | null> {
@@ -161,7 +143,7 @@ async function forgetTokens(): Promise<void> {
 
 export async function signOutNative(): Promise<void> {
   const stored = await storedRefresh();
-  if (stored) await postForm("/oauth/revoke", { token: stored.refreshToken, client_id: stored.clientId });
+  if (stored) await postForm("/oauth/revoke", { token: stored.refreshToken, client_id: CLIENT_ID });
   await forgetTokens();
 }
 

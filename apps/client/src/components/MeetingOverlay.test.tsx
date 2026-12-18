@@ -52,7 +52,7 @@ describe("MeetingOverlay media", () => {
     const onCancel = vi.fn();
     const view = render(<MeetingOverlay {...connectionProps()} small={false} meeting={meeting} members={[member]}
       currentUserId={member.id} messages={[]} muted cameraOn={false} leaving={false} reactions={[]}
-      onMutedChange={vi.fn()} onCameraChange={vi.fn()} onReact={vi.fn()} onSendMessage={vi.fn()}
+      onMutedChange={vi.fn()} onCameraChange={vi.fn()} onReact={vi.fn()} onSendMessage={vi.fn(async () => true)}
       onViewChange={vi.fn()} onLeave={onLeave} />);
     const confirmation = render(<ConfirmationDialog title="Open Planning?" description="This will leave Review."
       confirmLabel="Open" onCancel={onCancel} onConfirm={vi.fn()} />);
@@ -85,7 +85,7 @@ describe("MeetingOverlay media", () => {
       onMutedChange: vi.fn(),
       onCameraChange: vi.fn(),
       onReact: vi.fn(),
-      onSendMessage: vi.fn(),
+      onSendMessage: vi.fn(async () => true),
       onViewChange: vi.fn(),
       onLeave: vi.fn(),
     };
@@ -120,7 +120,7 @@ describe("MeetingOverlay media", () => {
         onMutedChange={onMutedChange}
         onCameraChange={onCameraChange}
         onReact={vi.fn()}
-        onSendMessage={vi.fn()}
+        onSendMessage={vi.fn(async () => true)}
         onViewChange={vi.fn()}
         onLeave={vi.fn()}
       />,
@@ -150,7 +150,7 @@ describe("MeetingOverlay media", () => {
         onMutedChange={vi.fn()}
         onCameraChange={vi.fn()}
         onReact={vi.fn()}
-        onSendMessage={vi.fn()}
+        onSendMessage={vi.fn(async () => true)}
         onViewChange={vi.fn()}
         onLeave={vi.fn()}
       />,
@@ -184,7 +184,7 @@ describe("MeetingOverlay media", () => {
         onMutedChange={vi.fn()}
         onCameraChange={vi.fn()}
         onReact={vi.fn()}
-        onSendMessage={vi.fn()}
+        onSendMessage={vi.fn(async () => true)}
         onViewChange={vi.fn()}
         onLeave={onLeave}
       />,
@@ -235,7 +235,7 @@ describe("MeetingOverlay media", () => {
         onMutedChange={vi.fn()}
         onCameraChange={vi.fn()}
         onReact={vi.fn()}
-        onSendMessage={vi.fn()}
+        onSendMessage={vi.fn(async () => true)}
         onViewChange={vi.fn()}
         onLeave={onLeave}
       />,
@@ -263,7 +263,7 @@ describe("MeetingOverlay media", () => {
       onMutedChange: vi.fn(),
       onCameraChange: vi.fn(),
       onReact: vi.fn(),
-      onSendMessage: vi.fn(),
+      onSendMessage: vi.fn(async () => true),
       onViewChange,
       onLeave: vi.fn(),
     };

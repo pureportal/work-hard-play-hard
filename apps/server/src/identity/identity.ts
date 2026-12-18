@@ -3,10 +3,10 @@ import { createAuthorizationServer, type AuthorizationServer } from "@pureportal
 import { createPgOAuthStore } from "@pureportal/oauth/pg";
 import type { CorporateIdentity } from "@workhard/shared";
 import type { Pool } from "pg";
-import { ADMIN_ROLES, MEMBER_ROLES, OWNER_ROLE } from "./membership.js";
+import { ADMIN_ROLES, MEMBER_ROLES, OWNER_ROLE, type Membership } from "./membership.js";
 
 export const ACTION_PAGE_PATH = "/sign-in/action";
-export const CONSENT_PAGE_PATH = "/sign-in/consent";
+export const APP_CLIENT_ID = "northstar-app";
 const LEGAL_VERSIONS = { terms: "2026-12", privacy: "2026-12" };
 
 export interface Identity {
@@ -25,6 +25,7 @@ export interface IdentityOptions {
   pureportalIssuer?: string | undefined;
   hooks?: AuthHooks;
   isInstanceAdmin?: (user: AuthUser) => Promise<boolean>;
+  membership: Membership;
   now?: () => Date;
 }
 
@@ -32,12 +33,12 @@ export function createIdentity(options: IdentityOptions): Identity {
   const origin = new URL(options.publicOrigin);
   const oauth = createAuthorizationServer({
     issuer: origin.origin,
-    resourcePath: "/v1",
     resourceName: options.appName,
-    tokenPrefix: "nst",
+    tokenPrefix: "northstar",
     secret: options.secret,
     store: createPgOAuthStore(options.pool),
-    consentPath: CONSENT_PAGE_PATH,
+    tenantAllowed: (userId, tenantId) => options.membership.allowsTenant(userId, tenantId),
+    firstPartyClients: [{ clientId: APP_CLIENT_ID, name: options.appName, redirectUris: ["http://127.0.0.1/callback"] }],
     ...(options.now ? { now: options.now } : {}),
   });
   const auth = createAuth({

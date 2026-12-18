@@ -1,11 +1,8 @@
 import type { Methods } from "@pureportal/auth-react";
 import type {
-  GameGuideState,
-  GameGuideStatus,
   BootstrapData,
   ChatMessage,
   CharacterAppearance,
-  Conversation,
   CorporateIdentity,
   CorporateIdentitySettings,
   Member,
@@ -79,16 +76,6 @@ export async function fetchServerVersion(signal: AbortSignal): Promise<string> {
 export async function fetchBootstrap(): Promise<BootstrapData> {
   const response = await fetchWithTimeout("/v1/bootstrap", { cache: "no-store" });
   return readResponse<BootstrapData>(response, "Office could not be loaded.");
-}
-
-export async function fetchGameGuideState(): Promise<GameGuideState> {
-  return readResponse<GameGuideState>(await fetchWithTimeout("/v1/me/game-guide", { cache: "no-store" }));
-}
-
-export async function saveGameGuideStatus(status: GameGuideStatus): Promise<GameGuideState> {
-  return readResponse<GameGuideState>(await fetchWithTimeout("/v1/me/game-guide", {
-    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ status }), keepalive: true,
-  }));
 }
 
 export async function fetchSpotifyStatus(): Promise<SpotifyStatus> {
@@ -313,15 +300,6 @@ export async function updatePlayerCharacter(appearance: CharacterAppearance): Pr
     body: JSON.stringify(appearance),
   });
   return readResponse<Member>(response, "Character could not be saved. Try again.");
-}
-
-export async function createDirectConversation(targetUserId: string): Promise<Conversation> {
-  const response = await fetchWithTimeout("/v1/conversations/direct", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ targetUserId }),
-  });
-  return readResponse<Conversation>(response, "Conversation could not be opened.");
 }
 
 async function readResponse<T>(response: Response, fallback = "Request failed."): Promise<T> {

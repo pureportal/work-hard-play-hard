@@ -1,0 +1,30 @@
+import { generateOpenApiDocument } from "@pureportal/api";
+import { connectionsContract } from "@pureportal/server";
+import { eventTypesOf, webhookContract, webhooksDocument } from "@pureportal/webhooks";
+import { northstarEvents } from "../events.js";
+import { conversationsContract } from "./conversations.js";
+import { guideContract } from "./guide.js";
+import { meetingsContract } from "./meetings.js";
+import { peopleContract } from "./people.js";
+import { roomsContract } from "./rooms.js";
+import { SESSION_COOKIE, TITLE } from "./shared.js";
+
+export const contract = {
+  people: peopleContract,
+  rooms: roomsContract,
+  conversations: conversationsContract,
+  meetings: meetingsContract,
+  guide: guideContract,
+  ...connectionsContract,
+  ...webhookContract(eventTypesOf(northstarEvents)),
+};
+
+export function northstarDocument() {
+  return generateOpenApiDocument(contract, {
+    title: TITLE,
+    version: "1",
+    description: "Presence, rooms, chat and meetings of a Northstar office.",
+    session: { cookie: SESSION_COOKIE },
+    webhooks: webhooksDocument(northstarEvents),
+  });
+}

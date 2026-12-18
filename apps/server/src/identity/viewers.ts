@@ -1,3 +1,4 @@
+import { AuthenticationError } from "@pureportal/oauth";
 import type { AuthUser, MemberRole } from "@workhard/shared";
 import type { FastifyRequest } from "fastify";
 import type { Pool } from "pg";
@@ -35,7 +36,7 @@ export class Viewers {
   async principal(request: FastifyRequest): Promise<Principal | null> {
     const token = bearerToken(request);
     if (token) {
-      const granted = await this.options.identity.oauth.verifyToken(token);
+      const granted = await this.appGrant(token);
       const account = granted && await this.activeAccount(granted.userId);
       return account ? { account, credential: { kind: "grant", id: granted.grantId } } : null;
     }
@@ -58,6 +59,25 @@ export class Viewers {
     const user = { ...principal.account, id: account.memberId };
     if (!await this.options.ensureMember(user, account.role)) return null;
     return { user, accountId: principal.account.id, role: account.role, credential: principal.credential };
+  }
+
+  async apiMember(userId: string): Promise<AuthUser | null> {
+    const account = await this.activeAccount(userId);
+    const member = account && await this.options.membership.account(account.id);
+    if (!account || !member) return null;
+    const user = { ...account, id: member.memberId };
+    return await this.options.ensureMember(user, member.role) ? user : null;
+  }
+
+  private async appGrant(token: string): Promise<{ userId: string; grantId: string } | null> {
+    const request = new Request(this.options.publicOrigin, { headers: { authorization: `Bearer ${token}` } });
+    try {
+      const principal = await this.options.identity.oauth.authenticateApi(request);
+      return principal.kind === "first_party" ? principal : null;
+    } catch (error) {
+      if (error instanceof AuthenticationError) return null;
+      throw error;
+    }
   }
 
   private async activeAccount(userId: string): Promise<AuthUser | null> {

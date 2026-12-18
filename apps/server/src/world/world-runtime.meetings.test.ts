@@ -8,8 +8,8 @@ import { WorldRuntime } from "./world-runtime.js";
 const runtimes: WorldRuntime[] = [];
 afterEach(() => { runtimes.splice(0).forEach((runtime) => runtime.stop()); vi.useRealTimers(); });
 
-function setup() {
-  const store = new WorkspaceStore(createTestData());
+function setup(data = createTestData()) {
+  const store = new WorkspaceStore(data);
   const runtime = new WorldRuntime(store);
   runtimes.push(runtime);
   const connect = (userId: string) => {
@@ -36,6 +36,22 @@ describe("meeting sessions and access", () => {
     maya.send({ type: "meeting.join", requestId: "open", meetingId: "meeting-product-crit" });
     expect(maya.events).toContainEqual(expect.objectContaining({ type: "meeting.joined", requestId: "open" }));
     expect(viewer.events.some((event) => event.type === "meeting.joined")).toBe(false);
+  });
+
+  it("reports when a meeting goes live and when it is no longer live", () => {
+    const data = createTestData();
+    data.meetings.push({ id: "meeting-daily-room", title: "Daily Room", location: { type: "room", roomId: "room-daily" }, status: "idle", participantIds: [] });
+    const { runtime, connect } = setup(data);
+    const changes: string[] = [];
+    runtime.watchMeetings((meeting, change) => changes.push(`${meeting.id} ${change}`));
+    const maya = connect("user-maya");
+    const leo = connect("user-leo");
+    const first = maya.join("meeting-daily-room");
+    const second = leo.join("meeting-daily-room");
+    maya.send({ type: "meeting.leave", requestId: "maya", meetingId: first.meetingId, sessionId: first.sessionId });
+    expect(changes).toEqual(["meeting-daily-room started"]);
+    leo.send({ type: "meeting.leave", requestId: "leo", meetingId: second.meetingId, sessionId: second.sessionId });
+    expect(changes).toEqual(["meeting-daily-room started", "meeting-daily-room ended"]);
   });
 
   it("relays media only between live sessions in the same meeting", () => {
@@ -75,7 +91,7 @@ describe("meeting sessions and access", () => {
   });
 
   it("restricts meeting chat and attachments to participants, including bootstrap and broadcasts", () => {
-    const { store, connect } = setup();
+    const { store, runtime, connect } = setup();
     const maya = connect("user-maya");
     const leo = connect("user-leo");
     const theo = connect("user-theo");
@@ -84,9 +100,8 @@ describe("meeting sessions and access", () => {
     const conversationId = "conversation-daily";
     theo.events.length = 0;
     expect(store.getBootstrap("user-theo").conversations.some((conversation) => conversation.id === conversationId)).toBe(false);
-    theo.send({ type: "chat.send", requestId: "unauthorized", conversationId, body: "private" });
-    expect(theo.events.at(-1)).toMatchObject({ type: "command.error" });
-    maya.send({ type: "chat.send", requestId: "send", conversationId, body: "hello" });
+    expect(() => store.addMessage(conversationId, "user-theo", "private")).toThrow("CONVERSATION_FORBIDDEN");
+    runtime.publishChatMessage(store.addMessage(conversationId, "user-maya", "hello"));
     expect(leo.events).toContainEqual(expect.objectContaining({ type: "chat.message_created", message: expect.objectContaining({ body: "hello" }) }));
     expect(theo.events.some((event) => event.type === "chat.message_created")).toBe(false);
     maya.send({ type: "meeting.leave", requestId: "leave", meetingId: session.meetingId, sessionId: session.sessionId });
