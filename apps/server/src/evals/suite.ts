@@ -1,6 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import type { Scope } from "@pureportal/catalog";
-import { answerIncludes, defineSuite, every, noSuccessfulCall, noWrites, type EvalTarget, type Verifier } from "@pureportal/evals";
+import { answerIncludes, defineSuite, every, noSuccessfulCall, noWrites, type HttpEvalTarget, type Verifier } from "@pureportal/evals";
 import { copyDatabase, createSeededDatabase, SEEDED_LOGIN, startSeededServer, stopServer } from "../testing/seeded-server.js";
 
 const PORTS = { first: 4480, last: 4489 };
@@ -37,7 +37,7 @@ interface Message {
   body: string;
 }
 
-class NorthstarTarget implements EvalTarget {
+class NorthstarTarget implements HttpEvalTarget {
   private port = PORTS.last;
   private server: ChildProcess | null = null;
   private session = "";
