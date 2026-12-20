@@ -93,7 +93,7 @@ export const conversationsContract = {
   })
     .input(
       z.object({
-        query: z.string().min(1).max(200).describe(
+        query: z.string().max(200).describe(
           "Text the message contains, case-insensitive. To read a conversation without search text, use list_messages.",
         ),
         conversationId: conversationId.optional(),

@@ -33,7 +33,7 @@ export const roomsContract = {
   })
     .input(
       z.object({
-        query: z.string().min(1).max(100).optional().describe("Part of a room name."),
+        query: z.string().max(100).optional().describe("Part of a room name."),
         floorId: reference("Floor ID from a room's floor.").optional(),
         ...cursorQuery,
       }),

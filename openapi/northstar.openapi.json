@@ -699,7 +699,6 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "minLength": 1,
               "maxLength": 100,
               "description": "Part of a name, job title or email address."
             },
@@ -1328,7 +1327,6 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "minLength": 1,
               "maxLength": 100,
               "description": "Part of a room name."
             },
@@ -2587,7 +2585,6 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
               "maxLength": 200,
               "description": "Text the message contains, case-insensitive. To read a conversation without search text, use list_messages."
             },

@@ -47,7 +47,7 @@ export const peopleContract = {
   })
     .input(
       z.object({
-        query: z.string().min(1).max(100).optional().describe("Part of a name, job title or email address."),
+        query: z.string().max(100).optional().describe("Part of a name, job title or email address."),
         availability: availability.optional(),
         presence: z.enum(["online", "offline"]).optional(),
         roomId: roomId.optional().describe("Only people in this room right now."),
