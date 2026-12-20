@@ -192,7 +192,7 @@ const suite = defineSuite<NorthstarTarget>({
       id: "call-ada",
       category: "covered",
       prompt: "In Northstar, can I call Ada Mensah right now?",
-      verify: answerMatches(/do not disturb|dnd/i, "The answer does not say Ada is on do not disturb"),
+      verify: answerMatches(/do[ -]not[ -]disturb|\bdnd\b/i, "The answer does not say Ada is on do not disturb"),
     },
     {
       id: "engineering-director",
