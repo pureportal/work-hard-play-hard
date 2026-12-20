@@ -93,7 +93,9 @@ export const conversationsContract = {
   })
     .input(
       z.object({
-        query: z.string().min(1).max(200).describe("Text the message contains, case-insensitive."),
+        query: z.string().min(1).max(200).describe(
+          "Text the message contains, case-insensitive. To read a conversation without search text, use list_messages.",
+        ),
         conversationId: conversationId.optional(),
         authorId: memberId.optional().describe("Only messages written by this member."),
         from: timestamp.optional().describe("Only messages sent at or after this time."),

@@ -2130,7 +2130,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "Text the message contains, case-insensitive."
+            "description": "Text the message contains, case-insensitive. To read a conversation without search text, use list_messages."
           },
           "conversationId": {
             "type": "string",
