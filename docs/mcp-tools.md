@@ -1,0 +1,36 @@
+# Northstar MCP tools
+
+Generated from `openapi/northstar.tools.json`.
+
+## Tools
+
+| Tool | Title | Access | Description |
+|---|---|---|---|
+| `create_direct_conversation` | Open a direct conversation | Write | Returns your direct conversation with a person, creating it if it does not exist yet. |
+| `delete_webhook_subscription` | Delete a webhook subscription | Write, destructive | Stops sending events to the subscription's URL and deletes it. |
+| `get_conversation` | Get a conversation | Read | Returns one conversation with its type and participants. |
+| `get_me` | Get your profile | Read | Returns you as a member of the office: name, role, status and where you are. |
+| `get_meeting` | Get a meeting | Read | Returns one meeting with its room, status and participants. |
+| `get_member` | Get a person | Read | Returns one person's status, whether they are online and where they are. |
+| `get_message` | Get a message | Read | Returns one message with its author and conversation. |
+| `get_room` | Get a room | Read | Returns one room with its floor, capacity, occupants and meeting. |
+| `list_conversations` | List conversations | Read | Lists the chat conversations you can read: the team chat, room chats, meeting chats and your direct conversations, most recent first. |
+| `list_event_types` | List event types | Read | Lists the events this app can send to a webhook subscription, with what each one means. |
+| `list_meetings` | List meetings | Read | Lists the office's video meetings with their room, status and who is in them. |
+| `list_members` | List people | Read | Lists the people in the office with their status (available, busy, dnd, away), whether they are online and which floor, room and meeting they are in. |
+| `list_messages` | List messages | Read | Lists a conversation's messages, newest first. |
+| `list_rooms` | List rooms | Read | Lists the office's rooms with their floor, capacity, who is in them right now and whether they are meeting rooms. |
+| `list_webhook_deliveries` | List webhook deliveries | Read | Lists recent deliveries of one subscription, newest first, with status, attempts and the last error. |
+| `list_webhook_subscriptions` | List webhook subscriptions | Read | Lists the webhook subscriptions of the signed-in user with their URL, event types and whether delivery is disabled. |
+| `redeliver_webhook_delivery` | Redeliver a webhook delivery | Write | Sends a past delivery again as a new delivery with a new ID. |
+| `search_messages` | Search messages | Read | Finds messages containing the given text in every conversation you can read, newest first. |
+| `set_status` | Set your status | Write | Sets your status for everyone in the office: available, busy, dnd or away. |
+
+## Events
+
+| Event | Description |
+|---|---|
+| `northstar.meeting.ended` | The last person left a meeting. |
+| `northstar.meeting.started` | The first person joined a meeting. |
+| `northstar.message.posted` | Someone posted a chat message. |
+| `northstar.presence.changed` | Someone set their status. |

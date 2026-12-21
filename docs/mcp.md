@@ -51,15 +51,9 @@ tokens never work for the apps.
 
 ## Tools
 
-Every operation is its own tool.
-
-| Area          | Tools                                                                                                                                     |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| People        | `get_me`, `list_members`, `get_member`, `set_status`                                                                                      |
-| Rooms         | `list_rooms`, `get_room`                                                                                                                  |
-| Conversations | `list_conversations`, `get_conversation`, `create_direct_conversation`, `list_messages`, `search_messages`, `get_message`, `post_message` |
-| Meetings      | `list_meetings`, `get_meeting`                                                                                                            |
-| Events        | `list_event_types`, `list_webhook_subscriptions`, `create_webhook_subscription`, `delete_webhook_subscription`, `list_webhook_deliveries`, `redeliver_webhook_delivery` |
+Every operation is its own tool. [MCP tools](mcp-tools.md) lists every tool a
+client with `mcp:read` and `mcp:write` sees; `create_webhook_subscription` needs
+`mcp:execute`.
 
 Message bodies are written by people and reach agents marked as untrusted data.
 Moving through the office, joining calls and the games stay in the app.
