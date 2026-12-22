@@ -12,6 +12,7 @@
     "test": "vitest run",
     "api:generate": "pureportal-api-style client typescript ../../openapi/northstar.openapi.json src/office-api/schema.ts",
     "test:parity": "playwright test --config playwright.parity.config.ts && pureportal-parity check ../../openapi/northstar.openapi.json parity-results",
+    "parity:lint": "pureportal-parity lint src",
     "parity:report": "pureportal-parity report ../../openapi/northstar.openapi.json ../../openapi/northstar.tools.json --recordings parity-results --out ../../docs/agent-parity.md",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",

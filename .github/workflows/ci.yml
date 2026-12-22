@@ -112,6 +112,9 @@ jobs:
       - name: Validate workspace
         run: pnpm check
 
+      - name: Lint for Server Actions and private routes
+        run: pnpm --filter @workhard/client parity:lint
+
       - name: Format-check Tauri
         run: cargo fmt --check --manifest-path apps/client/src-tauri/Cargo.toml
 
