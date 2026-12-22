@@ -84,6 +84,8 @@ People, rooms, conversations, messages and meetings are resources
   given time, without posting anything.
 - `find_person` tells where someone is, what they are doing and how to reach
   them.
+- `prepare_meeting` tells who is in a meeting and what its chat has discussed
+  before you join.
 
 ## Deployment
 
