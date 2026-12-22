@@ -2,6 +2,7 @@ import { generateOpenApiDocument } from "@pureportal/api";
 import { connectionsContract } from "@pureportal/server";
 import { eventTypesOf, webhookContract, webhooksDocument } from "@pureportal/webhooks";
 import { northstarEvents } from "../events.js";
+import { connectedAppAlertsContract } from "./connected-app-alerts.js";
 import { conversationsContract } from "./conversations.js";
 import { guideContract } from "./guide.js";
 import { meetingsContract } from "./meetings.js";
@@ -15,6 +16,7 @@ export const contract = {
   conversations: conversationsContract,
   meetings: meetingsContract,
   guide: guideContract,
+  connectedAppAlerts: connectedAppAlertsContract,
   ...connectionsContract,
   ...webhookContract(eventTypesOf(northstarEvents)),
 };
