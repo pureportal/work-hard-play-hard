@@ -288,6 +288,128 @@ describe("account deletion", () => {
   });
 });
 
+function getMe(context: TestApplication, token: string) {
+  const protocol = "2026-07-28";
+  return context.app.inject({
+    method: "POST",
+    url: "/mcp",
+    headers: {
+      authorization: `Bearer ${token}`,
+      host: new URL(TEST_ORIGIN).host,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": protocol,
+      "mcp-method": "tools/call",
+      "mcp-name": "get_me",
+    },
+    payload: {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "get_me",
+        arguments: {},
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": protocol,
+          "io.modelcontextprotocol/clientInfo": { name: "northstar-test", version: "1.0.0" },
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    },
+  });
+}
+
+async function connectAgent(context: TestApplication, cookie: string, tenantId: string): Promise<string> {
+  const host = { host: new URL(TEST_ORIGIN).host };
+  const registered = await context.app.inject({
+    method: "POST",
+    url: "/oauth/register",
+    headers: { ...host, "content-type": "application/json" },
+    payload: { client_name: "Planning agent", redirect_uris: [NATIVE_REDIRECT], application_type: "native", token_endpoint_auth_method: "none" },
+  });
+  const { client_id: clientId } = registered.json() as { client_id: string };
+  const verifier = randomBytes(32).toString("base64url");
+  const authorize = await context.app.inject({
+    url: `/oauth/authorize?${new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: NATIVE_REDIRECT,
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256",
+      scope: "mcp:read",
+      resource: `${TEST_ORIGIN}/mcp`,
+      state: "agent-state",
+    })}`,
+    headers: host,
+  });
+  const requestId = new URL(authorize.headers.location!, TEST_ORIGIN).searchParams.get("request")!;
+  const decision = await context.app.inject({
+    method: "POST",
+    url: `/api/v1/authorization-requests/${requestId}/decide`,
+    headers: authHeaders(cookie),
+    payload: { decision: "allow", scopes: ["mcp:read"], tenantId },
+  });
+  const token = await context.app.inject({
+    method: "POST",
+    url: "/oauth/token",
+    headers: { ...host, "content-type": "application/x-www-form-urlencoded" },
+    payload: form({
+      grant_type: "authorization_code",
+      client_id: clientId,
+      redirect_uri: NATIVE_REDIRECT,
+      code: new URL(decision.json().location).searchParams.get("code")!,
+      code_verifier: verifier,
+      resource: `${TEST_ORIGIN}/mcp`,
+    }),
+  });
+  return (token.json() as { access_token: string }).access_token;
+}
+
+describe("office connected apps", () => {
+  it("lets administrators list and revoke every member's app and refuses members", async () => {
+    const context = await start(true);
+    const member = await context.signIn("jonas");
+    const created = await context.app.inject({
+      method: "POST",
+      url: "/api/v1/access-tokens",
+      headers: authHeaders(member),
+      payload: { name: "Nightly sync", scopes: ["mcp:read"], expiresAt: new Date(Date.now() + 86_400_000).toISOString() },
+    });
+    expect(created.statusCode).toBe(201);
+    const { token } = created.json() as { token: string };
+    const { organizationId } = (await context.app.inject({ url: "/v1/session", headers: { cookie: member } })).json();
+    const agentToken = await connectAgent(context, member, organizationId);
+    expect((await getMe(context, agentToken)).json().result.isError).not.toBe(true);
+
+    const owner = await signInWithPasskey(context.app, await context.signIn("maya"));
+    const { rows } = await context.identity.identity.auth.context.pool.query<{ id: string }>(
+      "select id from users where email = 'jonas@northstar.studio'",
+    );
+    const jonas = rows[0]!.id;
+    const apps = `/auth/organizations/${organizationId}/connected-apps`;
+    const listed = async () => {
+      const response = await context.app.inject({ url: apps, headers: authHeaders(owner) });
+      expect(response.statusCode).toBe(200);
+      return (response.json() as { apps: { kind: string; id: string; name: string; toolCalls: number; member: { userId: string } }[] }).apps;
+    };
+
+    expect((await context.app.inject({ url: apps, headers: authHeaders(member) })).statusCode).toBe(403);
+    const connected = await listed();
+    expect(connected.map(({ kind, name, toolCalls, member: { userId } }) => ({ kind, name, toolCalls, userId })).sort((left, right) => left.kind.localeCompare(right.kind))).toEqual([
+      { kind: "oauth", name: "Planning agent", toolCalls: 1, userId: jonas },
+      { kind: "personal_access_token", name: "Nightly sync", toolCalls: 0, userId: jonas },
+    ]);
+
+    const appUrl = (app: { kind: string; id: string }) => `${apps}/${jonas}/${app.kind}/${app.id}`;
+    expect((await context.app.inject({ method: "DELETE", url: appUrl(connected[0]!), headers: authHeaders(member) })).statusCode).toBe(403);
+    const revoked = await Promise.all(connected.map((app) => context.app.inject({ method: "DELETE", url: appUrl(app), headers: authHeaders(owner) })));
+    expect(revoked.map((response) => response.statusCode)).toEqual([204, 204]);
+    expect((await getMe(context, token)).statusCode).toBe(401);
+    expect((await getMe(context, agentToken)).statusCode).toBe(401);
+    expect(await listed()).toEqual([]);
+  });
+});
+
 describe("native app authorization", () => {
   it("grants the app a bearer token through the system browser and revokes it with the password", async () => {
     const context = await start(true);

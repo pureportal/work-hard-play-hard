@@ -1,7 +1,8 @@
-import { SignInSettingsPanel } from "@pureportal/auth-react";
+import { OrganizationConnectedApps, SignInSettingsPanel } from "@pureportal/auth-react";
 import { useState, type ReactNode } from "react";
 import type { CorporateIdentity, CorporateIdentitySettings, Member } from "@workhard/shared";
 import { AuthTheme } from "../../identity/AuthTheme";
+import { SECURITY_QUERY } from "../../identity/IdentityRoutes";
 import type { OrganizationAdmin } from "../../identity/useOrganizationAdmin";
 import { isNativeClient } from "../../native-client";
 import { WorkspaceDialog } from "../WorkspaceDialog";
@@ -17,7 +18,7 @@ import { PlanSettings } from "./PlanSettings";
 import { hasEntitlement, takePlanTabRequest, useServerPlan } from "../../billing/use-server-plan";
 import "../../server-admin.css";
 
-type AdminTab = "members" | "sign-in" | "approvals" | "branding" | "spotify" | "github" | "plan";
+type AdminTab = "members" | "sign-in" | "connected-apps" | "approvals" | "branding" | "spotify" | "github" | "plan";
 
 export interface ServerAdminDialogProps {
   members: Member[]; currentUser: Member; organization: OrganizationAdmin;
@@ -38,6 +39,7 @@ export function ServerAdminDialog(props: ServerAdminDialogProps) {
     <DialogTabs label="Server settings" value={tab} onChange={setTab} tabs={[
       { id: "members", label: "User roles" },
       ...(isNativeClient() ? [] : [{ id: "sign-in" as const, label: "Sign-in" }]),
+      ...(props.organization.organizationId && props.organization.available ? [{ id: "connected-apps" as const, label: "Connected apps" }] : []),
       { id: "approvals", label: "Approvals" }, { id: "branding", label: "Appearance" }, { id: "spotify", label: "Spotify" },
       { id: "github", label: "GitHub" }, { id: "plan", label: "Plan" },
     ]}>
@@ -48,6 +50,9 @@ export function ServerAdminDialog(props: ServerAdminDialogProps) {
           {paid("registration.policies", <DefaultRoleEditor canAssignAdministrators={props.currentUser.role === "owner"} />)}
           {props.currentUser.role === "owner" && <SignInProviderEditor identity={props.corporateIdentity} />}
         </>}
+        {tab === "connected-apps" && props.organization.organizationId && <AuthTheme identity={props.corporateIdentity}>
+          <OrganizationConnectedApps organizationId={props.organization.organizationId} securityUrl={`/?${SECURITY_QUERY}`} />
+        </AuthTheme>}
         {tab === "approvals" && <ApprovalRatesEditor />}
         {tab === "branding" && paid("branding", <CorporateIdentityEditor identity={props.corporateIdentity} onSave={props.onCorporateIdentitySave} onLogoUpload={props.onCorporateLogoUpload} onLogoRemove={props.onCorporateLogoRemove} />)}
         {tab === "spotify" && paid("integrations.spotify", <SpotifyAppEditor />)}
