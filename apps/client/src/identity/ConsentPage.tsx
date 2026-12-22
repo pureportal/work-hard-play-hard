@@ -4,6 +4,7 @@ import { fetchSession } from "../api";
 import { BrandMark } from "../components/BrandMark";
 import { officeApi } from "../office-api/client";
 import type { paths } from "../office-api/schema";
+import { trustLine } from "./trust-line";
 import "./consent.css";
 
 type AuthorizationRequest = paths["/authorization-requests/{requestId}"]["get"]["responses"][200]["content"]["application/json"];
@@ -19,12 +20,6 @@ type ConsentState =
   | { status: "loading" }
   | { status: "ready"; request: ReadyRequest; organizationId: string | null }
   | { status: "invalid"; message: string };
-
-function TrustLine({ trust }: { trust: ReadyRequest["trust"] }) {
-  if (trust.kind === "verified") return <p>Published by {trust.domain}</p>;
-  if (trust.kind === "desktop") return <p>App on this device</p>;
-  return <p>Unverified app. It returns to {trust.redirectHost}.</p>;
-}
 
 export function ConsentPage() {
   const requestId = new URLSearchParams(window.location.search).get("request") ?? "";
@@ -94,7 +89,7 @@ export function ConsentPage() {
                 {request.purpose === "first_party" ? `Sign in to ${request.clientName}?` : `Connect ${request.clientName} to ${identity.applicationName}?`}
               </h1>
             </div>
-            <TrustLine trust={request.trust} />
+            <p>{trustLine(request.trust)}</p>
             {request.purpose === "mcp" && <fieldset className="consent-scopes">
               <legend>It can</legend>
               <label><input type="checkbox" checked disabled /> See people, rooms, conversations and meetings</label>

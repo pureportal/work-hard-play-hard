@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { trustLine } from "../identity/trust-line";
 import { officeApi } from "../office-api/client";
 import type { paths } from "../office-api/schema";
+import { ConnectedAppToolCalls } from "./ConnectedAppToolCalls";
 
 type ConnectedAppsQuery = NonNullable<paths["/connected-apps"]["get"]["parameters"]["query"]>;
 type ConnectedApp = paths["/connected-apps"]["get"]["responses"][200]["content"]["application/json"]["items"][number];
@@ -42,8 +44,17 @@ function alertText(alert: ConnectedAppAlert): string {
   return alert.kind === "call_spike" ? "Unusually many calls today" : "Unusually many changes today";
 }
 
-function lastUsed(app: ConnectedApp): string {
-  return app.lastUsedAt ? `Last used ${new Date(app.lastUsedAt).toLocaleString()}` : "Never used";
+function origin(app: ConnectedApp): string | null {
+  if (app.kind === "personal_access_token") return "Access token";
+  return app.trust && trustLine(app.trust);
+}
+
+function activity(app: ConnectedApp): string {
+  return [
+    `Created ${new Date(app.createdAt).toLocaleString()}`,
+    app.lastUsedAt ? `Last used ${new Date(app.lastUsedAt).toLocaleString()}` : "Never used",
+    `${app.toolCalls} ${app.toolCalls === 1 ? "tool call" : "tool calls"} in the last 30 days`,
+  ].join(" · ");
 }
 
 export function ConnectedApps() {
@@ -51,6 +62,7 @@ export function ConnectedApps() {
   const [alerts, setAlerts] = useState<ConnectedAppAlert[]>([]);
   const [failed, setFailed] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -83,15 +95,17 @@ export function ConnectedApps() {
     {apps?.length === 0 && <p>No apps</p>}
     {apps && apps.length > 0 && <ul>
       {apps.map((app) => <li key={app.id}>
-        <div>
+        <button type="button" className="connected-app-entry" aria-expanded={opened === app.id} onClick={() => setOpened(opened === app.id ? null : app.id)}>
           <strong>{app.name}</strong>
+          {origin(app) && <span>{origin(app)}</span>}
           <span>{app.scopes.map((scope) => SCOPE_LABEL[scope]).join(", ")}</span>
-          <span>{lastUsed(app)}{app.toolCalls > 0 ? ` · ${app.toolCalls} tool calls` : ""}</span>
+          <span>{activity(app)}</span>
           {[...new Set(alerts.filter((alert) => alert.connectionId === app.id).map(alertText))].map((text) => <span key={text} className="connected-app-alert">{text}</span>)}
-        </div>
+        </button>
         {confirming === app.id
           ? <button type="button" className="primary-button" onClick={() => void revoke(app)}>Revoke {app.name}</button>
           : <button type="button" className="secondary-button" onClick={() => setConfirming(app.id)}>Revoke</button>}
+        {opened === app.id && <ConnectedAppToolCalls connectionId={app.id} />}
       </li>)}
     </ul>}
   </div>;

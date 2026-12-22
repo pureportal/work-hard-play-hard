@@ -48,6 +48,7 @@
 
 .connected-apps li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -57,10 +58,42 @@
   border-radius: 10px;
 }
 
-.connected-apps li > div {
+.connected-apps .connected-app-entry {
   display: grid;
+  flex: 1;
   gap: 3px;
   min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.connected-apps .connected-app-calls {
+  display: grid;
+  flex-basis: 100%;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 0 0;
+  font-size: 12px;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.connected-apps .connected-app-calls li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.connected-apps .connected-app-calls code {
+  overflow-wrap: anywhere;
 }
 
 .connected-apps li span {
