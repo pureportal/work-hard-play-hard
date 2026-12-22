@@ -35,6 +35,7 @@ it("deletes tool calls older than 30 days when pruning", async () => {
         entityIds: [],
         requestId: randomUUID(),
         script: null,
+        alerts: [],
       });
     }
     await context.app.ready();
