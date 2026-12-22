@@ -1,6 +1,6 @@
 import { createApiHandler } from "@pureportal/api";
 import { createPgIdempotencyStore } from "@pureportal/api/pg";
-import { createAuditRecorder, createConnectionsRouter, createMcpEndpoint } from "@pureportal/server";
+import { AUDIT_RETENTION_MS, createAuditRecorder, createConnectionsRouter, createMcpEndpoint } from "@pureportal/server";
 import { createPgAuditStore, createPgHandleStore } from "@pureportal/server/pg";
 import { createDeliveryWorker, createWebhookPublisher, createWebhookRouter } from "@pureportal/webhooks";
 import { createPgWebhookStore } from "@pureportal/webhooks/pg";
@@ -160,7 +160,10 @@ export async function registerAgentAccess(app: FastifyInstance, options: AgentAc
   let pruneTimer: NodeJS.Timeout | undefined;
   app.addHook("onReady", async () => {
     deliveryTimer = setInterval(() => void deliver(), DELIVERY_INTERVAL_MS);
-    pruneTimer = setInterval(() => void worker.prune().catch((error: unknown) => app.log.error({ err: error }, "Pruning webhook deliveries failed")), PRUNE_INTERVAL_MS);
+    pruneTimer = setInterval(() => {
+      void worker.prune().catch((error: unknown) => app.log.error({ err: error }, "Pruning webhook deliveries failed"));
+      void auditStore.deleteOlderThan(new Date(Date.now() - AUDIT_RETENTION_MS)).catch((error: unknown) => app.log.error({ err: error }, "Pruning tool call audit records failed"));
+    }, PRUNE_INTERVAL_MS);
   });
   app.addHook("onClose", async () => {
     clearInterval(deliveryTimer);
