@@ -41,7 +41,7 @@ describe("server settings connected apps", () => {
     vi.mocked(fetchPlan).mockResolvedValue(free);
     vi.mocked(refreshPlan).mockResolvedValue(free);
     const fetched = vi.fn(async () => Response.json({ apps: [{
-      kind: "personal_access_token", id: "token-1", name: "Nightly sync", scopes: ["mcp:read"], createdAt: "2026-12-01T00:00:00.000Z", lastUsedAt: null, toolCalls: 3,
+      kind: "personal_access_token", id: "token-1", name: "Nightly sync", scopes: ["mcp:read"], createdAt: "2026-12-01T00:00:00.000Z", lastUsedAt: null, toolCalls: 3, alerts: [],
       member: { userId: "user-1", email: "person1@example.com", displayName: "Person 1" },
     }] }));
     vi.stubGlobal("fetch", fetched);
