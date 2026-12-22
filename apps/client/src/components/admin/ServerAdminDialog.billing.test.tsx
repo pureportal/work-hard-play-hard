@@ -27,7 +27,7 @@ const members = Array.from({ length: 10 }, (_, index) => ({ id: `user-${index}`,
 
 function renderDialog() {
   const noop = vi.fn(async () => undefined);
-  const organization = { available: true, invitations: [], invite: async () => null, revoke: noop, changeRole: noop, dialog: null };
+  const organization = { available: true, organizationId: "office-1", invitations: [], invite: async () => null, revoke: noop, changeRole: noop, dialog: null };
   return render(<ServerAdminDialog members={members} currentUser={members[0]!} organization={organization} corporateIdentity={createTestCorporateIdentity()}
     onCorporateIdentitySave={noop} onCorporateLogoUpload={noop} onCorporateLogoRemove={noop} onClose={vi.fn()} />);
 }
@@ -39,6 +39,26 @@ beforeEach(() => {
   ]);
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.unstubAllGlobals(); });
+
+describe("server settings connected apps", () => {
+  it("lists the apps members connected to the office on every plan", async () => {
+    vi.mocked(fetchPlan).mockResolvedValue(free);
+    vi.mocked(refreshPlan).mockResolvedValue(free);
+    const fetched = vi.fn(async () => Response.json({ apps: [{
+      kind: "personal_access_token", id: "token-1", name: "Nightly sync", scopes: ["mcp:read"], createdAt: "2026-12-01T00:00:00.000Z", lastUsedAt: null, toolCalls: 3,
+      member: { userId: "user-1", email: "person1@example.com", displayName: "Person 1" },
+    }] }));
+    vi.stubGlobal("fetch", fetched);
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Connected apps" }));
+
+    const app = await screen.findByRole("group", { name: "Nightly sync" });
+    expect(app.textContent).toContain("Person 1");
+    expect(app.textContent).toContain("Tool calls in the last 30 days: 3");
+    expect(fetched).toHaveBeenCalledWith("/auth/organizations/office-1/connected-apps", expect.anything());
+  });
+});
 
 describe("server settings plan gating", () => {
   it("shows Upgrade in place of a full office's invite and the paid settings", async () => {

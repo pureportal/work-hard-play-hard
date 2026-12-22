@@ -20,6 +20,7 @@ interface PendingStepUp {
 
 export interface OrganizationAdmin {
   available: boolean;
+  organizationId: string | null;
   invitations: OrganizationInvitation[];
   invite: (email: string, role: Exclude<MemberRole, "owner">) => Promise<string | null>;
   revoke: (id: string) => Promise<void>;
@@ -82,5 +83,5 @@ export function useOrganizationAdmin(organizationId: string | null, canManage: b
     <StepUpDialog methods={stepUp.methods} onVerified={() => stepUp.finish(true)} onCancel={() => stepUp.finish(false)} />
   </AuthTheme>;
 
-  return { available, invitations, invite, revoke, changeRole, dialog };
+  return { available, organizationId, invitations, invite, revoke, changeRole, dialog };
 }

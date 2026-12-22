@@ -9,7 +9,12 @@ const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
 
 export default defineConfig<ParityOptions>({
   testDir: "e2e",
-  testMatch: ["parity.spec.ts", "connected-apps.spec.ts", "settings.spec.ts"],
+  testMatch: [
+    "parity.spec.ts",
+    "connected-apps.spec.ts",
+    "office-connected-apps.spec.ts",
+    "settings.spec.ts",
+  ],
   workers: 1,
   timeout: 180_000,
   expect: { timeout: 30_000 },
