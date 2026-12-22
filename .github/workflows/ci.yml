@@ -45,6 +45,30 @@ jobs:
         with:
           args: -color
 
+  client-ids:
+    name: Reject literal client IDs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Checkout PurePortal kit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: pureportal/pureportal-kit
+          ssh-key: ${{ secrets.PUREPORTAL_KIT_DEPLOY_KEY }}
+          path: pureportal-kit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Reject literal client IDs in OAuth code
+        run: node pureportal-kit/guards/client-id-literals.mjs
+
   quality:
     name: Lint, test, and build
     runs-on: ubuntu-24.04
