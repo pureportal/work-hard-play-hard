@@ -1,6 +1,8 @@
 import { createAuth, pwnedPasswordsCheck, type Auth, type AuthHooks, type AuthUser, type BreachCheck, type Theme } from "@pureportal/auth";
 import { createAuthorizationServer, type AuthorizationServer } from "@pureportal/oauth";
 import { createPgOAuthStore } from "@pureportal/oauth/pg";
+import { createConnectedAppsSource } from "@pureportal/server";
+import { createPgAuditStore } from "@pureportal/server/pg";
 import type { CorporateIdentity } from "@workhard/shared";
 import type { Pool } from "pg";
 import { ADMIN_ROLES, MEMBER_ROLES, OWNER_ROLE, type Membership } from "./membership.js";
@@ -58,7 +60,7 @@ export function createIdentity(options: IdentityOptions): Identity {
     legalVersions: LEGAL_VERSIONS,
     theme: options.theme,
     actionPagePath: ACTION_PAGE_PATH,
-    connectedApps: oauth,
+    connectedApps: createConnectedAppsSource({ authorizationServer: oauth, auditStore: createPgAuditStore(options.pool), ...(options.now ? { now: options.now } : {}) }),
     federation: { privateNetwork: true, pureportal: options.pureportalIssuer ? { issuer: options.pureportalIssuer } : {}, organizations: { roles: [...MEMBER_ROLES], adminRoles: [...ADMIN_ROLES], ownerRoles: [OWNER_ROLE] } },
     ...(options.hooks ? { hooks: options.hooks } : {}),
     ...(options.isInstanceAdmin ? { isInstanceAdmin: options.isInstanceAdmin } : {}),
