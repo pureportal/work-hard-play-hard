@@ -6,6 +6,7 @@ import { chromium } from "playwright-core";
 import puppeteer from "puppeteer";
 import { createApplication } from "../apps/server/src/app.js";
 import { MemoryDatabase } from "../apps/server/src/persistence/memory-database.js";
+import { multipart } from "../apps/server/src/testing/multipart.js";
 
 process.env.NODE_ENV = "production";
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -27,8 +28,9 @@ const servers = new Map(await Promise.all(origins.map(async (origin, index) => {
   server.store.claimDailyReward(userId, `native-client-daily-${index}`);
   const image = await readFile(resolve(root, "apps/client/src-tauri/icons/32x32.png"));
   const cookie = response.cookies.map(item => `${item.name}=${item.value}`).join("; ");
-  const logo = await server.app.inject({ method: "PUT", url: "/v1/admin/corporate-identity/logo",
-    headers: { origin: nativeOrigin, cookie, "content-type": "image/png" }, payload: image });
+  const upload = await multipart("image", new File([image], "logo.png", { type: "image/png" }));
+  const logo = await server.app.inject({ method: "PUT", url: "/api/v1/logos/current",
+    headers: { origin: nativeOrigin, cookie, "content-type": upload.contentType }, payload: upload.payload });
   assert.equal(logo.statusCode, 200);
   return [origin, server] as const;
 })));

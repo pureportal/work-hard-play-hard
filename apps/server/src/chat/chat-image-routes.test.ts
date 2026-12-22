@@ -2,6 +2,8 @@ import sharp from "sharp";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createTestApplication } from "../testing/application.js";
+import { authHeaders } from "../testing/identity.js";
+import { multipart } from "../testing/multipart.js";
 
 type Application = Awaited<ReturnType<typeof createTestApplication>>;
 const applications = new Set<Application>();
@@ -29,23 +31,70 @@ async function login(context: Application, username = "maya"): Promise<string> {
   return authenticated;
 }
 
-function upload(context: Application, cookie: string) {
+async function upload(context: Application, cookie: string, file = new File([webp], "diagram.webp", { type: "image/webp" }), conversationId = "conversation-leo") {
+  const body = await multipart("image", file);
   return context.app.inject({
     method: "POST",
-    url: "/v1/conversations/conversation-leo/images",
-    headers: { cookie, "content-type": "image/webp", "x-file-name": "diagram.webp" },
-    payload: webp,
+    url: `/api/v1/conversations/${conversationId}/images`,
+    headers: { ...authHeaders(cookie || undefined), "content-type": body.contentType },
+    payload: body.payload,
   });
 }
 
+function imageUrl(response: { json: () => { images: { id: string }[] } }): string {
+  return `/v1/chat/images/${response.json().images[0]!.id}`;
+}
+
 describe("database-backed chat image API", () => {
+  it("posts the image as a message and keeps direct-chat images private", async () => {
+    const context = await application();
+    const maya = await login(context);
+    const jonas = await login(context, "jonas");
+    const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]);
+    const publish = vi.spyOn(context.runtime, "publishChatMessage");
+
+    const uploaded = await upload(context, maya, new File([png], "diagram.png", { type: "image/png" }));
+
+    expect(uploaded.statusCode).toBe(201);
+    expect(uploaded.headers.location).toBe(`/api/v1/messages/${uploaded.json().id}`);
+    expect(uploaded.json()).toMatchObject({
+      body: "",
+      conversationId: "conversation-leo",
+      author: { id: "user-maya" },
+      images: [{ name: "diagram.png", mimeType: "image/png", size: png.length }],
+    });
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({ attachments: [expect.objectContaining({ url: imageUrl(uploaded) })] }));
+    const participantImage = await context.app.inject({ method: "GET", url: imageUrl(uploaded), headers: { cookie: maya } });
+    expect(participantImage.statusCode).toBe(200);
+    expect(participantImage.headers["content-type"]).toBe("image/png");
+    expect(participantImage.rawPayload).toEqual(png);
+    expect((await context.app.inject({ method: "GET", url: imageUrl(uploaded), headers: { cookie: jonas } })).statusCode).toBe(404);
+  });
+
+  it("rejects files that are not images or claim another image type", async () => {
+    const context = await application();
+    const cookie = await login(context);
+
+    for (const file of [
+      new File([Buffer.from("not-an-image")], "notes.png", { type: "image/png" }),
+      new File([webp], "diagram.png", { type: "image/png" }),
+      new File([Buffer.from("plain")], "notes.txt", { type: "text/plain" }),
+    ]) {
+      const response = await upload(context, cookie, file, "conversation-team");
+      expect(response.statusCode, file.name).toBe(422);
+      expect(response.json()).toMatchObject({ code: "invalid_input" });
+    }
+    const oversized = await upload(context, cookie, new File([Buffer.alloc(5 * 1024 * 1024 + 1)], "large.webp", { type: "image/webp" }), "conversation-team");
+    expect(oversized.statusCode).toBe(422);
+  });
+
   it("round-trips WebP uploads through the database across application restarts", async () => {
     const database = new MemoryDatabase();
     const context = await application(database);
     const cookie = await login(context);
     const uploaded = await upload(context, cookie);
     expect(uploaded.statusCode).toBe(201);
-    const attachment = uploaded.json().attachments[0];
+    const attachment = { ...uploaded.json().images[0], url: imageUrl(uploaded) };
     expect(attachment).toMatchObject({ name: "diagram.webp", mimeType: "image/webp", size: webp.length });
     expect(await database.readChatImage(attachment.id)).toEqual(webp);
 
@@ -79,14 +128,14 @@ describe("database-backed chat image API", () => {
     const outsiderCookie = await login(context, "jonas");
     const uploaded = await upload(context, cookie);
     expect(uploaded.statusCode).toBe(201);
-    const imageUrl = uploaded.json().attachments[0].url;
+    const url = imageUrl(uploaded);
     const read = vi.spyOn(database, "readChatImage");
     const save = vi.spyOn(database, "saveChatImage");
 
-    expect((await context.app.inject({ method: "GET", url: imageUrl })).statusCode).toBe(401);
-    expect((await context.app.inject({ method: "GET", url: imageUrl, headers: { cookie: outsiderCookie } })).statusCode).toBe(404);
+    expect((await context.app.inject({ method: "GET", url })).statusCode).toBe(401);
+    expect((await context.app.inject({ method: "GET", url, headers: { cookie: outsiderCookie } })).statusCode).toBe(404);
     expect((await upload(context, "")).statusCode).toBe(401);
-    expect((await upload(context, outsiderCookie)).statusCode).toBe(403);
+    expect((await upload(context, outsiderCookie)).statusCode).toBe(404);
     expect(read).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
   });
@@ -101,7 +150,7 @@ describe("database-backed chat image API", () => {
 
     const response = await upload(context, cookie);
     expect(response.statusCode).toBe(500);
-    expect(response.json()).toMatchObject({ code: "REQUEST_FAILED" });
+    expect(response.json()).toMatchObject({ code: "internal" });
     expect(context.store.exportMutableState().messages).toEqual(messages);
     expect(publish).not.toHaveBeenCalled();
   });
@@ -126,7 +175,7 @@ describe("database-backed chat image API", () => {
     const cookie = await login(context);
     const uploaded = await upload(context, cookie);
     expect(uploaded.statusCode).toBe(201);
-    const attachment = uploaded.json().attachments[0];
+    const attachment = { ...uploaded.json().images[0], url: imageUrl(uploaded) };
     await context.app.close();
     applications.delete(context);
     const restarted = await application(database);

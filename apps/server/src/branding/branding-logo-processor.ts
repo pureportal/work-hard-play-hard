@@ -1,7 +1,5 @@
 import sharp from "sharp";
 
-export const BRANDING_LOGO_MAX_BYTES = 5 * 1024 * 1024;
-
 export class BrandingLogoInputError extends Error {
   constructor() {
     super("BRANDING_LOGO_INVALID");

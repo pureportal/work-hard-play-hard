@@ -1,7 +1,7 @@
 import { cursorQuery, entity, operation, page, timestamp } from "@pureportal/api";
 import { UNTRUSTED_DESCRIPTION } from "@pureportal/server";
 import * as z from "zod";
-import { conversationId, memberId, messageId, personSummary } from "./shared.js";
+import { conversationId, IMAGE_UPLOAD_MAX_BODY_BYTES, imageFile, memberId, messageId, personSummary } from "./shared.js";
 
 const TAG = "Conversations";
 const AREA = "conversations";
@@ -130,5 +130,20 @@ export const conversationsContract = {
     synonyms: ["send message", "chat", "reply", "write to", "tell"],
   })
     .input(z.object({ conversationId, body: z.string().trim().min(1).max(500) }))
+    .output(message),
+  postImage: operation({
+    method: "POST",
+    path: "/conversations/{conversationId}/images",
+    operationId: "post_image",
+    summary: "Post an image",
+    description: "Posts a PNG, JPEG, GIF or WebP image of up to 5 MB as a message from you; everyone in the conversation sees it at once.",
+    tag: TAG,
+    area: AREA,
+    mcp: "excluded",
+    reason: "Binary image upload",
+    successStatus: 201,
+    maxBodyBytes: IMAGE_UPLOAD_MAX_BODY_BYTES,
+  })
+    .input(z.object({ conversationId, image: imageFile }))
     .output(message),
 };

@@ -1,35 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientCommandSchema, corporateIdentityBodySchema, registrationSettingsBodySchema } from "./protocol.js";
-
-describe("registration settings protocol", () => {
-  it("accepts only the default role and rejects owner defaults", () => {
-    expect(registrationSettingsBodySchema.safeParse({ defaultRole: "member" }).success).toBe(true);
-    expect(registrationSettingsBodySchema.safeParse({ defaultRole: "owner" }).success).toBe(false);
-    expect(registrationSettingsBodySchema.safeParse({ defaultRole: "member", whitelistedDomains: [] }).success).toBe(false);
-  });
-});
-
-describe("corporate identity protocol", () => {
-  it("normalizes colors and rejects unknown settings", () => {
-    expect(corporateIdentityBodySchema.parse({
-      applicationName: " Acme Spaces ",
-      primaryColor: "#123ABC",
-      secondaryColor: "#F28C28",
-      authenticationLayout: "centered",
-    })).toEqual({
-      applicationName: "Acme Spaces",
-      primaryColor: "#123abc",
-      secondaryColor: "#f28c28",
-      authenticationLayout: "centered",
-    });
-    expect(corporateIdentityBodySchema.safeParse({
-      applicationName: "Acme",
-      primaryColor: "blue",
-      secondaryColor: "#f28c28",
-      authenticationLayout: "split",
-    }).success).toBe(false);
-  });
-});
+import { clientCommandSchema } from "./protocol.js";
 
 describe("movement protocol", () => {
   it("requires the destination floor with every click-to-move command", () => {

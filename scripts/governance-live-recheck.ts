@@ -75,7 +75,7 @@ try {
       await page.setViewportSize({ width: 1440, height: 1000 });
     } else {
       assert.equal(await page.getByRole("button", { name: "Server settings", exact: true }).count(), 0);
-      assert.equal((await context.request.get(`${origin}/v1/admin/registration-settings`)).status(), 403);
+      assert.equal((await context.request.get(`${origin}/api/v1/registration-settings`)).status(), 403);
       assert.equal((await context.request.get(`${origin}/v1/admin/spotify`)).status(), 403);
     }
     await page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("button", { name: "Approvals", exact: true }).click();

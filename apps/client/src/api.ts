@@ -1,16 +1,6 @@
-import type { Methods } from "@pureportal/auth-react";
 import type {
   BootstrapData,
-  ChatMessage,
-  CharacterAppearance,
-  CorporateIdentity,
-  CorporateIdentitySettings,
-  Member,
-  RegistrationSettings,
   SessionState,
-  SignInConnection,
-  SignInConnectionUpdate,
-  ApprovalRates,
   SpotifyStatus,
   SpotifyAdminSettings,
   SpotifyAppSettings,
@@ -48,13 +38,6 @@ export class ApiError extends Error {
   ) {
     super(message);
     this.name = "ApiError";
-  }
-}
-
-export class StepUpRequiredError extends ApiError {
-  constructor(readonly methods: Methods) {
-    super("Confirm it's you, then try again.", 403, "STEP_UP_REQUIRED");
-    this.name = "StepUpRequiredError";
   }
 }
 
@@ -162,73 +145,10 @@ export async function fetchMemberAccount(memberId: string): Promise<{ userId: st
   );
 }
 
-export async function fetchSignInConnection(): Promise<SignInConnection | null> {
-  return (await readResponse<{ connection: SignInConnection | null }>(await fetchWithTimeout("/v1/admin/sign-in-connection", { cache: "no-store" }))).connection;
-}
-
-export async function saveSignInConnection(connection: SignInConnectionUpdate): Promise<void> {
-  await readResponse(await fetchWithTimeout("/v1/admin/sign-in-connection", {
-    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(connection),
-  }, 30_000), "Sign-in provider could not be saved.");
-}
-
-export async function removeSignInConnection(): Promise<void> {
-  await readResponse(await fetchWithTimeout("/v1/admin/sign-in-connection", { method: "DELETE" }), "Sign-in provider could not be removed.");
-}
-
 export async function fetchProtectedImage(path: string, signal: AbortSignal): Promise<Blob> {
   const response = await fetchWithTimeout(path, { signal }, UPLOAD_TIMEOUT_MS);
   if (!response.ok) throw new ApiError("Image could not load.", response.status);
   return response.blob();
-}
-
-export async function fetchRegistrationSettings(): Promise<RegistrationSettings> {
-  return readResponse<RegistrationSettings>(await fetchWithTimeout("/v1/admin/registration-settings"), "Registration settings could not load.");
-}
-
-export async function fetchApprovalRates(): Promise<ApprovalRates> {
-  return readResponse<ApprovalRates>(await fetchWithTimeout("/v1/admin/approval-rates"), "Approval rates could not load.");
-}
-
-export async function updateApprovalRates(rates: ApprovalRates): Promise<ApprovalRates> {
-  const response = await fetchWithTimeout("/v1/admin/approval-rates", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(rates),
-  });
-  return readResponse<ApprovalRates>(response, "Approval rates could not be saved.");
-}
-
-export async function updateRegistrationSettings(settings: RegistrationSettings): Promise<RegistrationSettings> {
-  const response = await fetchWithTimeout("/v1/admin/registration-settings", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(settings),
-  });
-  return readResponse<RegistrationSettings>(response, "Registration settings could not be saved.");
-}
-
-export async function updateCorporateIdentity(settings: CorporateIdentitySettings): Promise<CorporateIdentity> {
-  const response = await fetchWithTimeout("/v1/admin/corporate-identity", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(settings),
-  });
-  return readResponse<CorporateIdentity>(response, "Corporate identity could not be saved.");
-}
-
-export async function uploadCorporateLogo(file: File): Promise<CorporateIdentity> {
-  const response = await fetchWithTimeout("/v1/admin/corporate-identity/logo", {
-    method: "PUT",
-    headers: { "content-type": file.type },
-    body: file,
-  }, UPLOAD_TIMEOUT_MS);
-  return readResponse<CorporateIdentity>(response, "Logo could not be updated.");
-}
-
-export async function removeCorporateLogo(): Promise<CorporateIdentity> {
-  const response = await fetchWithTimeout("/v1/admin/corporate-identity/logo", { method: "DELETE" });
-  return readResponse<CorporateIdentity>(response, "Logo could not be removed.");
 }
 
 export async function fetchPlan(): Promise<PlanState> {
@@ -271,18 +191,6 @@ export async function fetchPlayPurchaseIds(offerId: string | null): Promise<Play
   return readResponse(response, PAYMENTS_UNAVAILABLE);
 }
 
-export async function uploadChatImage(conversationId: string, file: File): Promise<ChatMessage> {
-  const response = await fetchWithTimeout(`/v1/conversations/${encodeURIComponent(conversationId)}/images`, {
-    method: "POST",
-    headers: {
-      "content-type": file.type,
-      "x-file-name": encodeURIComponent(file.name),
-    },
-    body: file,
-  }, UPLOAD_TIMEOUT_MS);
-  return readResponse<ChatMessage>(response, "Image could not be sent.");
-}
-
 export async function uploadWhiteboardImage(objectId: string, file: File): Promise<string> {
   const response = await fetchWithTimeout(`/v1/whiteboards/${encodeURIComponent(objectId)}/images`, {
     method: "POST",
@@ -293,15 +201,6 @@ export async function uploadWhiteboardImage(objectId: string, file: File): Promi
   return result.url;
 }
 
-export async function updatePlayerCharacter(appearance: CharacterAppearance): Promise<Member> {
-  const response = await fetchWithTimeout("/v1/members/me/character", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(appearance),
-  });
-  return readResponse<Member>(response, "Character could not be saved. Try again.");
-}
-
 async function readResponse<T>(response: Response, fallback = "Request failed."): Promise<T> {
   if (response.ok) {
     try {
@@ -310,8 +209,7 @@ async function readResponse<T>(response: Response, fallback = "Request failed.")
       throw new Error("Server returned an invalid response.");
     }
   }
-  const error = await response.json().catch(() => undefined) as { code?: string; message?: string; error?: string; methods?: Methods } | undefined;
-  if (error?.error === "step_up_required" && error.methods) throw new StepUpRequiredError(error.methods);
+  const error = await response.json().catch(() => undefined) as { code?: string; message?: string } | undefined;
   throw new ApiError(error?.message ?? fallback, response.status, error?.code);
 }
 

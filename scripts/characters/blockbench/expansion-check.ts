@@ -33,10 +33,10 @@ layout.openings = [];
 layout.rooms = [];
 layout.revision++;
 fixture.store.updateMemberCharacter("user-maya", DEFAULT_CHARACTER_APPEARANCE);
-await context.route("**/v1/members/me/character", async route => {
+await context.route("**/api/v1/characters/current", async route => {
   const character = route.request().postDataJSON() as CharacterAppearance;
   const member = fixture.store.updateMemberCharacter("user-maya", character);
-  await route.fulfill({ json: member });
+  await route.fulfill({ json: member.character });
   fixture.publish({ type: "member.updated", member });
 });
 const page = await context.newPage();

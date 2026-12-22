@@ -251,16 +251,3 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("chess.draw_claim"), requestId, matchId: chessMatchId, move: chessMove.optional() }).strict(),
   z.object({ type: z.literal("chess.draw_respond"), requestId, matchId: chessMatchId, accept: z.boolean() }).strict(),
 ]);
-
-export const registrationSettingsBodySchema = z.object({
-  defaultRole: z.enum(["admin", "member", "guest"]),
-}).strict();
-
-const brandColorSchema = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).transform((color) => color.toLowerCase());
-
-export const corporateIdentityBodySchema = z.object({
-  applicationName: z.string().trim().min(1).max(60),
-  primaryColor: brandColorSchema,
-  secondaryColor: brandColorSchema,
-  authenticationLayout: z.enum(["split", "centered"]),
-}).strict();

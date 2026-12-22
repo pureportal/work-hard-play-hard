@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { implement } from "@orpc/server";
 import { ApiError, guard, setLocation, type ApiContext } from "@pureportal/api";
 import type { ChatMessage } from "@workhard/shared";
+import { normalizeChatImageName, type ChatImageStore } from "../../chat/chat-images.js";
+import { detectImageMimeType } from "../../images/image-input.js";
 import { conversationsContract } from "../contract/conversations.js";
 import { meetingsContract } from "../contract/meetings.js";
 import { peopleContract } from "../contract/people.js";
@@ -12,7 +15,13 @@ import { keyedPage, newestFirst, sortableName } from "./paging.js";
 const SEPARATOR = "\u0000";
 const MEETING_ORDER = { live: "0", scheduled: "1", idle: "2", ended: "3" } as const;
 
-export function officeRouters(office: Office, events: OfficeEvents) {
+export interface OfficeServices {
+  events: OfficeEvents;
+  chatImages: ChatImageStore;
+  persist: () => Promise<void>;
+}
+
+export function officeRouters(office: Office, { events, chatImages, persist }: OfficeServices) {
   const { store, runtime } = office;
 
   const people = implement(peopleContract).$context<ApiContext>().use(guard);
@@ -42,6 +51,12 @@ export function officeRouters(office: Office, events: OfficeEvents) {
       const member = runtime.setAvailability(memberId, input.availability);
       events.presenceChanged(member);
       return office.member(member, office.players());
+    }),
+    setCharacter: people.setCharacter.handler(async ({ input, context }) => {
+      const member = store.updateMemberCharacter(await office.memberId(context), input);
+      await persist();
+      runtime.publishMember(member);
+      return member.character;
     }),
   });
 
@@ -130,6 +145,32 @@ export function officeRouters(office: Office, events: OfficeEvents) {
       events.messagePosted(message);
       setLocation(context, `/api/v1/messages/${encodeURIComponent(message.id)}`);
       return office.message(message);
+    }),
+    postImage: conversations.postImage.handler(async ({ input, context }) => {
+      const memberId = await office.memberId(context);
+      office.readableConversation(input.conversationId, memberId);
+      const source = Buffer.from(await input.image.arrayBuffer());
+      const mimeType = detectImageMimeType(source);
+      if (!mimeType || mimeType !== input.image.type) throw new ApiError("invalid_input", "Choose a PNG, JPEG, GIF, or WebP image.");
+      const imageId = randomUUID();
+      await chatImages.save(imageId, source);
+      try {
+        const message = store.addMessage(input.conversationId, memberId, "", [{
+          id: imageId,
+          type: "image",
+          name: normalizeChatImageName(input.image.name, mimeType),
+          mimeType,
+          size: source.length,
+          url: `/v1/chat/images/${imageId}`,
+        }]);
+        runtime.publishChatMessage(message);
+        events.messagePosted(message);
+        setLocation(context, `/api/v1/messages/${encodeURIComponent(message.id)}`);
+        return office.message(message);
+      } catch (error) {
+        await chatImages.remove(imageId);
+        throw error;
+      }
     }),
   });
 

@@ -2,13 +2,17 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { PlanState } from "@pureportal/billing-react";
 import type { Member } from "@workhard/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchPlan, fetchPlanOffers, fetchRegistrationSettings, refreshPlan, startPlanCheckout } from "../../api";
+import { fetchPlan, fetchPlanOffers, refreshPlan, startPlanCheckout } from "../../api";
+import { fetchRegistrationSettings } from "../../office-api/administration";
 import { createTestCorporateIdentity } from "../../test-fixtures";
 import { ServerAdminDialog } from "./ServerAdminDialog";
 
 vi.mock("../../api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../api")>(),
   fetchPlan: vi.fn(), refreshPlan: vi.fn(), fetchPlanOffers: vi.fn(), startPlanCheckout: vi.fn(), fetchPlanCheckoutStatus: vi.fn(), startPlanRestore: vi.fn(),
+}));
+vi.mock("../../office-api/administration", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../office-api/administration")>(),
   fetchRegistrationSettings: vi.fn(),
 }));
 vi.mock("../Avatar", () => ({ Avatar: () => null }));

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ApprovalRates } from "@workhard/shared";
-import { fetchApprovalRates, updateApprovalRates } from "../../api";
+import { fetchApprovalRates, updateApprovalRates } from "../../office-api/administration";
 
 const categories: { key: keyof ApprovalRates; label: string }[] = [
   { key: "serverSettings", label: "Server settings" },

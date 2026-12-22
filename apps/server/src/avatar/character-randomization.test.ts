@@ -4,6 +4,7 @@ import { MemoryDatabase } from "../persistence/memory-database.js";
 import { createInitialData } from "../initial-data.js";
 import { createTestData } from "../testing/workspace-data.js";
 import { createFirstOwner, createTestApplication } from "../testing/application.js";
+import { authHeaders } from "../testing/identity.js";
 import { WorkspaceStore } from "../store.js";
 import { WorldRuntime } from "../world/world-runtime.js";
 import { characterAppearanceSchema } from "./character-schema.js";
@@ -65,7 +66,7 @@ describe("initial character appearance", () => {
         expect(bootstrap.json().members.find((member: { id: string }) => member.id === userId).character).toEqual(character);
       }
       const customized = { ...DEFAULT_CHARACTER_APPEARANCE, hairstyle: "swept", headwear: "cap" };
-      expect((await first.app.inject({ method: "PUT", url: "/v1/members/me/character", headers: { cookie }, payload: customized })).statusCode).toBe(200);
+      expect((await first.app.inject({ method: "PUT", url: "/api/v1/characters/current", headers: authHeaders(cookie), payload: customized })).statusCode).toBe(200);
       await first.app.close();
       const restored = await createTestApplication({ database });
       try {

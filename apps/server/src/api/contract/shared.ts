@@ -1,6 +1,10 @@
 import * as z from "zod";
+import { SUPPORTED_IMAGE_MIME_TYPES } from "../../images/image-input.js";
 
 export const SLUG = "northstar";
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const IMAGE_UPLOAD_MAX_BODY_BYTES = IMAGE_MAX_BYTES + 64 * 1024;
+export const imageFile = z.file().mime([...SUPPORTED_IMAGE_MIME_TYPES]).max(IMAGE_MAX_BYTES);
 export const TITLE = "Northstar";
 export const SESSION_COOKIE = "__Host-northstar_session";
 

@@ -1,5 +1,6 @@
 import { cursorQuery, operation, page } from "@pureportal/api";
 import * as z from "zod";
+import { characterAppearanceSchema } from "../../avatar/character-schema.js";
 import { availability, memberId, roomId } from "./shared.js";
 
 const TAG = "People";
@@ -80,4 +81,17 @@ export const peopleContract = {
   })
     .input(z.object({ availability }))
     .output(member),
+  setCharacter: operation({
+    method: "PUT",
+    path: "/characters/current",
+    operationId: "set_character",
+    summary: "Change your character",
+    description:
+      "Sets how your character looks in the office: face, hairstyle, headwear, upper body, lower body and shoes. Send every part; everyone sees the change at once.",
+    tag: "Characters",
+    area: AREA,
+    synonyms: ["avatar", "appearance", "outfit", "look"],
+  })
+    .input(characterAppearanceSchema)
+    .output(characterAppearanceSchema),
 };

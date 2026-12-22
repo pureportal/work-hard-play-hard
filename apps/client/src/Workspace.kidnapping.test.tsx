@@ -24,8 +24,8 @@ const apiMocks = vi.hoisted(() => ({
   fetchRegistrationSettings: vi.fn(),
 }));
 
-vi.mock("./api", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./api")>(),
+vi.mock("./office-api/administration", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./office-api/administration")>(),
   updateRegistrationSettings: apiMocks.updateRegistrationSettings,
   fetchRegistrationSettings: apiMocks.fetchRegistrationSettings,
 }));

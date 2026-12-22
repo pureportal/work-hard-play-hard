@@ -48,6 +48,7 @@ export default defineConfig({
       "src/Workspace.player-assets.test.tsx",
       "src/components/guide/guide-steps.test.ts",
       "src/api.test.ts",
+      "src/office-api/administration.test.ts",
       "src/components/ArcadeGame.test.tsx",
       "src/components/ChessGame.test.tsx",
       "src/falling-blocks-prediction.test.ts",

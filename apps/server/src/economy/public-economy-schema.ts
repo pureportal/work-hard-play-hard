@@ -4,13 +4,6 @@ import { gameSettingsSchema, organisationEditSchema, roomSettingsSchema } from "
 const id = z.string().min(1).max(100);
 const money = z.number().int().min(0).max(2_000_000_000);
 const mode = z.enum(["equal", "hierarchical"]);
-const approvalRate = z.number().int().min(0).max(100);
-export const approvalRatesSchema = z.object({
-  serverSettings: approvalRate,
-  building: approvalRate,
-  organisation: approvalRate,
-  funds: approvalRate,
-}).strict();
 export const publicActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("governance"), mode, ceoIds: z.array(id).max(500) }).strict(),
   z.object({ kind: z.literal("organisation"), baseRevision: z.number().int().nonnegative(), edit: organisationEditSchema }).strict(),

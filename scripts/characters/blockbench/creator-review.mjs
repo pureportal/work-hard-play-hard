@@ -110,9 +110,9 @@ try {
     }, expected);
     assert(previewMatches, `${hairstyle}: creator composition`);
     await page.screenshot({ path: `${output}/creator-${hairstyle}.png` });
-    const saved = page.waitForResponse(response => response.url().endsWith("/v1/members/me/character") && response.request().method() === "PUT");
+    const saved = page.waitForResponse(response => response.url().endsWith("/api/v1/characters/current") && response.request().method() === "PUT");
     await page.getByRole("button", { name: "Use character", exact: true }).click();
-    assert.deepEqual((await (await saved).json()).character, expected);
+    assert.deepEqual(await (await saved).json(), expected);
     savedAppearance = expected;
     await page.reload({ waitUntil: "domcontentloaded" });
     await playerReady();
@@ -183,9 +183,9 @@ try {
       const current = (await response.json()).members.find(member => member.id === "user-maya").character;
       if (Object.keys(original).every(key => current[key] === original[key])) return true;
       if (Object.keys(savedAppearance).some(key => current[key] !== savedAppearance[key])) throw new Error("The appearance changed during review; preserving that change");
-      const restored = await fetch("/v1/members/me/character", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(original) });
+      const restored = await fetch("/api/v1/characters/current", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(original) });
       if (!restored.ok) throw new Error("Could not restore the original appearance");
-      const character = (await restored.json()).character;
+      const character = await restored.json();
       if (Object.keys(original).some(key => character[key] !== original[key])) throw new Error("Restored appearance does not match the initial selection");
       return true;
     }, { original, savedAppearance });

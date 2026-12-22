@@ -1,37 +1,20 @@
-import { randomUUID } from "node:crypto";
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
 import { FALLING_BLOCKS_DEFINITION_ID, type ClientCommand, type ServerEvent, type SessionState } from "@workhard/shared";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import serverPackage from "../package.json" with { type: "json" };
-import { characterAppearanceSchema } from "./avatar/character-schema.js";
 import { registerAgentAccess } from "./api/agent-access.js";
 import { advertiseOnLan } from "./api/lan-discovery.js";
 import { registerIdentityRoutes } from "./identity/identity-routes.js";
-import { registerSignInConnectionRoutes } from "./identity/sign-in-connection-routes.js";
 import { clientInfo, toFetchRequest } from "./identity/fetch-bridge.js";
 import type { Viewer } from "./identity/viewers.js";
 import { createWorkspaceIdentity, type IdentitySettings, type WorkspaceIdentity } from "./identity/workspace-identity.js";
-import { RateLimiter } from "./security/rate-limiter.js";
-import {
-  BRANDING_LOGO_MAX_BYTES,
-  BrandingLogoInputError,
-  processBrandingLogo,
-} from "./branding/branding-logo-processor.js";
-import { BrandingLogoStore, type BrandingLogoReference } from "./branding/branding-logo-store.js";
-import {
-  CHAT_IMAGE_MAX_BYTES,
-  ChatImageStore,
-  normalizeChatImageName,
-} from "./chat/chat-images.js";
-import { detectImageMimeType, SUPPORTED_IMAGE_MIME_TYPES } from "./images/image-input.js";
+import { BrandingLogoStore, brandingLogoUrl } from "./branding/branding-logo-store.js";
+import { ChatImageStore } from "./chat/chat-images.js";
+import { SUPPORTED_IMAGE_MIME_TYPES } from "./images/image-input.js";
 import type { ApplicationDatabase } from "./persistence/application-database.js";
 import { PostgreSqlDatabase } from "./persistence/postgresql-database.js";
-import {
-  clientCommandSchema,
-  corporateIdentityBodySchema,
-  registrationSettingsBodySchema,
-} from "./protocol.js";
+import { clientCommandSchema } from "./protocol.js";
 import { createInitialData } from "./initial-data.js";
 import { WorkspaceStore } from "./store.js";
 import { WorldRuntime } from "./world/world-runtime.js";
@@ -43,16 +26,13 @@ import { SpotifyService } from "./spotify/spotify-service.js";
 import { registerSpotifyRoutes } from "./spotify/spotify-routes.js";
 import { readGitHubConfig, readGitHubEncryptionKey, resolveGitHubConfig, storeGitHubConfig, type GitHubConfig } from "./github/github-config.js";
 import { registerGitHubAdminRoutes } from "./github/github-admin-routes.js";
-import { approvalRatesSchema } from "./economy/public-economy-schema.js";
 import { GitHubService } from "./github/github-service.js";
 import { registerGitHubRoutes } from "./github/github-routes.js";
-import { GITHUB_TRAY_ASSET_ID, canUseWorkObject } from "@workhard/shared";
-import type { FastifyReply } from "fastify";
-import { Billing, type NorthstarEntitlement } from "./billing/billing.js";
+import { GITHUB_TRAY_ASSET_ID, WHITEBOARD_IMAGE_MAX_BYTES, canUseWorkObject } from "@workhard/shared";
+import { Billing } from "./billing/billing.js";
 import { readBillingEnvironment } from "./billing/billing-environment.js";
 import { registerPlanRoutes } from "./billing/plan-routes.js";
 
-const UPLOAD_WINDOW_MS = 15 * 60 * 1_000;
 const IDENTITY_MAINTENANCE_MS = 60 * 60 * 1_000;
 const REALTIME_PROTOCOL = "northstar";
 const SELF_GUARDED_PATHS = ["/auth/", "/auth?", "/oauth/", "/.well-known/", "/api/", "/mcp", "/open/", "/icon.svg", "/icon-512.png"];
@@ -131,7 +111,6 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     store.updateGitHubAppSettings({ ...githubSettings, connectionsResetPending: false });
   }
   const chatImages = new ChatImageStore(database);
-  const uploadRateLimiter = new RateLimiter();
   const realtimeChecks = new Map<RealtimeSocket, () => void>();
   const realtimeViewers = new WeakMap<FastifyRequest, Viewer | null>();
   const realtimeSocketsByUser = new Map<string, Set<RealtimeSocket>>();
@@ -221,9 +200,7 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
       request.url === "/v1/session"
       || request.url === "/v1/bootstrap"
       || request.url === "/v1/version"
-      || request.url === "/v1/admin/registration-settings"
-      || request.url === "/v1/admin/approval-rates"
-      || request.url.startsWith("/v1/admin/corporate-identity")
+      || (request.url.startsWith("/api/v1/") && !reply.hasHeader("cache-control"))
     ) {
       reply.header("cache-control", "no-store");
     }
@@ -249,7 +226,7 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
   for (const mimeType of SUPPORTED_IMAGE_MIME_TYPES) {
     app.addContentTypeParser(mimeType, {
       parseAs: "buffer",
-      bodyLimit: Math.max(CHAT_IMAGE_MAX_BYTES, BRANDING_LOGO_MAX_BYTES),
+      bodyLimit: WHITEBOARD_IMAGE_MAX_BYTES,
     }, (_request, body, done) => {
       done(null, body);
     });
@@ -290,8 +267,7 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
   app.get("/v1/version", async () => ({ version: serverPackage.version, protocol: 13 }));
 
   await registerIdentityRoutes(app, { identity, viewers, membership, store, publicOrigin, revokeAppAccess });
-  registerSignInConnectionRoutes(app, { identity, viewers, pool: options.identity.pool, publicOrigin });
-  const officeEvents = await registerAgentAccess(app, {
+  await registerAgentAccess(app, {
     pool: options.identity.pool,
     publicOrigin,
     secret: options.identity.secret,
@@ -300,6 +276,10 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     runtime,
     database,
     workspaceIdentity,
+    billing,
+    brandingLogo,
+    chatImages,
+    persist,
     allowedHostnames: parseList(process.env.NORTHSTAR_MCP_ALLOWED_HOSTS),
   });
   if (options.lanDiscovery) advertiseOnLan(app, { publicOrigin, name: store.getCorporateIdentity().applicationName });
@@ -335,8 +315,6 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     }
   });
 
-  const upgradeRequired = (entitlement: NorthstarEntitlement) => !billing.has(entitlement);
-  const sendUpgradeRequired = (reply: FastifyReply) => reply.code(403).send({ code: "UPGRADE_REQUIRED", message: "Upgrade to use this feature." });
   let spotifyEnabled = billing.has("integrations.spotify");
   billing.onChange(() => {
     if (spotifyEnabled === billing.has("integrations.spotify")) return;
@@ -352,131 +330,6 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     authenticate: async (request) => (await authenticatedUser(request))?.id });
   registerGitHubAdminRoutes(app, { store, github, encryptionKey: githubEncryptionKey, persist,
     authenticate: async (request) => (await authenticatedUser(request))?.id });
-
-  app.get("/v1/admin/registration-settings", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    if (!store.canManageGlobalSettings(user.id)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot view registration settings." });
-    }
-    return store.getRegistrationSettings();
-  });
-
-  app.put("/v1/admin/registration-settings", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    if (!store.canManageGlobalSettings(user.id)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change registration settings." });
-    }
-    if (upgradeRequired("registration.policies")) return sendUpgradeRequired(reply);
-    const parsed = registrationSettingsBodySchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({
-        code: "REGISTRATION_SETTINGS_INVALID",
-        message: "Check the registration settings.",
-      });
-    }
-    if (parsed.data.defaultRole === "admin" && store.getRegistrationSettings().defaultRole !== "admin" && store.getMember(user.id)?.role !== "owner") {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "Only the server owner can make Administrator the default role." });
-    }
-    return store.updateRegistrationSettings(parsed.data);
-  });
-
-  app.get("/v1/admin/approval-rates", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    if (!store.canManageGlobalSettings(user.id)) return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot view approval rates." });
-    return store.publicEconomy.getApprovalRates();
-  });
-
-  app.put("/v1/admin/approval-rates", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    if (!store.canManageGlobalSettings(user.id)) return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change approval rates." });
-    const parsed = approvalRatesSchema.safeParse(request.body);
-    if (!parsed.success) return reply.code(400).send({ code: "APPROVAL_RATES_INVALID", message: "Enter percentages from 0 to 100." });
-    const rates = store.publicEconomy.updateApprovalRates(parsed.data);
-    store.markDirty();
-    await persist();
-    return rates;
-  });
-
-  app.put("/v1/admin/corporate-identity", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    if (!store.canManageGlobalSettings(user.id)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change corporate identity." });
-    }
-    if (upgradeRequired("branding")) return sendUpgradeRequired(reply);
-    const parsed = corporateIdentityBodySchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ code: "CORPORATE_IDENTITY_INVALID", message: "Check the corporate identity settings." });
-    }
-    const corporateIdentity = store.updateCorporateIdentity(parsed.data);
-    await persist();
-    runtime.publishCorporateIdentity(corporateIdentity);
-    return corporateIdentity;
-  });
-
-  app.put("/v1/admin/corporate-identity/logo", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    if (!store.canManageGlobalSettings(user.id)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change the corporate logo." });
-    }
-    if (upgradeRequired("branding")) return sendUpgradeRequired(reply);
-    const retryAfter = uploadRateLimiter.consume("branding-logo-upload", user.id, 20, UPLOAD_WINDOW_MS);
-    if (retryAfter) {
-      return reply.code(429).header("retry-after", String(retryAfter)).send({ code: "RATE_LIMITED", message: "Too many attempts. Try again later." });
-    }
-    const body = request.body;
-    if (!Buffer.isBuffer(body) || body.length === 0 || body.length > BRANDING_LOGO_MAX_BYTES) {
-      return reply.code(400).send({ code: "BRANDING_LOGO_INVALID", message: "Choose an image up to 5 MB." });
-    }
-    const detectedMimeType = detectImageMimeType(body);
-    const declaredMimeType = request.headers["content-type"]?.split(";", 1)[0];
-    if (!detectedMimeType || detectedMimeType !== declaredMimeType) {
-      return reply.code(415).send({ code: "BRANDING_LOGO_TYPE_INVALID", message: "Choose a PNG, JPEG, GIF, or WebP image." });
-    }
-    let processed;
-    try {
-      processed = await processBrandingLogo(body);
-    } catch (error) {
-      if (error instanceof BrandingLogoInputError) {
-        return reply.code(422).send({ code: "BRANDING_LOGO_INVALID", message: "Choose a valid image." });
-      }
-      throw error;
-    }
-    const reference = await brandingLogo.save(processed);
-    const corporateIdentity = store.updateCorporateIdentityLogo(brandingLogoUrl(reference));
-    await persist();
-    runtime.publishCorporateIdentity(corporateIdentity);
-    return corporateIdentity;
-  });
-
-  app.delete("/v1/admin/corporate-identity/logo", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    if (!store.canManageGlobalSettings(user.id)) {
-      return reply.code(403).send({ code: "FORBIDDEN", message: "You cannot change the corporate logo." });
-    }
-    if (upgradeRequired("branding")) return sendUpgradeRequired(reply);
-    await brandingLogo.remove();
-    const corporateIdentity = store.updateCorporateIdentityLogo(undefined);
-    await persist();
-    runtime.publishCorporateIdentity(corporateIdentity);
-    return corporateIdentity;
-  });
 
   app.get("/v1/branding/logo.webp", async (request, reply) => {
     const { v: version } = request.query as { v?: string };
@@ -495,63 +348,6 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
       return reply.code(304).send();
     }
     return reply.send(logo.data);
-  });
-
-  app.put("/v1/members/me/character", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    if (!store.getMember(user.id)) {
-      return reply.code(404).send({ code: "USER_NOT_FOUND", message: "User not found." });
-    }
-    const parsed = characterAppearanceSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ code: "CHARACTER_INVALID", message: "Choose an option for each part of your character." });
-    }
-    const member = store.updateMemberCharacter(user.id, parsed.data);
-    await persist();
-    runtime.publishMember(member);
-    return member;
-  });
-
-  app.post("/v1/conversations/:conversationId/images", async (request, reply) => {
-    const user = await authenticatedUser(request);
-    if (!user) {
-      return reply.code(401).send({ code: "AUTH_REQUIRED", message: "Sign in to continue." });
-    }
-    const { conversationId } = request.params as { conversationId: string };
-    if (!store.canAccessConversation(user.id, conversationId)) {
-      return reply.code(403).send({ code: "CONVERSATION_FORBIDDEN", message: "You cannot send to that conversation." });
-    }
-    const body = request.body;
-    if (!Buffer.isBuffer(body) || body.length === 0 || body.length > CHAT_IMAGE_MAX_BYTES) {
-      return reply.code(400).send({ code: "IMAGE_INVALID", message: "Choose an image up to 5 MB." });
-    }
-    const detectedMimeType = detectImageMimeType(body);
-    const declaredMimeType = request.headers["content-type"]?.split(";", 1)[0];
-    if (!detectedMimeType || detectedMimeType !== declaredMimeType) {
-      return reply.code(415).send({ code: "IMAGE_TYPE_INVALID", message: "Choose a PNG, JPEG, GIF, or WebP image." });
-    }
-    const imageId = randomUUID();
-    const attachment = {
-      id: imageId,
-      type: "image" as const,
-      name: normalizeChatImageName(decodeFileName(request.headers["x-file-name"]), detectedMimeType),
-      mimeType: detectedMimeType,
-      size: body.length,
-      url: `/v1/chat/images/${imageId}`,
-    };
-    await chatImages.save(imageId, body);
-    try {
-      const message = store.addMessage(conversationId, user.id, "", [attachment]);
-      runtime.publishChatMessage(message);
-      officeEvents.messagePosted(message);
-      return reply.code(201).send(message);
-    } catch (error) {
-      await chatImages.remove(imageId);
-      throw error;
-    }
   });
 
   app.get("/v1/chat/images/:imageId", async (request, reply) => {
@@ -803,10 +599,6 @@ async function initializePersistentState(database: ApplicationDatabase, chessNow
   return { brandingLogo, runtime, store };
 }
 
-function brandingLogoUrl(reference: BrandingLogoReference | undefined): string | undefined {
-  return reference ? `/v1/branding/logo.webp?v=${encodeURIComponent(reference.version)}` : undefined;
-}
-
 interface RealtimeSocket {
   readyState: number;
   bufferedAmount: number;
@@ -892,18 +684,6 @@ function requestIdFromCandidate(candidate: unknown): { requestId: string } | Rec
     return { requestId: candidate.requestId };
   }
   return {};
-}
-
-function decodeFileName(header: string | string[] | undefined): string | undefined {
-  const source = Array.isArray(header) ? header[0] : header;
-  if (!source) {
-    return undefined;
-  }
-  try {
-    return decodeURIComponent(source);
-  } catch {
-    return undefined;
-  }
 }
 
 function parseList(value: string | undefined): string[] {

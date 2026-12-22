@@ -1,8 +1,9 @@
 # MCP
 
 Northstar serves a remote MCP server at `https://<office>/mcp`. Agents see who
-is in the office, change your status, read and post chat messages and follow
-meetings with the same rules as the app.
+is in the office, change your status and character, read and post chat messages,
+follow meetings and, for administrators, change the office's registration,
+approval rates and branding with the same rules as the app.
 
 ## Connecting
 
@@ -42,7 +43,7 @@ connections.
 | Scope         | Access                                                              |
 | ------------- | ------------------------------------------------------------------- |
 | `mcp:read`    | See people, rooms, conversations, messages and meetings             |
-| `mcp:write`   | Change your status and open direct conversations                    |
+| `mcp:write`   | Change your status and character, open direct conversations and change office settings you manage |
 | `mcp:execute` | Post messages as you and create webhook subscriptions               |
 
 The desktop and Android apps sign in as the first-party client `northstar-app`
@@ -56,7 +57,8 @@ client with `mcp:read` and `mcp:write` sees; `create_webhook_subscription` needs
 `mcp:execute`.
 
 Message bodies are written by people and reach agents marked as untrusted data.
-Moving through the office, joining calls and the games stay in the app.
+Moving through the office, joining calls, the games, uploading images and
+changing the sign-in provider stay in the app.
 
 ## Events
 

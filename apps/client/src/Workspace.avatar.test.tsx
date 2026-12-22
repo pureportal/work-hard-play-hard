@@ -10,12 +10,12 @@ import { getServerOrigin } from "./server-url";
 import { createTestCorporateIdentity, createTestEconomy, createTestGameSettings, createTestKidnappingConfiguration } from "./test-fixtures";
 
 const apiMocks = vi.hoisted(() => ({
-  updatePlayerCharacter: vi.fn(),
+  setCharacter: vi.fn(),
 }));
 
-vi.mock("./api", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./api")>(),
-  updatePlayerCharacter: apiMocks.updatePlayerCharacter,
+vi.mock("./office-api/office", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./office-api/office")>(),
+  setCharacter: apiMocks.setCharacter,
 }));
 
 vi.mock("./hooks/useRealtime", () => ({
@@ -88,7 +88,7 @@ const workspace: BootstrapData = {
 beforeEach(() => {
   localStorage.setItem(`game-guide:${getServerOrigin()}:user-one`, "seen");
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 800 });
-  apiMocks.updatePlayerCharacter.mockReset();
+  apiMocks.setCharacter.mockReset();
 });
 
 afterEach(cleanup);
@@ -96,14 +96,14 @@ afterEach(cleanup);
 describe("Workspace avatar customization", () => {
   it("saves from the editor and immediately updates profile portraits", async () => {
     const character: CharacterAppearance = { ...DEFAULT_CHARACTER_APPEARANCE, face: "fierce" };
-    apiMocks.updatePlayerCharacter.mockResolvedValue({ ...member, character });
+    apiMocks.setCharacter.mockResolvedValue(character);
     const { container } = render(<Workspace initialData={workspace} onSignOut={vi.fn()} onSessionExpired={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Customize avatar" }));
     expect(screen.queryByRole("button", { name: "Photo" })).toBeNull();
     expect(container.querySelector('input[type="file"]')).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Fierce" }));
     fireEvent.click(screen.getByRole("button", { name: "Use character" }));
-    await waitFor(() => expect(apiMocks.updatePlayerCharacter).toHaveBeenCalledWith(character));
+    await waitFor(() => expect(apiMocks.setCharacter).toHaveBeenCalledWith(character));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Avatar" })).toBeNull());
     expect(screen.getAllByTestId("rendered-character").every((node) => node.textContent === JSON.stringify(character))).toBe(true);
   });

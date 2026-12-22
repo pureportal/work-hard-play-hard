@@ -60,12 +60,12 @@ try {
       assert.equal(await previewFrames(page), 1);
       await page.emulateMedia({ reducedMotion: "no-preference" });
       assert(await previewFrames(page) >= 4);
-      await page.route("**/v1/members/me/character", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Connection lost. Try again." }) }));
+      await page.route("**/api/v1/characters/current", (route) => route.fulfill({ status: 503, contentType: "application/problem+json", body: JSON.stringify({ detail: "Connection lost. Try again." }) }));
       await page.getByRole("button", { name: "Use character", exact: true }).click();
       await page.locator(".avatar-dialog-error").waitFor();
       assert.equal(await page.getByRole("button", { name: "Lavender ponytail", exact: true }).getAttribute("aria-pressed"), "true");
       await page.screenshot({ path: `${output}/${viewport.width}-save-error.png` });
-      await page.unroute("**/v1/members/me/character");
+      await page.unroute("**/api/v1/characters/current");
       await page.getByRole("button", { name: "Use character", exact: true }).click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
       assert.equal(fixture.store.getMember("user-maya")!.character.hairstyle, "ponytail");

@@ -79,11 +79,14 @@ describe("Northstar plan", () => {
     const invited = await invite(context, cookie, "new@example.com");
     expect(invited.statusCode).toBe(403);
     expect(invited.json().error).toBe("member_limit_reached");
-    for (const [url, payload] of [["/v1/admin/corporate-identity", identity], ["/v1/admin/registration-settings", registration], ["/v1/admin/spotify", { clientId: "", redirectUri: "" }]] as const) {
-      const response = await context.app.inject({ method: "PUT", url, headers: { cookie }, payload });
+    for (const [url, payload] of [["/api/v1/branding-settings", identity], ["/api/v1/registration-settings", registration]] as const) {
+      const response = await context.app.inject({ method: "PUT", url, headers: authHeaders(cookie), payload });
       expect(response.statusCode, url).toBe(403);
-      expect(response.json().code).toBe("UPGRADE_REQUIRED");
+      expect(response.json()).toMatchObject({ code: "forbidden", reason: "upgrade_required" });
     }
+    const spotify = await context.app.inject({ method: "PUT", url: "/v1/admin/spotify", headers: { cookie }, payload: { clientId: "", redirectUri: "" } });
+    expect(spotify.statusCode).toBe(403);
+    expect(spotify.json().code).toBe("UPGRADE_REQUIRED");
   });
 
   it("keeps registration closed on Free while other sign-in settings stay editable", async () => {
@@ -105,15 +108,15 @@ describe("Northstar plan", () => {
 
     expect((await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json()).toMatchObject({ plan: "pro", limits: { members: null } });
     expect((await invite(context, cookie, "new@example.com")).statusCode).toBe(201);
-    expect((await context.app.inject({ method: "PUT", url: "/v1/admin/corporate-identity", headers: { cookie }, payload: identity })).statusCode).toBe(200);
-    expect((await context.app.inject({ method: "PUT", url: "/v1/admin/registration-settings", headers: { cookie }, payload: registration })).statusCode).toBe(200);
+    expect((await context.app.inject({ method: "PUT", url: "/api/v1/branding-settings", headers: authHeaders(cookie), payload: identity })).statusCode).toBe(200);
+    expect((await context.app.inject({ method: "PUT", url: "/api/v1/registration-settings", headers: authHeaders(cookie), payload: registration })).statusCode).toBe(200);
   });
 
   it("falls back to Free with the office data intact when the licence expires", async () => {
     const database = new MemoryDatabase();
     const pro = await start({ database, billing: await createTestBilling({ plan: "pro" }) });
     const proCookie = await signInWithPasskey(pro.app, await signIn(pro, "leo"));
-    expect((await pro.app.inject({ method: "PUT", url: "/v1/admin/corporate-identity", headers: { cookie: proCookie }, payload: identity })).statusCode).toBe(200);
+    expect((await pro.app.inject({ method: "PUT", url: "/api/v1/branding-settings", headers: authHeaders(proCookie), payload: identity })).statusCode).toBe(200);
     expect((await invite(pro, proCookie, "new@example.com")).statusCode).toBe(201);
     await pro.app.close();
     applications.splice(applications.indexOf(pro), 1);
@@ -124,7 +127,7 @@ describe("Northstar plan", () => {
     expect((await expired.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json().plan).toBe("free");
     expect((await expired.app.inject({ method: "GET", url: "/v1/session" })).json().corporateIdentity).toMatchObject(identity);
     expect(await invitedEmails(expired)).toContain("new@example.com");
-    expect((await expired.app.inject({ method: "PUT", url: "/v1/admin/corporate-identity", headers: { cookie }, payload: identity })).json().code).toBe("UPGRADE_REQUIRED");
+    expect((await expired.app.inject({ method: "PUT", url: "/api/v1/branding-settings", headers: authHeaders(cookie), payload: identity })).json()).toMatchObject({ reason: "upgrade_required" });
   });
 
   it("buys Pro through the hub checkout and refreshes the licence", async () => {

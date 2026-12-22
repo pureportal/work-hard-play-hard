@@ -45,59 +45,43 @@ async function organizationRole(context: Awaited<ReturnType<typeof createTestApp
   return rows[0]?.role;
 }
 
+function api(context: Awaited<ReturnType<typeof createTestApplication>>, method: "GET" | "PUT", path: string, cookie?: string, payload?: Record<string, unknown>) {
+  return context.app.inject({ method, url: `/api/v1${path}`, headers: authHeaders(cookie), ...(payload ? { payload } : {}) });
+}
+
 describe("registration administration", () => {
   it("lets server administrators manage the default role", async () => {
     const context = await application();
     const ownerCookie = await loginCookie(context);
     const adminCookie = await loginCookie(context, "leo");
+    const memberCookie = await loginCookie(context, "jonas");
     const settings = { defaultRole: "guest" };
 
-    const anonymous = await context.app.inject({
-      method: "GET",
-      url: "/v1/admin/registration-settings",
-    });
-    const forbidden = await context.app.inject({
-      method: "PUT",
-      url: "/v1/admin/registration-settings",
-      headers: { cookie: adminCookie },
-      payload: settings,
-    });
-    const updated = await context.app.inject({
-      method: "PUT",
-      url: "/v1/admin/registration-settings",
-      headers: { cookie: ownerCookie },
-      payload: settings,
-    });
-    const retrieved = await context.app.inject({
-      method: "GET",
-      url: "/v1/admin/registration-settings",
-      headers: { cookie: ownerCookie },
-    });
-    const invalid = await context.app.inject({
-      method: "PUT",
-      url: "/v1/admin/registration-settings",
-      headers: { cookie: ownerCookie },
-      payload: { ...settings, whitelistedDomains: ["example.com"] },
-    });
+    const anonymous = await api(context, "GET", "/registration-settings");
+    const forbidden = await api(context, "PUT", "/registration-settings", memberCookie, settings);
+    const byAdmin = await api(context, "PUT", "/registration-settings", adminCookie, settings);
+    const updated = await api(context, "PUT", "/registration-settings", ownerCookie, settings);
+    const retrieved = await api(context, "GET", "/registration-settings", ownerCookie);
+    const invalid = await api(context, "PUT", "/registration-settings", ownerCookie, { ...settings, whitelistedDomains: ["example.com"] });
 
     expect(anonymous.statusCode).toBe(401);
-    expect(forbidden.statusCode).toBe(200);
+    expect(forbidden.statusCode).toBe(403);
+    expect(byAdmin.statusCode).toBe(200);
     expect(updated.statusCode).toBe(200);
     expect(updated.json()).toEqual({ defaultRole: "guest" });
     expect(retrieved.json()).toEqual(updated.json());
     expect(retrieved.headers["cache-control"]).toBe("no-store");
-    expect(invalid.statusCode).toBe(400);
+    expect(invalid.statusCode).toBe(422);
+    expect(invalid.json()).toMatchObject({ code: "invalid_input" });
   });
 
   it("does not let administrators grant administrator roles through registration defaults", async () => {
     const context = await application();
-    const settings = { ...context.store.getRegistrationSettings(), defaultRole: "admin" };
-    const rejected = await context.app.inject({ method: "PUT", url: "/v1/admin/registration-settings",
-      headers: { cookie: await loginCookie(context, "leo") }, payload: settings });
+    const settings = { defaultRole: "admin" };
+    const rejected = await api(context, "PUT", "/registration-settings", await loginCookie(context, "leo"), settings);
     expect(rejected.statusCode).toBe(403);
     expect(context.store.getRegistrationSettings().defaultRole).not.toBe("admin");
-    const approved = await context.app.inject({ method: "PUT", url: "/v1/admin/registration-settings",
-      headers: { cookie: await loginCookie(context) }, payload: settings });
+    const approved = await api(context, "PUT", "/registration-settings", await loginCookie(context), settings);
     expect(approved.statusCode).toBe(200);
     expect(context.store.getRegistrationSettings().defaultRole).toBe("admin");
   });
@@ -109,14 +93,14 @@ describe("registration administration", () => {
     const ownerCookie = await loginCookie(context);
     const memberCookie = await loginCookie(context, "jonas");
     const rates = { serverSettings: 0, building: 75, organisation: 100, funds: 25 };
-    const anonymous = await context.app.inject({ method: "GET", url: "/v1/admin/approval-rates" });
-    const forbidden = await context.app.inject({ method: "PUT", url: "/v1/admin/approval-rates", headers: { cookie: memberCookie }, payload: rates });
-    const invalid = await context.app.inject({ method: "PUT", url: "/v1/admin/approval-rates", headers: { cookie: ownerCookie }, payload: { ...rates, building: 101 } });
-    const saved = await context.app.inject({ method: "PUT", url: "/v1/admin/approval-rates", headers: { cookie: ownerCookie }, payload: rates });
-    const retrieved = await context.app.inject({ method: "GET", url: "/v1/admin/approval-rates", headers: { cookie: ownerCookie } });
+    const anonymous = await api(context, "GET", "/approval-rates");
+    const forbidden = await api(context, "PUT", "/approval-rates", memberCookie, rates);
+    const invalid = await api(context, "PUT", "/approval-rates", ownerCookie, { ...rates, building: 101 });
+    const saved = await api(context, "PUT", "/approval-rates", ownerCookie, rates);
+    const retrieved = await api(context, "GET", "/approval-rates", ownerCookie);
     expect(anonymous.statusCode).toBe(401);
     expect(forbidden.statusCode).toBe(403);
-    expect(invalid.statusCode).toBe(400);
+    expect(invalid.statusCode).toBe(422);
     expect(saved.statusCode).toBe(200);
     expect(saved.json()).toEqual(rates);
     expect(retrieved.json()).toEqual(rates);
@@ -124,6 +108,13 @@ describe("registration administration", () => {
     expect((await database.loadWorkspaceState())?.store.publicEconomy.approvalRates).toEqual(rates);
   });
 
+  it("removes the administration routes from /v1", async () => {
+    const context = await application();
+    const cookie = await loginCookie(context);
+    for (const [method, url] of [["GET", "/v1/admin/registration-settings"], ["PUT", "/v1/admin/approval-rates"], ["PUT", "/v1/admin/corporate-identity"], ["DELETE", "/v1/admin/corporate-identity/logo"], ["PUT", "/v1/members/me/character"], ["POST", "/v1/conversations/conversation-team/images"], ["PUT", "/v1/admin/sign-in-connection"]] as const) {
+      expect((await context.app.inject({ method, url, headers: authHeaders(cookie), payload: {} })).statusCode, url).toBe(404);
+    }
+  });
 });
 
 describe("application API", () => {
@@ -260,49 +251,6 @@ describe("application API", () => {
     expect(first.json().participants.map((person: { id: string }) => person.id)).toEqual(["user-leo", "user-jonas"]);
     expect(context.store.getBootstrap("user-jonas").conversations).toContainEqual(expect.objectContaining({ id: first.json().id }));
     expect(context.store.getBootstrap("user-maya").conversations).not.toContainEqual(expect.objectContaining({ id: first.json().id }));
-  });
-
-  it("uploads authenticated chat images and keeps direct-chat images private", async () => {
-    const context = await application();
-    const mayaCookie = await loginCookie(context);
-    const jonasCookie = await loginCookie(context, "jonas");
-    const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]);
-    const upload = await context.app.inject({
-      method: "POST",
-      url: "/v1/conversations/conversation-leo/images",
-      headers: {
-        cookie: mayaCookie,
-        "content-type": "image/png",
-        "x-file-name": encodeURIComponent("diagram.png"),
-      },
-      payload: png,
-    });
-
-    expect(upload.statusCode).toBe(201);
-    expect(upload.json()).toMatchObject({
-      body: "",
-      attachments: [{ type: "image", name: "diagram.png", mimeType: "image/png", size: png.length }],
-    });
-    const imageUrl = upload.json().attachments[0].url as string;
-    const participantImage = await context.app.inject({ method: "GET", url: imageUrl, headers: { cookie: mayaCookie } });
-    const outsiderImage = await context.app.inject({ method: "GET", url: imageUrl, headers: { cookie: jonasCookie } });
-    expect(participantImage.statusCode).toBe(200);
-    expect(participantImage.headers["content-type"]).toBe("image/png");
-    expect(participantImage.rawPayload).toEqual(png);
-    expect(outsiderImage.statusCode).toBe(404);
-  });
-
-  it("rejects an image whose declared type does not match its contents", async () => {
-    const context = await application();
-    const cookie = await loginCookie(context);
-    const response = await context.app.inject({
-      method: "POST",
-      url: "/v1/conversations/conversation-team/images",
-      headers: { cookie, "content-type": "image/png" },
-      payload: Buffer.from("not-an-image"),
-    });
-
-    expect(response.statusCode).toBe(415);
   });
 
   it("lets owners and admins manage server roles within their authority", async () => {

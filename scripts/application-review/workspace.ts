@@ -74,11 +74,11 @@ try {
         await page.getByRole("button", { name: "Customize avatar", exact: true }).click();
         await page.getByRole("button", { name: "Use character", exact: true }).waitFor();
         await review.capture(page, `${prefix}-avatar`);
-        await page.route("**/v1/members/me/character", (route) => route.fulfill({ status: 500, json: { message: "Character could not be saved. Try again." } }));
+        await page.route("**/api/v1/characters/current", (route) => route.fulfill({ status: 500, json: { detail: "Character could not be saved. Try again." } }));
         await page.getByRole("button", { name: "Use character", exact: true }).click();
         await page.getByRole("alert").waitFor();
         await review.capture(page, `${prefix}-avatar-error`);
-        await page.unroute("**/v1/members/me/character");
+        await page.unroute("**/api/v1/characters/current");
         await page.getByRole("button", { name: "Use character", exact: true }).click();
         await page.getByRole("dialog").waitFor({ state: "hidden" });
         await panel(page, "Meetings");

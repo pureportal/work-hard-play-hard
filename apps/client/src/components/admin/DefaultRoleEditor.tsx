@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RegistrationSettings } from "@workhard/shared";
-import { fetchRegistrationSettings, updateRegistrationSettings } from "../../api";
+import { fetchRegistrationSettings, updateRegistrationSettings } from "../../office-api/administration";
 
 type DefaultRole = RegistrationSettings["defaultRole"];
 

@@ -3,9 +3,9 @@ import type { Page } from "playwright-core";
 import type { WorkspaceStore } from "../../apps/server/src/store.js";
 
 export async function verifyAvatarEditor(page: Page, store: WorkspaceStore) {
-  await page.context().route("**/v1/members/me/character", async route => {
+  await page.context().route("**/api/v1/characters/current", async route => {
     assert.equal(route.request().method(), "PUT");
-    await route.fulfill({ json: store.updateMemberCharacter("user-jonas", route.request().postDataJSON()) });
+    await route.fulfill({ json: store.updateMemberCharacter("user-jonas", route.request().postDataJSON()).character });
   });
   const editor = page.locator(".character-editor");
   const ready = () => page.waitForFunction(() => (document.querySelector(".character-editor-actions .primary-button") as HTMLButtonElement | null)?.disabled === false);

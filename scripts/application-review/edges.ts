@@ -63,7 +63,7 @@ try {
         assert.equal(await tabs.getByRole("tab").last().getAttribute("aria-selected"), "true");
         await page.keyboard.press("Home");
         const uploading = Promise.withResolvers<void>();
-        await page.route("**/v1/conversations/*/images", async (route) => { await uploading.promise; await route.fallback(); });
+        await page.route("**/api/v1/conversations/*/images", async (route) => { await uploading.promise; await route.fallback(); });
         await page.locator(".message-composer input[type=file]").setInputFiles(image);
         await page.locator(".composer-attachment:disabled").waitFor();
         await review.capture(page, `${prefix}-image-uploading`);
@@ -75,14 +75,14 @@ try {
         await popup.waitForLoadState();
         assert(popup.url().includes("/v1/"));
         await popup.close();
-        await page.unroute("**/v1/conversations/*/images");
-        await page.route("**/v1/conversations/*/images", (route) => route.fulfill({ status: 500, json: { message: "Image could not be sent. Try again." } }));
+        await page.unroute("**/api/v1/conversations/*/images");
+        await page.route("**/api/v1/conversations/*/images", (route) => route.fulfill({ status: 500, json: { detail: "Image could not be sent. Try again." } }));
         await page.locator(".message-composer input[type=file]").setInputFiles(image);
         await page.locator(".composer-error").waitFor();
         await review.capture(page, `${prefix}-image-error`);
         await page.getByRole("button", { name: "Settings", exact: true }).click();
         const logo = Promise.withResolvers<void>();
-        await page.route("**/v1/admin/corporate-identity/logo", async (route) => { await logo.promise; await route.fallback(); });
+        await page.route("**/api/v1/logos/current", async (route) => { await logo.promise; await route.fallback(); });
         await page.locator(".corporate-logo-actions input").setInputFiles(image);
         await page.getByRole("button", { name: "Uploading…", exact: true }).waitFor();
         await review.capture(page, `${prefix}-logo-uploading`);

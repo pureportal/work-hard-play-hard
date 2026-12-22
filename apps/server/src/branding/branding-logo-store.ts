@@ -7,6 +7,10 @@ import type {
 
 export type { BrandingLogoReference } from "./branding-logo-record.js";
 
+export function brandingLogoUrl(reference: BrandingLogoReference | undefined): string | undefined {
+  return reference ? `/v1/branding/logo.webp?v=${encodeURIComponent(reference.version)}` : undefined;
+}
+
 export class BrandingLogoStore {
   constructor(private readonly database: ApplicationDatabase) {}
 

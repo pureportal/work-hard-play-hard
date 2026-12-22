@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { fetchApprovalRates, updateApprovalRates } from "../../api";
+import { fetchApprovalRates, updateApprovalRates } from "../../office-api/administration";
 import { ApprovalRatesEditor } from "./ApprovalRatesEditor";
 
-vi.mock("../../api", () => ({ fetchApprovalRates: vi.fn(), updateApprovalRates: vi.fn() }));
+vi.mock("../../office-api/administration", () => ({ fetchApprovalRates: vi.fn(), updateApprovalRates: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(fetchApprovalRates).mockResolvedValue({ serverSettings: 51, building: 51, organisation: 51, funds: 51 });

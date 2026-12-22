@@ -7,7 +7,7 @@ import type { components, paths } from "./schema";
 export type Problem = components["schemas"]["Problem"];
 
 export class OfficeApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly reason?: string) {
     super(message);
     this.name = "OfficeApiError";
   }
@@ -30,8 +30,14 @@ async function send(request: Request): Promise<Response> {
   });
 }
 
+export function imageForm({ image }: { image: Blob }): FormData {
+  const form = new FormData();
+  form.set("image", image);
+  return form;
+}
+
 export const officeApi = createClient<paths>({ baseUrl: `${window.location.origin}/api/v1`, fetch: send });
 
 export function failure(error: Problem | undefined, response: Response, fallback: string): OfficeApiError {
-  return new OfficeApiError(error?.detail ?? fallback, response.status);
+  return new OfficeApiError(error?.detail ?? fallback, response.status, error?.reason);
 }

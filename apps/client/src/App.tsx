@@ -90,8 +90,9 @@ import type {
   WorldPlayer,
   Availability,
 } from "@workhard/shared";
-import { OPEN_CONVERSATION_QUERY, openDirectConversation, postMessage, setStatus } from "./office-api/office";
-import { ApiError, fetchBootstrap, fetchSession, isConnectionError, removeCorporateLogo, updateCorporateIdentity, updatePlayerCharacter, uploadChatImage, uploadCorporateLogo, uploadWhiteboardImage } from "./api";
+import { fetchBranding, removeLogo, updateBranding, uploadLogo } from "./office-api/administration";
+import { OPEN_CONVERSATION_QUERY, openDirectConversation, postImage, postMessage, setCharacter, setStatus } from "./office-api/office";
+import { ApiError, fetchBootstrap, fetchSession, isConnectionError, uploadWhiteboardImage } from "./api";
 import { applyCorporateIdentity } from "./branding";
 import { Avatar } from "./components/Avatar";
 import { GameGuide } from "./components/guide/GameGuide";
@@ -1754,12 +1755,7 @@ export function Workspace({
     void setStatus(availability).catch((reason: unknown) => showToast(reason instanceof Error ? reason.message : "Status could not be changed."));
   };
 
-  const sendImage = async (targetConversationId: string, file: File) => {
-    const message = await uploadChatImage(targetConversationId, file);
-    setData((current) => current.messages.some((candidate) => candidate.id === message.id)
-      ? current
-      : { ...current, messages: [...current.messages, message] });
-  };
+  const sendImage = (targetConversationId: string, file: File) => postImage(targetConversationId, file);
 
   const selectConversation = (nextConversationId: string) => {
     setConversationId(nextConversationId);
@@ -1803,29 +1799,29 @@ export function Workspace({
     setFocusTarget({ userId, requestId: requestId() });
   };
 
+  const showCorporateIdentity = (corporateIdentity: CorporateIdentity) => {
+    setData((current) => ({ ...current, corporateIdentity }));
+    onCorporateIdentityChange(corporateIdentity);
+  };
+
   const saveCorporateIdentity = async (settings: CorporateIdentitySettings) => {
-    const updated = await updateCorporateIdentity(settings);
-    setData((current) => ({ ...current, corporateIdentity: updated }));
-    onCorporateIdentityChange(updated);
+    showCorporateIdentity(await updateBranding(settings));
   };
 
   const updateCorporateLogo = async (file: File) => {
-    const updated = await uploadCorporateLogo(file);
-    setData((current) => ({ ...current, corporateIdentity: updated }));
-    onCorporateIdentityChange(updated);
+    showCorporateIdentity(await uploadLogo(file));
   };
 
   const removeCorporateIdentityLogo = async () => {
-    const updated = await removeCorporateLogo();
-    setData((current) => ({ ...current, corporateIdentity: updated }));
-    onCorporateIdentityChange(updated);
+    await removeLogo();
+    showCorporateIdentity(await fetchBranding());
   };
 
   const updateCharacter = async (appearance: CharacterAppearance) => {
-    const member = await updatePlayerCharacter(appearance);
+    const character = await setCharacter(appearance);
     setData((current) => ({
       ...current,
-      members: current.members.map((item) => item.id === member.id ? member : item),
+      members: current.members.map((item) => item.id === current.currentUserId ? { ...item, character } : item),
     }));
   };
 

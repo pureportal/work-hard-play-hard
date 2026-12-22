@@ -19,10 +19,10 @@ const browser = await chromium.launch({ headless: true, executablePath: puppetee
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await installBuiltAssetClient(context);
 const fixture = await installAssetFixture(context, "user-jonas", { x: 640, y: 480 }, { currentPlayerOnly: true });
-await context.route("**/v1/members/me/character", async route => {
+await context.route("**/api/v1/characters/current", async route => {
   assert.equal(route.request().method(), "PUT");
   const member = fixture.store.updateMemberCharacter("user-jonas", route.request().postDataJSON());
-  await route.fulfill({ json: member });
+  await route.fulfill({ json: member.character });
 });
 const layout = fixture.store.getLayout("floor-studio")!;
 const room = { ...layout.rooms[0]!, bounds: { x: 256, y: 256, width: 768, height: 512 }, footprint: [{ x: 256, y: 256, width: 768, height: 512 }],

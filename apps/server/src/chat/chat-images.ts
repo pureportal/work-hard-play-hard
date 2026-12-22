@@ -1,7 +1,6 @@
 import type { SupportedImageMimeType } from "../images/image-input.js";
 import type { ApplicationDatabase } from "../persistence/application-database.js";
 
-export const CHAT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const CHAT_IMAGE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
 
 export type ChatImageMimeType = SupportedImageMimeType;

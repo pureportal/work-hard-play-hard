@@ -1,8 +1,9 @@
 import { StepUpDialog, type Methods } from "@pureportal/auth-react";
 import type { CorporateIdentity, SignInConnection, SignInProviderTemplate } from "@workhard/shared";
 import { useEffect, useState } from "react";
-import { fetchSignInConnection, StepUpRequiredError, removeSignInConnection, saveSignInConnection } from "../../api";
 import { AuthTheme } from "../../identity/AuthTheme";
+import { OfficeApiError } from "../../office-api/client";
+import { fetchSignInConnection, fetchStepUpMethods, removeSignInConnection, saveSignInConnection } from "../../office-api/sign-in";
 import { resolveServerUrl } from "../../server-url";
 
 const PROVIDERS: { value: SignInProviderTemplate; label: string }[] = [
@@ -50,7 +51,7 @@ export function SignInProviderEditor({ identity }: { identity: CorporateIdentity
       await operation();
       show(await fetchSignInConnection());
     } catch (reason) {
-      if (reason instanceof StepUpRequiredError) setConfirm({ methods: reason.methods, operation });
+      if (reason instanceof OfficeApiError && reason.reason === "step_up_required") setConfirm({ methods: await fetchStepUpMethods(), operation });
       else setError(reason instanceof Error ? reason.message : "Sign-in settings could not be saved.");
     } finally {
       setBusy(false);
