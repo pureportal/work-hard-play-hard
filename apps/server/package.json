@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit",
     "openapi": "tsx src/api/generate-openapi.ts ../../openapi/northstar.openapi.json",
     "api-style": "pureportal-api-style lint ../../openapi/northstar.openapi.json && pureportal-api-style drift ../../openapi/northstar.openapi.json -- node --import tsx src/api/generate-openapi.ts",
+    "api:breaking": "pureportal-api-style breaking ../../openapi/northstar.openapi.json --consumer ../client/src/office-api/schema.ts",
     "test": "vitest run src",
     "tools:snapshot": "vitest run --config vitest.snapshot.config.ts",
     "conformance": "vitest run src/identity/conformance.test.ts",
