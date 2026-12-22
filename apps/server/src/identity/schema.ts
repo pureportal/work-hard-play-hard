@@ -33,3 +33,6 @@ export const agentAccessMigrations = pinned(kitMigrations, [
 export const MEMBER_ACCOUNTS_SQL = `create table "member_accounts" ("member_id" varchar(255) not null, "user_id" uuid not null, constraint "member_accounts_pkey" primary key ("member_id"));
 alter table "member_accounts" add constraint "member_accounts_user_id_unique" unique ("user_id");
 alter table "member_accounts" add constraint "member_accounts_user_id_foreign" foreign key ("user_id") references users ("id") on delete cascade;`;
+
+export const CONNECTED_APP_ALERTS_SQL = `create table "connected_app_alerts" ("grant_id" text not null, "kind" text not null, "day" date not null, "user_id" uuid not null references users ("id") on delete cascade, "tool" text not null, "request_id" text not null, "created_at" timestamptz not null, constraint "connected_app_alerts_pkey" primary key ("grant_id", "kind", "day"));
+create index "connected_app_alerts_user_id_created_at_index" on "connected_app_alerts" ("user_id", "created_at");`;

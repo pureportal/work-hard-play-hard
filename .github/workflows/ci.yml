@@ -45,6 +45,30 @@ jobs:
         with:
           args: -color
 
+  client-ids:
+    name: Reject literal client IDs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Checkout PurePortal kit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: pureportal/pureportal-kit
+          ssh-key: ${{ secrets.PUREPORTAL_KIT_DEPLOY_KEY }}
+          path: pureportal-kit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Reject literal client IDs in OAuth code
+        run: node pureportal-kit/guards/client-id-literals.mjs
+
   quality:
     name: Lint, test, and build
     runs-on: ubuntu-24.04
@@ -112,11 +136,75 @@ jobs:
       - name: Validate workspace
         run: pnpm check
 
+      - name: Lint for Server Actions and private routes
+        run: pnpm --filter @workhard/client parity:lint
+
+      - name: Check breaking API changes
+        if: github.event_name == 'pull_request' || github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          pnpm --filter @workhard/server api:breaking --base "$BASE_SHA"
+
       - name: Format-check Tauri
         run: cargo fmt --check --manifest-path apps/client/src-tauri/Cargo.toml
 
       - name: Check Tauri
         run: cargo clippy --locked --manifest-path apps/client/src-tauri/Cargo.toml --all-targets -- -D warnings
+
+  parity:
+    name: Agent parity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      POSTGRES_DB_HOST: 127.0.0.1
+      POSTGRES_DB_PORT: "5432"
+      POSTGRES_DB_USERNAME: postgres
+      POSTGRES_DB_PASSWORD: northstar-parity
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: northstar-parity
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Build server and client
+        run: pnpm --filter "@workhard/server..." --filter "@workhard/client..." run build
+
+      - name: Install Microsoft Edge
+        run: pnpm --filter @workhard/client exec playwright install --with-deps --force msedge
+
+      - name: Check agent parity
+        run: pnpm --filter @workhard/client test:parity
 
   notices:
     name: Third-party notices

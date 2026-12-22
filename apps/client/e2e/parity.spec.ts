@@ -62,10 +62,12 @@ test("the office and agent settings use only agent-reachable operations", async 
   await page.getByRole("button", { name: "Send message" }).click();
   expect((await posted).status()).toBe(201);
 
+  await page.route((url) => url.href.startsWith(REDIRECT_URI), (route) => route.fulfill({ contentType: "text/html", body: "" }));
   await page.goto(await authorizationLocation(page, origin));
   const decided = apiResponse(page, "POST", /^\/api\/v1\/authorization-requests\/[^/]+\/decide$/);
   await page.getByRole("button", { name: "Connect" }).click();
   expect((await decided).status()).toBe(200);
+  await page.waitForURL((url) => url.href.startsWith(REDIRECT_URI));
 
   await page.goto("/settings/access-tokens");
   await expect(page.getByRole("heading", { name: "Agents and integrations" })).toBeVisible();

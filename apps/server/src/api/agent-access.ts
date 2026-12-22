@@ -11,6 +11,7 @@ import type { WorkspaceIdentity } from "../identity/workspace-identity.js";
 import type { ApplicationDatabase } from "../persistence/application-database.js";
 import type { WorkspaceStore } from "../store.js";
 import type { WorldRuntime } from "../world/world-runtime.js";
+import { connectedAppAlertsRouter, recordConnectedAppAlert } from "./connected-app-alerts.js";
 import { northstarDocument } from "./contract/index.js";
 import { SLUG, TITLE, type EntityType } from "./contract/shared.js";
 import { northstarEvents } from "./events.js";
@@ -68,6 +69,7 @@ export async function registerAgentAccess(app: FastifyInstance, options: AgentAc
     router: {
       ...officeRouters(office, events),
       guide: guideRouter(office, options.database),
+      connectedAppAlerts: connectedAppAlertsRouter(pool),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
       ...createWebhookRouter({ store: webhookStore, events: northstarEvents }),
     },
@@ -95,8 +97,11 @@ export async function registerAgentAccess(app: FastifyInstance, options: AgentAc
     authorizationServer,
     stateSecret: options.secret,
     handles: createPgHandleStore(pool),
-    audit: createAuditRecorder(auditStore, async (alert) => {
+    audit: createAuditRecorder(auditStore, async (alert, event) => {
       app.log.warn({ alert }, "Unusual MCP activity");
+      await recordConnectedAppAlert(pool, alert, event).catch((error: unknown) => {
+        app.log.error({ err: error, alert }, "Storing a connected app alert failed");
+      });
     }),
     resources: RESOURCES,
     prompts: northstarPrompts,

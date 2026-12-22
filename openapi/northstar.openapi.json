@@ -3518,6 +3518,129 @@
         }
       }
     },
+    "/connected-app-alerts": {
+      "get": {
+        "operationId": "list_connected_app_alerts",
+        "summary": "List connected app alerts",
+        "description": "Lists unusual activity of the signed-in person's connected apps in the last 24 hours, newest first: a first call to a tool, or far more calls or changes in a day than usual.",
+        "tags": [
+          "Connected apps"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "kind": {
+                            "enum": [
+                              "first_call",
+                              "call_spike",
+                              "write_spike"
+                            ],
+                            "type": "string"
+                          },
+                          "tool": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "requestId": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "connectionId",
+                          "kind",
+                          "tool",
+                          "requestId",
+                          "at"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "Only the person manages which apps can act for them",
+          "scope": "mcp:read"
+        }
+      }
+    },
     "/connected-apps": {
       "get": {
         "operationId": "list_connected_apps",
