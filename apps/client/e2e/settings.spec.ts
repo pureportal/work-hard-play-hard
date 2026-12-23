@@ -1,13 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@pureportal/parity/playwright";
-import type { Page, Response } from "@playwright/test";
+import { apiResponse } from "./office";
 
 const IMAGE = new URL("../src-tauri/icons/32x32.png", import.meta.url);
-
-function apiResponse(page: Page, method: string, path: RegExp): Promise<Response> {
-  return page.waitForResponse((response) =>
-    response.request().method() === method && path.test(new URL(response.url()).pathname));
-}
 
 test("settings, the avatar and chat images change through API operations", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;

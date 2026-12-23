@@ -1,13 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { expect, test } from "@pureportal/parity/playwright";
-import type { Page, Response } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { apiResponse, walkToBoard } from "./office";
 
 const REDIRECT_URI = "http://127.0.0.1:4489/callback";
-
-function apiResponse(page: Page, method: string, path: RegExp): Promise<Response> {
-  return page.waitForResponse((response) =>
-    response.request().method() === method && path.test(new URL(response.url()).pathname));
-}
 
 async function authorizationLocation(page: Page, origin: string): Promise<string> {
   const registered = await page.request.post("/oauth/register", {
@@ -32,9 +28,6 @@ async function authorizationLocation(page: Page, origin: string): Promise<string
 
 test("the office and agent settings use only agent-reachable operations", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
-  await page.addLocatorHandler(page.getByRole("dialog", { name: "Daily bonus" }), async () => {
-    await page.getByRole("button", { name: "Close daily bonus" }).click();
-  });
   const signedIn = await page.request.post("/auth/password/sign-in", {
     headers: { origin },
     data: { login: "rowan@alder.example.test", password: "password" },
@@ -50,6 +43,22 @@ test("the office and agent settings use only agent-reachable operations", async 
   await page.getByRole("combobox", { name: "Availability" }).selectOption("busy");
   expect((await statusChanged).status()).toBe(200);
 
+  await walkToBoard(page, "Release checklist", "ArrowDown");
+  const added = apiResponse(page, "POST", /^\/api\/v1\/checklists\/[^/]+\/items$/);
+  await page.getByLabel("New item").fill("Announce the release");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  expect((await added).status()).toBe(201);
+  const item = page.getByRole("checkbox", { name: "Announce the release" });
+  const completed = apiResponse(page, "PATCH", /^\/api\/v1\/checklists\/[^/]+\/items\/[^/]+$/);
+  await item.click();
+  expect((await completed).status()).toBe(200);
+  await expect(item).toBeChecked();
+  const removed = apiResponse(page, "DELETE", /^\/api\/v1\/checklists\/[^/]+\/items\/[^/]+$/);
+  await page.getByRole("button", { name: "Remove Announce the release" }).click();
+  expect((await removed).status()).toBe(204);
+  await expect(item).toBeHidden();
+  await page.getByRole("button", { name: "Close board" }).click();
+
   await expect(page.getByRole("button", { name: "People", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Yuki Mori", exact: true }).hover();
   const opened = apiResponse(page, "POST", /^\/api\/v1\/direct-conversations$/);
@@ -57,6 +66,7 @@ test("the office and agent settings use only agent-reachable operations", async 
   expect((await opened).status()).toBe(201);
 
   await page.goto("/?conversation=conversation-team");
+  await page.getByRole("button", { name: "Close daily bonus" }).click();
   await page.getByPlaceholder("Message #Alder Works").fill("The parity check says hello");
   const posted = apiResponse(page, "POST", /^\/api\/v1\/conversations\/conversation-team\/messages$/);
   await page.getByRole("button", { name: "Send message" }).click();
