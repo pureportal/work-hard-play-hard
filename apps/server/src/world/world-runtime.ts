@@ -77,6 +77,8 @@ import {
   type ServerEvent,
   type GameCommand,
   type TicTacToeVariantId,
+  type WorkObjectEdit,
+  type WorkObjectState,
   type WorldObject,
   type WorldPlayer,
   type WorldSnapshot,
@@ -566,9 +568,6 @@ export class WorldRuntime {
           throw new Error("PROJECT_APPROVAL_REQUIRED");
         case "asset.interact":
           this.interactWithAsset(peer, command.requestId, command.objectId, command.interactionId);
-          break;
-        case "work.update":
-          this.updateWorkObject(peer, command);
           break;
         case "work.approach":
           this.approachWorkObject(peer, command.requestId, command.objectId);
@@ -3277,22 +3276,34 @@ export class WorldRuntime {
     this.handleDestination(peer, requestId, object.floorId, destination.x, destination.y);
   }
 
-  private updateWorkObject(peer: Peer, command: Extract<ClientCommand, { type: "work.update" }>): void {
-    const player = this.players.get(peer.userId);
+  requireWorkObject(userId: string, objectId: string): { layout: FloorLayout; state: WorkObjectState } {
+    const player = this.players.get(userId);
     const layout = player ? this.store.getLayout(player.floorId) : undefined;
-    const object = layout?.objects.find((candidate) => candidate.id === command.objectId);
+    const object = layout?.objects.find((candidate) => candidate.id === objectId);
     const state = object && getWorkObjectState(object);
     if (!player?.connected || !layout || !object || !state) throw new Error("WORK_OBJECT_NOT_FOUND");
     if (!canUseWorkObject(object, layout, player)) throw new Error("WORK_OBJECT_TOO_FAR");
-    if (state.revision !== command.baseRevision) {
-      peer.send({ type: "layout.updated", layout: this.store.getVisibleLayout(layout.floorId, peer.userId)! });
+    return { layout, state };
+  }
+
+  updateWorkObject(userId: string, objectId: string, edit: WorkObjectEdit, baseRevision?: number): WorkObjectState {
+    const { layout, state } = this.requireWorkObject(userId, objectId);
+    if (baseRevision !== undefined && state.revision !== baseRevision) {
+      this.sendLayout(userId, layout.floorId);
       throw new Error("WORK_OBJECT_CONFLICT");
     }
-    const workState = applyWorkObjectEdit(state, command.edit);
-    const next = { ...layout, revision: layout.revision + 1,
-      objects: layout.objects.map((candidate) => candidate.id === object.id ? { ...candidate, workState } : candidate) };
-    const saved = this.store.replaceLayout(next).layout;
-    this.broadcastLayout(saved, { userId: peer.userId, requestId: command.requestId });
+    const workState = applyWorkObjectEdit(state, edit);
+    const objects = layout.objects.map((candidate) => candidate.id === objectId ? { ...candidate, workState } : candidate);
+    this.broadcastLayout(this.store.replaceLayout({ ...layout, revision: layout.revision + 1, objects }).layout);
+    return workState;
+  }
+
+  private sendLayout(userId: string, floorId: string): void {
+    const layout = this.store.getVisibleLayout(floorId, userId);
+    if (!layout) return;
+    for (const peer of this.peers.values()) {
+      if (peer.userId === userId) peer.send({ type: "layout.updated", layout });
+    }
   }
 
   private ringGong(peer: Peer, objectId: string): void {
@@ -4159,11 +4170,6 @@ export class WorldRuntime {
       PERSON_UNAVAILABLE: "They are unavailable.",
       INTERACTION_INVALID: "That interaction is not available.",
       WORK_OBJECT_NOT_FOUND: "This board was removed. Close it and select another.",
-      WORK_OBJECT_TOO_FAR: "Move closer to the board to edit it.",
-      WORK_OBJECT_CONFLICT: "The board changed. Review the latest version and try again.",
-      WORK_OBJECT_INVALID: "This action does not belong to this board.",
-      CHECKLIST_FULL: "This checklist is full. Remove an item to add another.",
-      CHECKLIST_ITEM_NOT_FOUND: "This item was removed. Add it again if needed.",
       REACTION_RATE_LIMITED: "Give it a moment.",
       GONG_NOT_FOUND: "That gong is no longer available.",
       PROP_NOT_FOUND: "That object is no longer available.",

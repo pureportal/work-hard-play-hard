@@ -2,6 +2,7 @@ import { implement } from "@orpc/server";
 import { ApiError, guard, type ApiContext } from "@pureportal/api";
 import type { CorporateIdentity } from "@workhard/shared";
 import type { Billing, NorthstarEntitlement } from "../../billing/billing.js";
+import { requireEntitlement } from "../../billing/require-entitlement.js";
 import { BrandingLogoInputError, processBrandingLogo } from "../../branding/branding-logo-processor.js";
 import { brandingLogoUrl, type BrandingLogoStore } from "../../branding/branding-logo-store.js";
 import { detectImageMimeType } from "../../images/image-input.js";
@@ -20,13 +21,8 @@ export function administrationRouter(office: Office, options: AdministrationOpti
   const administration = implement(administrationContract).$context<ApiContext>().use(guard);
 
   const administrator = async (context: ApiContext, entitlement?: NorthstarEntitlement) => {
-    const memberId = await office.memberId(context);
-    if (!store.canManageGlobalSettings(memberId)) {
-      throw new ApiError("forbidden", "Only the owner and administrators can manage server settings.");
-    }
-    if (entitlement && !billing.has(entitlement)) {
-      throw new ApiError("forbidden", "Upgrade to use this feature.", { reason: "upgrade_required" });
-    }
+    const memberId = await office.administratorId(context);
+    if (entitlement) requireEntitlement(billing, entitlement);
     return memberId;
   };
 

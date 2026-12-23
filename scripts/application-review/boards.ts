@@ -40,15 +40,18 @@ try {
         await page.getByRole("button", { name: "Close board", exact: true }).click();
         await review.capture(page, `${prefix}-discard-prompt`);
         await page.getByRole("button", { name: "Keep editing", exact: true }).click();
-        fixture.ignoredCommands.add("work.update");
+        const { promise: held, resolve: failSave } = Promise.withResolvers<void>();
+        await context.route("**/api/v1/whiteboards/*", async (route) => {
+          await held;
+          await route.fulfill({ status: 503, json: { detail: "Could not save. Try again." } });
+        });
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await page.getByText("Saving…", { exact: true }).waitFor();
         await review.capture(page, `${prefix}-saving`);
-        const command = fixture.commands.findLast((item) => item.type === "work.update")!;
-        emit({ type: "command.error", requestId: command.requestId, code: "REVIEW", message: "Could not save. Try again." });
+        failSave();
         await page.getByRole("alert").waitFor();
         await review.capture(page, `${prefix}-save-error`);
-        fixture.ignoredCommands.delete("work.update");
+        await context.unroute("**/api/v1/whiteboards/*");
         layout.objects[0]!.workState = { kind: "whiteboard", revision: 1, document: { text: "Updated notes from a teammate.\nThe review moved to the afternoon.", cards: [] } };
         layout.revision++;
         emit({ type: "layout.updated", layout });

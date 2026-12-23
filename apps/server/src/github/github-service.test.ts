@@ -41,7 +41,7 @@ describe("GitHub credentials and failures", () => {
 
   it("serializes token rotation across tabs and persists refreshed credentials", async () => {
     const { service, fetcher, database } = await setup(true);
-    await Promise.all([service.repositories("user-maya", 1), service.repositories("user-maya", 1)]);
+    await Promise.all([service.repositories("user-maya", 1, 25), service.repositories("user-maya", 1, 25)]);
     expect(fetcher.mock.calls.filter(([url]) => String(url).includes("access_token"))).toHaveLength(1);
     const stored = (await database.loadGitHubConnections())[0]!;
     expect(JSON.parse(decryptTokens(stored.encryptedTokens!, "github:user-maya", githubTestConfig.encryptionKey)).accessToken).toBe("ghu_new");
@@ -55,23 +55,23 @@ describe("GitHub credentials and failures", () => {
     fetcher.mockResolvedValueOnce(Response.json({}, { status: 404 }));
     await expect(service.mailroom("user-maya", "team/private", "repository")).rejects.toMatchObject({ code: "GITHUB_ACCESS_DENIED" });
     fetcher.mockResolvedValueOnce(Response.json({}, { status: 401 }));
-    await expect(service.repositories("user-maya", 1)).rejects.toMatchObject({ code: "GITHUB_RECONNECT" });
+    await expect(service.repositories("user-maya", 1, 25)).rejects.toMatchObject({ code: "GITHUB_RECONNECT" });
     expect(service.status("user-maya")).toMatchObject({ connected: false, needsReconnect: true });
     expect((await database.loadGitHubConnections())[0]!.encryptedTokens).toBeNull();
     fetcher.mockClear();
-    await expect(service.repositories("user-maya", 1)).rejects.toMatchObject({ code: "GITHUB_RECONNECT" });
+    await expect(service.repositories("user-maya", 1, 25)).rejects.toMatchObject({ code: "GITHUB_RECONNECT" });
     expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("respects rate limits and returns sanitized errors for network and partial GraphQL failures", async () => {
     const { service, fetcher } = await setup();
     fetcher.mockResolvedValueOnce(Response.json({ message: "sensitive response" }, { status: 429, headers: { "retry-after": "120" } }));
-    await expect(service.repositories("user-maya", 1)).rejects.toMatchObject({ code: "GITHUB_RATE_LIMITED", retryAfter: 120 });
-    await expect(service.repositories("user-maya", 1)).rejects.toMatchObject({ code: "GITHUB_RATE_LIMITED" });
+    await expect(service.repositories("user-maya", 1, 25)).rejects.toMatchObject({ code: "GITHUB_RATE_LIMITED", retryAfter: 120 });
+    await expect(service.repositories("user-maya", 1, 25)).rejects.toMatchObject({ code: "GITHUB_RATE_LIMITED" });
     expect(fetcher).toHaveBeenCalledTimes(1);
     const other = await setup();
     other.fetcher.mockRejectedValueOnce(new Error("ghu_secret"));
-    await expect(other.service.repositories("user-maya", 1)).rejects.toMatchObject({ message: "GitHub could not be reached. Try again shortly." });
+    await expect(other.service.repositories("user-maya", 1, 25)).rejects.toMatchObject({ message: "GitHub could not be reached. Try again shortly." });
     const partial = await setup();
     partial.fetcher.mockResolvedValueOnce(Response.json({ full_name: "team/private", private: true }))
       .mockResolvedValueOnce(Response.json({ ...searchBody(), errors: [{ message: "not allowed" }] }));
@@ -94,7 +94,7 @@ describe("GitHub credentials and failures", () => {
     const reading = await setup();
     let resolveRead!: (response: Response) => void;
     reading.fetcher.mockImplementationOnce(() => new Promise((resolve) => { resolveRead = resolve; }));
-    const request = reading.service.repositories("user-maya", 1);
+    const request = reading.service.repositories("user-maya", 1, 25);
     const readRejected = expect(request).rejects.toMatchObject({ code: "GITHUB_CANCELLED" });
     await vi.waitFor(() => expect(resolveRead).toBeTypeOf("function"));
     const removal = reading.service.disconnect("user-maya");
@@ -118,7 +118,7 @@ describe("GitHub credentials and failures", () => {
     const { state } = service.beginConnection("user-leo", "session");
     let resolveRead!: (response: Response) => void;
     fetcher.mockImplementationOnce(() => new Promise((resolve) => { resolveRead = resolve; }));
-    const request = service.repositories("user-maya", 1);
+    const request = service.repositories("user-maya", 1, 25);
     const rejected = expect(request).rejects.toMatchObject({ code: "GITHUB_CANCELLED" });
     await vi.waitFor(() => expect(resolveRead).toBeTypeOf("function"));
     const updating = service.configure({ ...githubTestConfig, clientId: "Iv1.other" });
@@ -151,7 +151,7 @@ describe("GitHub credentials and failures", () => {
       expect(options?.redirect).toBe("error");
       options!.signal!.addEventListener("abort", () => reject(new Error("request aborted")), { once: true });
     }));
-    const request = service.repositories("user-maya", 1);
+    const request = service.repositories("user-maya", 1, 25);
     const rejected = expect(request).rejects.toMatchObject({ code: "GITHUB_UNAVAILABLE" });
     await vi.advanceTimersByTimeAsync(10_001);
     await rejected;
@@ -165,7 +165,7 @@ describe("GitHub credentials and failures", () => {
     expect(await database.loadGitHubConnections()).toEqual(before);
     const expired = await setup(true);
     expired.fetcher.mockResolvedValueOnce(Response.json({ error: "bad_refresh_token" }));
-    await expect(expired.service.repositories("user-maya", 1)).rejects.toMatchObject({ code: "GITHUB_RECONNECT" });
+    await expect(expired.service.repositories("user-maya", 1, 25)).rejects.toMatchObject({ code: "GITHUB_RECONNECT" });
     expect(expired.service.status("user-maya").needsReconnect).toBe(true);
   });
 });

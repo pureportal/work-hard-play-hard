@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GitHubStatus } from "@workhard/shared";
-import { connectGitHub, disconnectGitHub, fetchGitHubStatus } from "../api";
+import { connectGitHub, disconnectGitHub, fetchGitHubStatus } from "../office-api/github";
 import { GitHubConnection } from "./GitHubConnection";
 import { openAuthorization } from "../open-authorization";
 
 vi.mock("../open-authorization", () => ({ openAuthorization: vi.fn((connect: () => Promise<string>) => connect()) }));
 
-vi.mock("../api", () => ({ fetchGitHubStatus: vi.fn(), connectGitHub: vi.fn(), disconnectGitHub: vi.fn() }));
+vi.mock("../office-api/github", () => ({ fetchGitHubStatus: vi.fn(), connectGitHub: vi.fn(), disconnectGitHub: vi.fn() }));
 const status: GitHubStatus = { configured: true, connected: false, login: null, needsReconnect: false, installationUrl: null };
 
 beforeEach(() => {

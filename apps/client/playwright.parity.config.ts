@@ -11,6 +11,7 @@ export default defineConfig<ParityOptions>({
   testDir: "e2e",
   testMatch: [
     "parity.spec.ts",
+    "boards.spec.ts",
     "connected-apps.spec.ts",
     "office-connected-apps.spec.ts",
     "settings.spec.ts",

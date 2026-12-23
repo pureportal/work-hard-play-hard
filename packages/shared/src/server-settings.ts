@@ -14,7 +14,7 @@ export interface GitHubAppSettings {
 }
 
 export interface GitHubAppSettingsUpdate extends GitHubAppSettings {
-  clientSecret?: string;
+  clientSecret?: string | undefined;
 }
 
 export interface GitHubAdminSettings extends GitHubAppSettings {

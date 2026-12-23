@@ -91,8 +91,9 @@ import type {
   Availability,
 } from "@workhard/shared";
 import { fetchBranding, removeLogo, updateBranding, uploadLogo } from "./office-api/administration";
+import { saveBoard, uploadWhiteboardImage } from "./office-api/boards";
 import { OPEN_CONVERSATION_QUERY, openDirectConversation, postImage, postMessage, setCharacter, setStatus } from "./office-api/office";
-import { ApiError, fetchBootstrap, fetchSession, isConnectionError, uploadWhiteboardImage } from "./api";
+import { ApiError, fetchBootstrap, fetchSession, isConnectionError } from "./api";
 import { applyCorporateIdentity } from "./branding";
 import { Avatar } from "./components/Avatar";
 import { GameGuide } from "./components/guide/GameGuide";
@@ -128,7 +129,6 @@ import { InviteMemberDialog } from "./components/InviteMemberDialog";
 import { ProximityCall } from "./components/ProximityCall";
 import { useProximitySession } from "./hooks/useProximitySession";
 import { InteractionPanel } from "./components/InteractionPanel";
-import { useWorkObjectUpdates } from "./hooks/useWorkObjectUpdates";
 import { canUseWorkObject, getWorkObjectState, GITHUB_TRAY_ASSET_ID } from "@workhard/shared";
 import { useInteractionAreas, type InteractionArea } from "./hooks/useInteractionAreas";
 import { FallingBlocksLobby } from "./components/FallingBlocksLobby";
@@ -521,7 +521,6 @@ export function Workspace({
   const { uses: specialPropUses, now: specialPropClock, handleEvent: handleSpecialPropEvent, reset: resetSpecialProps } = useSpecialProps();
   const [workObject, setWorkObject] = useState<WorldObject>();
   const [githubRepository, setGitHubRepository] = useState("");
-  const { update: updateWorkObject, handleEvent: handleWorkEvent, disconnect: disconnectWorkUpdates } = useWorkObjectUpdates();
   const [buildSelection, setBuildSelection] = useState<LayoutItemReference>();
   const [pendingBuildRemoval, setPendingBuildRemoval] = useState<LayoutEdit>();
   const [accessInspectionUserId, setAccessInspectionUserId] = useState<string | null>(null);
@@ -787,7 +786,6 @@ export function Workspace({
     turnRequest.handleEvent(event);
     handleSpotifyEvent(event);
     handleSpecialPropEvent(event);
-    if (handleWorkEvent(event)) return;
     if (event.type === "session.ready") {
       synchronizingSession.current = true;
       activeGameRound.current = undefined;
@@ -1281,7 +1279,7 @@ export function Workspace({
       }
       if (!callErrorHandled) showToast(event.message);
     }
-  }, [activeCall, activeConversationId, activePanel, announceOffscreenGong, callRequest.handle, currentMeeting, currentUser.availability, data.currentUserId, data.members, editingProposalId, placingOwnedAssetId, placingPublicAssetId, placingPurchaseAssetId, projectDraft?.id, displayGongRing, displayGroupReaction, displayReaction, floorId, gameOpen, handleSpotifyEvent, handleSpecialPropEvent, handleWorkEvent, onCorporateIdentityChange, showToast]);
+  }, [activeCall, activeConversationId, activePanel, announceOffscreenGong, callRequest.handle, currentMeeting, currentUser.availability, data.currentUserId, data.members, editingProposalId, placingOwnedAssetId, placingPublicAssetId, placingPurchaseAssetId, projectDraft?.id, displayGongRing, displayGroupReaction, displayReaction, floorId, gameOpen, handleSpotifyEvent, handleSpecialPropEvent, onCorporateIdentityChange, showToast]);
 
   const { connection, snapshot, send } = useRealtime({
     floorId,
@@ -1366,10 +1364,6 @@ export function Workspace({
     }, 10_000);
     return () => window.clearTimeout(timer);
   }, [openingMeeting, leavingMeetingId, showToast]);
-
-  useEffect(() => {
-    if (connection !== "online") disconnectWorkUpdates();
-  }, [connection, disconnectWorkUpdates]);
 
   useEffect(() => {
     if (connection !== "online") clearSpotifyActivities();
@@ -3344,7 +3338,7 @@ export function Workspace({
               : connection !== "online" ? "Connection unavailable. Reconnect to edit."
                 : !currentPlayer || !canUseWorkObject(currentWorkObject, layout, currentPlayer) ? "Move closer to the board to edit it." : undefined}
             onClose={() => setWorkObject(undefined)}
-            onUpdate={(baseRevision, edit) => updateWorkObject(send, { type: "work.update", requestId: requestId(), objectId: workObject.id, baseRevision, edit })} />
+            onUpdate={(baseRevision, edit) => saveBoard(workObject.id, baseRevision, edit)} />
         </DeferredContent>
       )}
 

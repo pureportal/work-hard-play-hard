@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { GitHubAdminSettings, GitHubAppSettings } from "@workhard/shared";
-import { fetchGitHubAdminSettings, updateGitHubAdminSettings } from "../../api";
+import { fetchGitHubAdminSettings, updateGitHubAdminSettings } from "../../office-api/github";
 import { OAuthRedirectUriField } from "./OAuthRedirectUriField";
 import { getRecommendedRedirectUri } from "./oauth-redirect-uri";
 

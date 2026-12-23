@@ -3,7 +3,6 @@ import { publicEconomyCommands } from "./economy/public-economy-schema.js";
 import { organisationEditSchema, roomPermissionSchema, gameSettingsSchema } from "./organisation/organisation-schema.js";
 import { meetingCommands } from "./meetings/meeting-protocol.js";
 import { mediaSignalSchema } from "./media/media-protocol.js";
-import { workObjectEditSchema } from "./work/work-object-state.js";
 import {
   ARCADE_GAMES,
   BOT_DIFFICULTIES,
@@ -199,7 +198,6 @@ export const clientCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("economy.purchase_asset"), requestId, assetId: z.string().min(1).max(100) }).strict(),
   z.object({ type: z.literal("game.settings_update"), requestId, settings: gameSettings }).strict(),
   z.object({ type: z.literal("asset.interact"), requestId, objectId: z.string().min(1).max(100), interactionId: z.string().min(1).max(100) }).strict(),
-  z.object({ type: z.literal("work.update"), requestId, objectId: z.string().min(1).max(100), baseRevision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1), edit: workObjectEditSchema }).strict(),
   z.object({ type: z.literal("work.approach"), requestId, objectId: z.string().min(1).max(100) }).strict(),
   z.object({ type: z.literal("seat.leave"), requestId }).strict(),
   z.object({

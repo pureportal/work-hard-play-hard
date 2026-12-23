@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link2, Unlink } from "lucide-react";
 import { isSpotifyJamUrl, type SpotifyStatus } from "@workhard/shared";
-import { connectSpotify, disconnectSpotify, fetchSpotifyStatus, setSpotifyJam, setSpotifySharing } from "../api";
+import { connectSpotify, disconnectSpotify, fetchSpotifyStatus, updateSpotifyConnection } from "../office-api/spotify";
 import { SpotifyMark } from "./SpotifyMark";
 import { openAuthorization } from "../open-authorization";
 import "./spotify.css";
@@ -80,7 +80,7 @@ export function SpotifySettings() {
       {status.connected ? <>
         <label className="permission-toggle">
           <input type="checkbox" checked={status.sharing} disabled={busy}
-            onChange={(event) => void update(() => setSpotifySharing(event.target.checked))} />
+            onChange={(event) => void update(() => updateSpotifyConnection({ sharing: event.target.checked }))} />
           <span>Share listening activity</span>
         </label>
         {status.sharing && <div className="spotify-jam-settings">
@@ -88,7 +88,7 @@ export function SpotifySettings() {
             event.preventDefault();
             const value = jamUrl.trim();
             if (!isSpotifyJamUrl(value)) { setError("Paste a Spotify Jam invite link."); return; }
-            void update(() => setSpotifyJam(value));
+            void update(() => updateSpotifyConnection({ jamUrl: value }));
           }}>
             <label htmlFor="spotify-jam-url">Jam invite</label>
             <input id="spotify-jam-url" type="url" autoFocus required maxLength={1024} value={jamUrl}
@@ -99,7 +99,7 @@ export function SpotifySettings() {
               <button type="button" className="secondary-button" disabled={busy} onClick={() => setEditingJam(false)}>Cancel</button>
             </div>
           </form> : <button className="secondary-button" disabled={busy} onClick={() => {
-            if (status.jamUrl) void update(() => setSpotifyJam(null));
+            if (status.jamUrl) void update(() => updateSpotifyConnection({ jamUrl: null }));
             else { setJamUrl(""); setEditingJam(true); }
           }}><Link2 size={15} />{status.jamUrl ? "Remove Jam invite" : "Share Jam invite"}</button>}
         </div>}

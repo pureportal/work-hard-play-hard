@@ -1,7 +1,8 @@
 import { Check, ExternalLink, Music2, Play, X } from "lucide-react";
 import { useState } from "react";
 import type { SpotifyActivity } from "@workhard/shared";
-import { ApiError, playSpotifySong } from "../api";
+import { OfficeApiError } from "../office-api/client";
+import { playSpotifySong } from "../office-api/spotify";
 import { IconButton } from "../components/IconButton";
 import { SpotifyMark } from "./SpotifyMark";
 import "./spotify.css";
@@ -24,7 +25,7 @@ export function SpotifySongDetails({ activity, own, onClose, onSettings }: {
       setPlayedTrack(activity.trackId);
     } catch (failure) {
       setError({ trackId: activity.trackId, message: failure instanceof Error ? failure.message : "Spotify could not play this song. Try again.",
-        connect: failure instanceof ApiError && failure.code === "SPOTIFY_RECONNECT" });
+        connect: failure instanceof OfficeApiError && failure.reason === "spotify_reconnect" });
     } finally {
       setBusy(false);
     }

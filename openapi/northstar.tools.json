@@ -893,6 +893,80 @@
       }
     },
     {
+      "name": "get_plan",
+      "title": "Get the plan",
+      "description": "Returns the office's plan with the features and limits it includes.\n\nAlso called: subscription, billing, upgrade, member limit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "enum": [
+              "free",
+              "plus",
+              "pro",
+              "business"
+            ],
+            "type": "string"
+          },
+          "entitlements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Features the plan includes."
+          },
+          "limits": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Usage limits; null means unlimited."
+          },
+          "validUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "plan",
+          "entitlements",
+          "limits",
+          "validUntil"
+        ]
+      },
+      "annotations": {
+        "title": "Get the plan",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "get_registration_settings",
       "title": "Get registration settings",
       "description": "Returns the role new members get when they join the office. Only the owner and administrators can read it.\n\nAlso called: default role, new members, joining.",
@@ -1033,6 +1107,72 @@
       },
       "annotations": {
         "title": "Get a room",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_spotify_connection",
+      "title": "Get your Spotify connection",
+      "description": "Returns whether your Spotify account is connected, whether you share the song you are playing, and your Jam invite.\n\nAlso called: music, listening activity, jam.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "Whether the office has set up Spotify."
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "Whether your Spotify account is connected."
+          },
+          "sharing": {
+            "type": "boolean",
+            "description": "Whether people in the office see the song you are playing."
+          },
+          "needsReconnect": {
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "jamUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Jam invite shared with your song."
+          }
+        },
+        "required": [
+          "configured",
+          "connected",
+          "sharing",
+          "needsReconnect",
+          "error",
+          "jamUrl"
+        ]
+      },
+      "annotations": {
+        "title": "Get your Spotify connection",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -3205,6 +3345,90 @@
       },
       "annotations": {
         "title": "Change registration settings",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_spotify_connection",
+      "title": "Change what you share from Spotify",
+      "description": "Turns sharing the song you are playing on or off, and adds a Jam invite to it or removes it with null. Adding an invite needs sharing on while a song is playing.\n\nAlso called: now playing, stop sharing music, listen together, jam link.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sharing": {
+            "type": "boolean",
+            "description": "While true, people in the office see the song you are playing."
+          },
+          "jamUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Jam invite link copied from Spotify, or null to remove it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "Whether the office has set up Spotify."
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "Whether your Spotify account is connected."
+          },
+          "sharing": {
+            "type": "boolean",
+            "description": "Whether people in the office see the song you are playing."
+          },
+          "needsReconnect": {
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "jamUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Jam invite shared with your song."
+          }
+        },
+        "required": [
+          "configured",
+          "connected",
+          "sharing",
+          "needsReconnect",
+          "error",
+          "jamUrl"
+        ]
+      },
+      "annotations": {
+        "title": "Change what you share from Spotify",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,

@@ -1,14 +1,15 @@
 import { useEffect, useId, useState } from "react";
-import type { GitHubRepositories } from "@workhard/shared";
-import { ApiError, fetchGitHubRepositories } from "../api";
+import { OfficeApiError } from "../office-api/client";
+import { fetchGitHubRepositories, type GitHubRepositoryPage } from "../office-api/github";
 
 export function GitHubRepositoryPicker({ value, onChange, installationUrl, onReconnect }: {
   value: string; onChange: (repository: string) => void; installationUrl: string | null;
   onReconnect: () => void;
 }) {
   const id = useId();
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState<GitHubRepositories>();
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const cursor = cursors.at(-1)!;
+  const [result, setResult] = useState<GitHubRepositoryPage>();
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -20,15 +21,15 @@ export function GitHubRepositoryPicker({ value, onChange, installationUrl, onRec
     const controller = new AbortController();
     setResult(undefined);
     setError(undefined);
-    void fetchGitHubRepositories(page, controller.signal).then((next) => {
+    void fetchGitHubRepositories(cursor, controller.signal).then((next) => {
       if (!controller.signal.aborted) setResult(next);
     }).catch((failure: unknown) => {
       if (controller.signal.aborted) return;
-      if (failure instanceof ApiError && failure.code === "GITHUB_RECONNECT") onReconnect();
+      if (failure instanceof OfficeApiError && failure.reason === "github_reconnect") onReconnect();
       else setError(failure instanceof Error ? failure.message : "Repositories could not load. Try again.");
     });
     return () => controller.abort();
-  }, [page, retry, onReconnect]);
+  }, [cursor, retry, onReconnect]);
   return <div className="github-repository-picker" aria-busy={!result && !error}>
     <div className="github-repository-label">
       <label htmlFor={id}>Repository</label>
@@ -36,14 +37,14 @@ export function GitHubRepositoryPicker({ value, onChange, installationUrl, onRec
     </div>
     <select id={id} value={value} disabled={!result} onChange={(event) => onChange(event.target.value)}>
       <option value="">{error ? "Repositories unavailable" : result ? "Choose repository" : "Loading…"}</option>
-      {value && !result?.repositories.some((repo) => repo.fullName === value) && <option value={value}>{value}</option>}
-      {result?.repositories.map((repo) => <option key={repo.fullName} value={repo.fullName}>{repo.fullName}{repo.private ? " · Private" : ""}</option>)}
+      {value && !result?.items.some((repo) => repo.fullName === value) && <option value={value}>{value}</option>}
+      {result?.items.map((repo) => <option key={repo.fullName} value={repo.fullName}>{repo.fullName}{repo.private ? " · Private" : ""}</option>)}
     </select>
-    {(page > 1 || result?.nextPage) && <div className="github-pagination">
-      <button className="secondary-button" disabled={page === 1 || !result && !error} onClick={() => setPage(page - 1)}>Previous repositories</button>
-      <button className="secondary-button" disabled={!result?.nextPage} onClick={() => setPage(result!.nextPage!)}>More repositories</button>
+    {(cursors.length > 1 || result?.nextCursor) && <div className="github-pagination">
+      <button className="secondary-button" disabled={cursors.length === 1 || !result && !error} onClick={() => setCursors(cursors.slice(0, -1))}>Previous repositories</button>
+      <button className="secondary-button" disabled={!result?.nextCursor} onClick={() => setCursors([...cursors, result!.nextCursor])}>More repositories</button>
     </div>}
-    {result?.repositories.length === 0 && <p>No repositories found.</p>}
+    {result?.items.length === 0 && <p>No repositories found.</p>}
     {error && <p role="alert" className="github-error">{error} <button className="text-button" onClick={() => setRetry((value) => value + 1)}>Retry</button></p>}
   </div>;
 }

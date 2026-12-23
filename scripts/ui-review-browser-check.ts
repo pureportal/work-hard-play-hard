@@ -283,9 +283,9 @@ try {
 
   let emptyTray = false;
   let failedTray = false;
-  await context.route("**/v1/github", (route) => route.fulfill({ json: { configured: true, connected: true, login: "review", installationUrl: null } }));
-  await context.route("**/v1/github/repositories?*", (route) => route.fulfill({ json: { repositories: [{ fullName: "team/project", private: true }], nextPage: null } }));
-  await context.route("**/v1/github/trays/*", (route) => route.fulfill({ status: failedTray ? 503 : 200, json: failedTray ? { error: "Could not load pull requests. Try again." } : { repository: { fullName: "team/project", private: true }, total: emptyTray ? 0 : 12, nextCursor: null, pullRequests: emptyTray ? [] : Array.from({ length: 12 }, (_, index) => ({ number: index + 1, title: "Make the workspace easier to use on small screens", url: `https://github.com/team/project/pull/${index + 1}`, author: "review", state: "OPEN", draft: false, reviewDecision: "REVIEW_REQUIRED", updatedAt: "2026-09-17T09:00:00Z", mergedAt: null })) } }));
+  await context.route("**/api/v1/github-connections/current", (route) => route.fulfill({ json: { configured: true, connected: true, login: "review", installationUrl: null } }));
+  await context.route("**/api/v1/github-repositories?*", (route) => route.fulfill({ json: { items: [{ fullName: "team/project", private: true }], nextCursor: null } }));
+  await context.route("**/api/v1/github-trays/*", (route) => route.fulfill({ status: failedTray ? 503 : 200, json: failedTray ? { detail: "Could not load pull requests. Try again." } : { repository: { fullName: "team/project", private: true }, total: emptyTray ? 0 : 12, nextCursor: null, pullRequests: emptyTray ? [] : Array.from({ length: 12 }, (_, index) => ({ number: index + 1, title: "Make the workspace easier to use on small screens", url: `https://github.com/team/project/pull/${index + 1}`, author: "review", state: "open", draft: false, reviewDecision: "review_required", updatedAt: "2026-09-17T09:00:00Z", mergedAt: null })) } }));
   await mount("github/GitHubMailroom", "GitHubMailroom", { object: { id: "tray" }, repository: "team/project", onRepositoryChange: true, onClose: true });
   await page.getByRole("list", { name: "Pull requests", exact: true }).waitFor();
   await layouts("github-populated", "isolated component fixture");
@@ -302,7 +302,7 @@ try {
   await page.getByText("Tray clear.", { exact: true }).waitFor();
   await click("Merged");
 
-  await context.route("**/v1/spotify", (route) => route.fulfill({ json: { configured: true, connected: true, sharing: true, needsReconnect: false, jamUrl: null } }));
+  await context.route("**/api/v1/spotify-connections/current", (route) => route.fulfill({ json: { configured: true, connected: true, sharing: true, needsReconnect: false, jamUrl: null } }));
   await mount("spotify/SpotifySettings", "SpotifySettings", {});
   await click("Share Jam invite");
   await page.getByRole("textbox", { name: "Jam invite", exact: true }).fill("https://example.test/not-a-jam");

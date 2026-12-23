@@ -92,8 +92,8 @@ export class GitHubService {
     return this.status(userId);
   }
 
-  repositories(userId: string, page: number) {
-    return this.withToken(userId, (token) => listGitHubRepositories(this.client!, token, page));
+  repositories(userId: string, page: number, limit: number) {
+    return this.withToken(userId, (token) => listGitHubRepositories(this.client!, token, page, limit));
   }
 
   mailroom(userId: string, repository: string, view: GitHubMailroomView, cursor?: string) {

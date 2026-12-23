@@ -6,13 +6,14 @@ import { GitHubError } from "./github-error.js";
 export const repositoryNameSchema = z.string().max(140).regex(/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}$/)
   .refine((value) => ![".", ".."].includes(value.split("/")[1]!));
 const repositorySchema = z.object({ full_name: repositoryNameSchema, private: z.boolean() });
+const lowercase = <T extends string>(values: readonly T[]) => z.enum(values).transform((value) => value.toLowerCase() as Lowercase<T>);
 const searchSchema = z.object({ data: z.object({ search: z.object({
   issueCount: z.number().int().nonnegative(),
   pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
   nodes: z.array(z.object({
     number: z.number().int().positive(), title: z.string(), author: z.object({ login: z.string() }).nullable(),
-    isDraft: z.boolean(), state: z.enum(["OPEN", "CLOSED", "MERGED"]),
-    reviewDecision: z.enum(["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]).nullable(),
+    isDraft: z.boolean(), state: lowercase(["OPEN", "CLOSED", "MERGED"]),
+    reviewDecision: lowercase(["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]).nullable(),
     updatedAt: z.iso.datetime(), mergedAt: z.iso.datetime().nullable(),
     repository: z.object({ nameWithOwner: repositoryNameSchema }),
   })),
@@ -26,9 +27,9 @@ const query = `query Mailroom($search: String!, $after: String) {
   }
 }`;
 
-export async function listGitHubRepositories(client: GitHubClient, token: string, page: number): Promise<GitHubRepositories> {
-  const rows = z.array(repositorySchema).parse(await client.request(token, `/user/repos?sort=updated&per_page=50&page=${page}`));
-  return { repositories: rows.map((row) => ({ fullName: row.full_name, private: row.private })), nextPage: rows.length === 50 ? page + 1 : null };
+export async function listGitHubRepositories(client: GitHubClient, token: string, page: number, limit: number): Promise<GitHubRepositories> {
+  const rows = z.array(repositorySchema).parse(await client.request(token, `/user/repos?sort=updated&per_page=${limit}&page=${page}`));
+  return { repositories: rows.map((row) => ({ fullName: row.full_name, private: row.private })), nextPage: rows.length === limit ? page + 1 : null };
 }
 
 export async function readGitHubMailroom(client: GitHubClient, token: string, repository: string, view: GitHubMailroomView, cursor?: string): Promise<GitHubMailroom> {

@@ -42,9 +42,6 @@ export function createWorkFixture() {
         runtime.handleCommand(peer, command);
         const checkpoint = { store: store.exportMutableState(), players: runtime.serializePlayers() };
         saving = saving.then(() => database.saveWorkspaceState(checkpoint));
-        if (command.type === "work.update" && !errors.some((event) => "requestId" in event && event.requestId === command.requestId)) {
-          void saving.then(() => socket.send(JSON.stringify({ type: "work.saved", requestId: command.requestId })));
-        }
       });
       socket.onClose(() => runtime.disconnect(peer));
     });

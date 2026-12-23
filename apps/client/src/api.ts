@@ -1,34 +1,8 @@
-import type {
-  BootstrapData,
-  SessionState,
-  SpotifyStatus,
-  SpotifyAdminSettings,
-  SpotifyAppSettings,
-  GitHubStatus,
-  GitHubAdminSettings,
-  GitHubAppSettingsUpdate,
-  GitHubRepositories,
-  GitHubMailroom,
-  GitHubMailroomView,
-} from "@workhard/shared";
-import type { IntentStatus, PlanState } from "@pureportal/billing-react";
-import { resolveServerUrl } from "./server-url";
-import { isNativeClient } from "./native-client";
-import { nativeAccessToken } from "./identity/native-auth";
-import type { HubCheckoutChannel, PlanOffer, PlayPurchaseIds } from "./billing/billing-channel";
+import type { BootstrapData, SessionState } from "@workhard/shared";
+import { ConnectionError, requestServer } from "./server-request";
 
 const REQUEST_TIMEOUT_MS = 10_000;
-const PLAN_REQUEST_TIMEOUT_MS = 30_000;
-const PAYMENTS_UNAVAILABLE = "Payments are unavailable right now. Try again later.";
-const UPLOAD_TIMEOUT_MS = 45_000;
-const SPOTIFY_REQUEST_TIMEOUT_MS = 30_000;
-
-export class ConnectionError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ConnectionError";
-  }
-}
+const IMAGE_TIMEOUT_MS = 45_000;
 
 export class ApiError extends Error {
   constructor(
@@ -47,161 +21,30 @@ export function isConnectionError(error: unknown): error is ConnectionError | Ap
 }
 
 export async function fetchSession(): Promise<SessionState> {
-  return readResponse<SessionState>(await fetchWithTimeout("/v1/session", { cache: "no-store" }));
+  return read<SessionState>("/v1/session");
 }
 
 export async function fetchServerVersion(signal: AbortSignal): Promise<string> {
-  const response = await fetchWithTimeout("/v1/version", { cache: "no-store", signal });
-  const { version } = await readResponse<{ version: string }>(response);
+  const { version } = await read<{ version: string }>("/v1/version", undefined, signal);
   return version;
 }
 
 export async function fetchBootstrap(): Promise<BootstrapData> {
-  const response = await fetchWithTimeout("/v1/bootstrap", { cache: "no-store" });
-  return readResponse<BootstrapData>(response, "Office could not be loaded.");
-}
-
-export async function fetchSpotifyStatus(): Promise<SpotifyStatus> {
-  return readResponse<SpotifyStatus>(await fetchWithTimeout("/v1/spotify", { cache: "no-store" }));
-}
-
-export async function fetchSpotifyAdminSettings(): Promise<SpotifyAdminSettings> {
-  return readResponse<SpotifyAdminSettings>(await fetchWithTimeout("/v1/admin/spotify", { cache: "no-store" }));
-}
-
-export async function updateSpotifyAdminSettings(settings: SpotifyAppSettings): Promise<SpotifyAdminSettings> {
-  return readResponse<SpotifyAdminSettings>(await fetchWithTimeout("/v1/admin/spotify", {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings),
-  }));
-}
-
-export async function fetchGitHubStatus(): Promise<GitHubStatus> {
-  return readResponse<GitHubStatus>(await fetchWithTimeout("/v1/github", { cache: "no-store" }));
-}
-
-export async function fetchGitHubAdminSettings(): Promise<GitHubAdminSettings> {
-  return readResponse<GitHubAdminSettings>(await fetchWithTimeout("/v1/admin/github", { cache: "no-store" }));
-}
-
-export async function updateGitHubAdminSettings(settings: GitHubAppSettingsUpdate): Promise<GitHubAdminSettings> {
-  return readResponse<GitHubAdminSettings>(await fetchWithTimeout("/v1/admin/github", {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings),
-  }, 35_000));
-}
-
-export async function connectGitHub(): Promise<string> {
-  const response = await fetchWithTimeout("/v1/github/connect", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ native: isNativeClient() }),
-  });
-  return (await readResponse<{ url: string }>(response)).url;
-}
-
-export async function disconnectGitHub(): Promise<GitHubStatus> {
-  return readResponse<GitHubStatus>(await fetchWithTimeout("/v1/github", { method: "DELETE" }));
-}
-
-export async function fetchGitHubRepositories(page: number, signal?: AbortSignal): Promise<GitHubRepositories> {
-  return readResponse<GitHubRepositories>(await fetchWithTimeout(`/v1/github/repositories?page=${page}`, { cache: "no-store", ...(signal ? { signal } : {}) }, 35_000));
-}
-
-export async function fetchGitHubMailroom(objectId: string, repository: string, view: GitHubMailroomView, cursor: string | null, signal?: AbortSignal): Promise<GitHubMailroom> {
-  const query = new URLSearchParams({ repository, view, ...(cursor ? { cursor } : {}) });
-  return readResponse<GitHubMailroom>(await fetchWithTimeout(`/v1/github/trays/${encodeURIComponent(objectId)}?${query}`, { cache: "no-store", ...(signal ? { signal } : {}) }, 35_000));
-}
-
-export async function connectSpotify(): Promise<string> {
-  const response = await fetchWithTimeout("/v1/spotify/connect", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ native: isNativeClient() }),
-  });
-  return (await readResponse<{ url: string }>(response)).url;
-}
-
-export async function disconnectSpotify(): Promise<SpotifyStatus> {
-  return readResponse<SpotifyStatus>(await fetchWithTimeout("/v1/spotify", { method: "DELETE" }, SPOTIFY_REQUEST_TIMEOUT_MS));
-}
-
-export async function setSpotifySharing(sharing: boolean): Promise<SpotifyStatus> {
-  return readResponse<SpotifyStatus>(await fetchWithTimeout("/v1/spotify/sharing", {
-    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ sharing }),
-  }, SPOTIFY_REQUEST_TIMEOUT_MS));
-}
-
-export async function setSpotifyJam(url: string | null): Promise<SpotifyStatus> {
-  return readResponse<SpotifyStatus>(await fetchWithTimeout("/v1/spotify/jam", {
-    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }),
-  }));
-}
-
-export async function playSpotifySong(targetUserId: string, trackId: string): Promise<void> {
-  await readResponse(await fetchWithTimeout("/v1/spotify/play", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetUserId, trackId }),
-  }, SPOTIFY_REQUEST_TIMEOUT_MS));
+  return read<BootstrapData>("/v1/bootstrap", "Office could not be loaded.");
 }
 
 export async function fetchMemberAccount(memberId: string): Promise<{ userId: string }> {
-  return readResponse<{ userId: string }>(
-    await fetchWithTimeout(`/v1/admin/members/${encodeURIComponent(memberId)}/account`, { cache: "no-store" }),
-    "Role could not be changed. Try again.",
-  );
+  return read<{ userId: string }>(`/v1/admin/members/${encodeURIComponent(memberId)}/account`, "Role could not be changed. Try again.");
 }
 
 export async function fetchProtectedImage(path: string, signal: AbortSignal): Promise<Blob> {
-  const response = await fetchWithTimeout(path, { signal }, UPLOAD_TIMEOUT_MS);
+  const response = await requestServer(path, { signal }, IMAGE_TIMEOUT_MS);
   if (!response.ok) throw new ApiError("Image could not load.", response.status);
   return response.blob();
 }
 
-export async function fetchPlan(): Promise<PlanState> {
-  return readResponse<PlanState>(await fetchWithTimeout("/v1/plan", { cache: "no-store" }), "Plan could not load.");
-}
-
-export async function refreshPlan(): Promise<PlanState> {
-  return readResponse<PlanState>(await fetchWithTimeout("/v1/plan/refresh", { method: "POST" }, PLAN_REQUEST_TIMEOUT_MS), "Plan could not load.");
-}
-
-export async function fetchPlanOffers(channel: HubCheckoutChannel): Promise<PlanOffer[]> {
-  const response = await fetchWithTimeout(`/v1/plan/offers?channel=${channel}`, { cache: "no-store" }, PLAN_REQUEST_TIMEOUT_MS);
-  return (await readResponse<{ offers: PlanOffer[] }>(response, PAYMENTS_UNAVAILABLE)).offers;
-}
-
-export async function startPlanCheckout(offerId: string, channel: HubCheckoutChannel): Promise<{ intentId: string; url: string }> {
-  const response = await fetchWithTimeout("/v1/plan/checkout", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ offerId, channel }),
-  }, PLAN_REQUEST_TIMEOUT_MS);
-  return readResponse(response, PAYMENTS_UNAVAILABLE);
-}
-
-export async function fetchPlanCheckoutStatus(intentId: string): Promise<IntentStatus> {
-  const response = await fetchWithTimeout(`/v1/plan/checkout/${encodeURIComponent(intentId)}`, { cache: "no-store" }, PLAN_REQUEST_TIMEOUT_MS);
-  return (await readResponse<{ status: IntentStatus }>(response, PAYMENTS_UNAVAILABLE)).status;
-}
-
-export async function startPlanRestore(): Promise<{ url: string }> {
-  return readResponse(await fetchWithTimeout("/v1/plan/restore", { method: "POST" }, PLAN_REQUEST_TIMEOUT_MS), PAYMENTS_UNAVAILABLE);
-}
-
-export async function fetchPlayPurchaseIds(offerId: string | null): Promise<PlayPurchaseIds> {
-  const response = await fetchWithTimeout("/v1/plan/google-play/purchase-ids", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ offerId }),
-  }, PLAN_REQUEST_TIMEOUT_MS);
-  return readResponse(response, PAYMENTS_UNAVAILABLE);
-}
-
-export async function uploadWhiteboardImage(objectId: string, file: File): Promise<string> {
-  const response = await fetchWithTimeout(`/v1/whiteboards/${encodeURIComponent(objectId)}/images`, {
-    method: "POST",
-    headers: { "content-type": file.type },
-    body: file,
-  }, UPLOAD_TIMEOUT_MS);
-  const result = await readResponse<{ url: string }>(response, "Image could not be uploaded. Try again.");
-  return result.url;
-}
-
-async function readResponse<T>(response: Response, fallback = "Request failed."): Promise<T> {
+async function read<T>(path: string, fallback = "Request failed.", signal?: AbortSignal): Promise<T> {
+  const response = await requestServer(path, { cache: "no-store", ...(signal ? { signal } : {}) }, REQUEST_TIMEOUT_MS);
   if (response.ok) {
     try {
       return await response.json() as T;
@@ -211,52 +54,4 @@ async function readResponse<T>(response: Response, fallback = "Request failed.")
   }
   const error = await response.json().catch(() => undefined) as { code?: string; message?: string } | undefined;
   throw new ApiError(error?.message ?? fallback, response.status, error?.code);
-}
-
-async function fetchWithTimeout(
-  input: RequestInfo | URL,
-  init: RequestInit = {},
-  timeoutMs = REQUEST_TIMEOUT_MS,
-): Promise<Response> {
-  const controller = new AbortController();
-  const sourceSignal = init.signal;
-  let timedOut = false;
-  const abortFromSource = () => controller.abort(sourceSignal?.reason);
-  if (sourceSignal?.aborted) {
-    abortFromSource();
-  } else {
-    sourceSignal?.addEventListener("abort", abortFromSource, { once: true });
-  }
-  const timeout = window.setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs);
-
-  try {
-    const requestUrl = typeof input === "string" && input.startsWith("/") ? resolveServerUrl(input) : input;
-    const native = isNativeClient();
-    const headers = new Headers(init.headers);
-    const token = native ? await nativeAccessToken() : null;
-    if (token) headers.set("authorization", `Bearer ${token}`);
-    return await fetch(requestUrl, {
-      ...init,
-      headers,
-      credentials: native ? "omit" : "include",
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (sourceSignal?.aborted) {
-      throw error;
-    }
-    if (timedOut) {
-      throw new ConnectionError("Request timed out.");
-    }
-    if (!navigator.onLine) {
-      throw new ConnectionError("Connection unavailable.");
-    }
-    throw new ConnectionError("Server could not be reached.");
-  } finally {
-    window.clearTimeout(timeout);
-    sourceSignal?.removeEventListener("abort", abortFromSource);
-  }
 }

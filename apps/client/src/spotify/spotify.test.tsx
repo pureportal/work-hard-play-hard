@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { SpotifyActivity, SpotifyStatus } from "@workhard/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api";
+import { OfficeApiError } from "../office-api/client";
 import { SpotifySettings } from "./SpotifySettings";
 import { SpotifySongDetails } from "./SpotifySongDetails";
 import { useSpotifyPresence } from "./useSpotifyPresence";
@@ -11,9 +11,9 @@ vi.mock("../open-authorization", () => ({ openAuthorization: vi.fn() }));
 
 const api = vi.hoisted(() => ({
   fetchSpotifyStatus: vi.fn(), connectSpotify: vi.fn(), disconnectSpotify: vi.fn(),
-  setSpotifySharing: vi.fn(), setSpotifyJam: vi.fn(), playSpotifySong: vi.fn(),
+  updateSpotifyConnection: vi.fn(), playSpotifySong: vi.fn(),
 }));
-vi.mock("../api", async (original) => ({ ...await original<typeof import("../api")>(), ...api }));
+vi.mock("../office-api/spotify", () => api);
 const status: SpotifyStatus = { configured: true, connected: true, sharing: false, needsReconnect: false, error: null, jamUrl: null };
 const activity: SpotifyActivity = {
   userId: "listener", trackId: "4iV5W9uYEdYUVa79Axb7Rh", title: "Night drive", artist: "Test artist",
@@ -41,21 +41,21 @@ describe("Spotify controls", () => {
   });
 
   it("confirms sharing changes on the server and disconnects without keeping activity controls", async () => {
-    api.setSpotifySharing.mockResolvedValue({ ...status, sharing: true });
+    api.updateSpotifyConnection.mockResolvedValue({ ...status, sharing: true });
     api.disconnectSpotify.mockResolvedValue({ ...status, connected: false });
     render(<SpotifySettings />);
     const sharing = await screen.findByRole("checkbox", { name: "Share listening activity" });
     expect((sharing as HTMLInputElement).checked).toBe(false);
     fireEvent.click(sharing);
     await waitFor(() => expect((sharing as HTMLInputElement).checked).toBe(true));
-    expect(api.setSpotifySharing).toHaveBeenCalledWith(true);
+    expect(api.updateSpotifyConnection).toHaveBeenCalledWith({ sharing: true });
     fireEvent.click(screen.getByRole("button", { name: "Disconnect Spotify" }));
     expect(await screen.findByRole("button", { name: "Connect Spotify" })).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("keeps the confirmed setting and shows recovery when saving fails", async () => {
-    api.setSpotifySharing.mockRejectedValue(new Error("Spotify settings could not be saved. Try again."));
+    api.updateSpotifyConnection.mockRejectedValue(new Error("Spotify settings could not be saved. Try again."));
     render(<SpotifySettings />);
     fireEvent.click(await screen.findByRole("checkbox"));
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Spotify settings could not be saved. Try again.");
@@ -72,18 +72,18 @@ describe("Spotify controls", () => {
   it("collects a Jam invite on demand and rejects other domains", async () => {
     const invite = "https://open.spotify.com/socialsession/invite?si=test";
     api.fetchSpotifyStatus.mockResolvedValue({ ...status, sharing: true });
-    api.setSpotifyJam.mockResolvedValue({ ...status, sharing: true, jamUrl: invite });
+    api.updateSpotifyConnection.mockResolvedValue({ ...status, sharing: true, jamUrl: invite });
     render(<SpotifySettings />);
     expect(screen.queryByRole("textbox")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Share Jam invite" }));
     const input = screen.getByRole("textbox", { name: "Jam invite" });
     fireEvent.change(input, { target: { value: "https://attacker.example/invite" } });
     fireEvent.submit(input.closest("form")!);
-    expect(api.setSpotifyJam).not.toHaveBeenCalled();
+    expect(api.updateSpotifyConnection).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: invite } });
     fireEvent.submit(input.closest("form")!);
     expect(await screen.findByRole("button", { name: "Remove Jam invite" })).toBeTruthy();
-    expect(api.setSpotifyJam).toHaveBeenCalledWith(invite);
+    expect(api.updateSpotifyConnection).toHaveBeenCalledWith({ jamUrl: invite });
   });
 
   it("shows artwork and supported actions, then clears old details on pause", async () => {
@@ -102,7 +102,7 @@ describe("Spotify controls", () => {
 
   it("recovers a disconnected listener through Settings and removes errors when the song changes", async () => {
     const settings = vi.fn();
-    api.playSpotifySong.mockRejectedValue(new ApiError("Connect Spotify in Settings to play this song.", 409, "SPOTIFY_RECONNECT"));
+    api.playSpotifySong.mockRejectedValue(new OfficeApiError("Connect Spotify in Settings to play this song.", 409, "spotify_reconnect"));
     const view = render(<SpotifySongDetails activity={activity} own={false} onClose={vi.fn()} onSettings={settings} />);
     fireEvent.click(screen.getByRole("button", { name: "Play on my Spotify" }));
     fireEvent.click(await screen.findByRole("button", { name: "Open Spotify settings" }));

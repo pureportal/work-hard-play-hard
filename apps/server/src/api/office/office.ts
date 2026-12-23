@@ -2,7 +2,7 @@ import { actorOf, ApiError, type ApiContext } from "@pureportal/api";
 import type { ChatMessage, Conversation, Meeting, Member, WorldPlayer } from "@workhard/shared";
 import { roomAccessAllows } from "@workhard/shared";
 import type { Membership } from "../../identity/membership.js";
-import type { Viewers } from "../../identity/viewers.js";
+import type { MemberSession, Viewers } from "../../identity/viewers.js";
 import type { WorkspaceStore } from "../../store.js";
 import type { WorldRuntime } from "../../world/world-runtime.js";
 import type { ConversationRecord, MessageRecord } from "../contract/conversations.js";
@@ -40,6 +40,20 @@ export class Office {
     const member = await this.options.viewers.apiMember(actor.userId);
     if (!member) throw new ApiError("forbidden", "You are not a member of this office.");
     return member.id;
+  }
+
+  async administratorId(context: ApiContext): Promise<string> {
+    const memberId = await this.memberId(context);
+    if (!this.store.canManageGlobalSettings(memberId)) {
+      throw new ApiError("forbidden", "Only the owner and administrators can manage server settings.");
+    }
+    return memberId;
+  }
+
+  async session(context: ApiContext): Promise<MemberSession> {
+    const session = await this.options.viewers.session(context.reqHeaders ?? new Headers());
+    if (!session) throw new ApiError("unauthorized", "Sign in to continue.");
+    return session;
   }
 
   webUrl(type: EntityType, id: string): string {

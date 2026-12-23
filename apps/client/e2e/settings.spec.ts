@@ -52,6 +52,14 @@ test("settings, the avatar and chat images change through API operations", async
   await page.getByRole("button", { name: "Save approval rates" }).click();
   expect((await rates).status()).toBe(200);
 
+  await page.getByRole("tab", { name: "GitHub" }).click();
+  await page.getByLabel("Client ID").fill("Iv1.northstar");
+  await page.getByLabel("Client secret").fill("github-secret");
+  await page.getByLabel("App slug").fill("northstar");
+  const github = apiResponse(page, "PUT", /^\/api\/v1\/github-settings$/);
+  await page.getByRole("button", { name: "Save GitHub" }).click();
+  expect((await github).status()).toBe(200);
+
   const connection = apiResponse(page, "GET", /^\/api\/v1\/sign-in-connections\/current$/);
   await page.getByRole("tab", { name: "Sign-in" }).click();
   expect((await connection).status()).toBe(404);

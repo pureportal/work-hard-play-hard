@@ -10,7 +10,6 @@ export * from "./meetings.js";
 import type { SpotifyEvent } from "./spotify.js";
 export * from "./spotify.js";
 export * from "./github.js";
-import type { WorkObjectEdit } from "./work-objects.js";
 import type { CharacterAppearance } from "./character.js";
 import type { GameBot } from "./game-bot.js";
 import type { FloorLayout, RoomSettings } from "./building.js";
@@ -391,7 +390,6 @@ export type ServerEvent =
   | SpotifyEvent
   | WorldSnapshot
   | { type: "command.ack"; requestId: string }
-  | { type: "work.saved"; requestId: string }
   | { type: "session.ready"; userId: string; floorId: string }
   | { type: "session.synced" }
   | { type: "workspace.snapshot"; data: BootstrapData }
@@ -486,7 +484,6 @@ export type ClientCommand =
   | { type: "public_economy.cancel"; requestId: string; proposalId: string }
   | { type: "game.settings_update"; requestId: string; settings: GameSettings }
   | { type: "asset.interact"; requestId: string; objectId: string; interactionId: string }
-  | { type: "work.update"; requestId: string; objectId: string; baseRevision: number; edit: WorkObjectEdit }
   | { type: "work.approach"; requestId: string; objectId: string }
   | { type: "seat.leave"; requestId: string }
   | { type: "room.update_settings"; requestId: string; baseRevision: number; roomId: string; settings: RoomSettings }

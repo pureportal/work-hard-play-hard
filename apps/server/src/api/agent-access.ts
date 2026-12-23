@@ -7,13 +7,17 @@ import { createPgWebhookStore } from "@pureportal/webhooks/pg";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import type { Billing } from "../billing/billing.js";
+import { planRouter } from "../billing/plan-router.js";
 import type { BrandingLogoStore } from "../branding/branding-logo-store.js";
 import type { ChatImageStore } from "../chat/chat-images.js";
+import { githubRouter, type GitHubRouterOptions } from "../github/github-router.js";
 import { sendFetchResponse, toFetchRequest } from "../identity/fetch-bridge.js";
 import { signInConnectionRouter } from "../identity/sign-in-connection-router.js";
 import type { WorkspaceIdentity } from "../identity/workspace-identity.js";
 import type { ApplicationDatabase } from "../persistence/application-database.js";
+import { spotifyRouter, type SpotifyRouterOptions } from "../spotify/spotify-router.js";
 import type { WorkspaceStore } from "../store.js";
+import { boardsRouter } from "../work/boards-router.js";
 import type { WorldRuntime } from "../world/world-runtime.js";
 import { connectedAppAlertsRouter, recordConnectedAppAlert } from "./connected-app-alerts.js";
 import { northstarDocument } from "./contract/index.js";
@@ -44,6 +48,7 @@ const RESOURCES = [
 export interface AgentAccessOptions {
   pool: Pool;
   publicOrigin: string;
+  clientUrl: string;
   secret: string;
   version: string;
   store: WorkspaceStore;
@@ -51,6 +56,8 @@ export interface AgentAccessOptions {
   database: ApplicationDatabase;
   workspaceIdentity: WorkspaceIdentity;
   billing: Billing;
+  spotify: Omit<SpotifyRouterOptions, "billing">;
+  github: GitHubRouterOptions;
   brandingLogo: BrandingLogoStore;
   chatImages: ChatImageStore;
   persist: () => Promise<void>;
@@ -58,7 +65,7 @@ export interface AgentAccessOptions {
 }
 
 export async function registerAgentAccess(app: FastifyInstance, options: AgentAccessOptions): Promise<void> {
-  const { pool, publicOrigin, store, runtime, persist } = options;
+  const { billing, database, pool, publicOrigin, store, runtime, persist } = options;
   const { identity, membership, viewers } = options.workspaceIdentity;
   const authorizationServer = identity.oauth;
   const office = new Office({ origin: publicOrigin, store, runtime, membership, viewers });
@@ -76,9 +83,13 @@ export async function registerAgentAccess(app: FastifyInstance, options: AgentAc
   const api = createApiHandler({
     router: {
       ...officeRouters(office, { events, chatImages: options.chatImages, persist }),
-      guide: guideRouter(office, options.database),
-      administration: administrationRouter(office, { billing: options.billing, brandingLogo: options.brandingLogo, persist }),
+      guide: guideRouter(office, database),
+      administration: administrationRouter(office, { billing, brandingLogo: options.brandingLogo, persist }),
       signIn: signInConnectionRouter(office, { identity, pool, publicOrigin, log: app.log }),
+      plan: planRouter(office, { billing, clientUrl: options.clientUrl }),
+      spotify: spotifyRouter(office, { ...options.spotify, billing }),
+      github: githubRouter(office, options.github),
+      boards: boardsRouter(office, { database, persist }),
       connectedAppAlerts: connectedAppAlertsRouter(pool),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
       ...createWebhookRouter({ store: webhookStore, events: northstarEvents }),

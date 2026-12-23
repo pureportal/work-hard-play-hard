@@ -1,8 +1,8 @@
 import createClient from "openapi-fetch";
-import { nativeAccessToken } from "../identity/native-auth";
-import { isNativeClient } from "../native-client";
-import { resolveServerUrl } from "../server-url";
+import { requestServer } from "../server-request";
 import type { components, paths } from "./schema";
+
+const REQUEST_TIMEOUT_MS = 45_000;
 
 export type Problem = components["schemas"]["Problem"];
 
@@ -14,20 +14,15 @@ export class OfficeApiError extends Error {
 }
 
 async function send(request: Request): Promise<Response> {
-  const native = isNativeClient();
   const url = new URL(request.url);
-  const headers = new Headers(request.headers);
-  const token = native ? await nativeAccessToken() : null;
-  if (token) headers.set("authorization", `Bearer ${token}`);
   const body = request.method === "GET" || request.method === "HEAD" ? null : await request.arrayBuffer();
-  return fetch(resolveServerUrl(`${url.pathname}${url.search}`), {
+  return requestServer(`${url.pathname}${url.search}`, {
     method: request.method,
-    headers,
+    headers: request.headers,
     body,
-    credentials: native ? "omit" : "include",
     keepalive: request.keepalive,
     signal: request.signal,
-  });
+  }, REQUEST_TIMEOUT_MS);
 }
 
 export function imageForm({ image }: { image: Blob }): FormData {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SpotifyActivity } from "@workhard/shared";
+import { IntegrationError } from "../integrations/integration-error.js";
 import type { SpotifyConfig } from "./spotify-config.js";
 
 export const SPOTIFY_SCOPES = ["user-read-playback-state", "user-modify-playback-state"];
@@ -26,9 +27,9 @@ const trackSchema = z.object({
   album: z.object({ name: z.string().max(1000), images: z.array(z.object({ url: z.string().url() })) }),
 });
 
-export class SpotifyError extends Error {
-  constructor(readonly code: string, message: string, readonly status = 502) {
-    super(message);
+export class SpotifyError extends IntegrationError {
+  constructor(code: string, message: string, status = 502) {
+    super(code, message, status);
   }
 }
 

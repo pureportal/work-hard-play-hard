@@ -15,8 +15,10 @@ Generated from `openapi/northstar.tools.json`.
 | `get_meeting` | Get a meeting | Read | Returns one meeting with its room, status and participants. |
 | `get_member` | Get a person | Read | Returns one person's status, whether they are online and where they are. |
 | `get_message` | Get a message | Read | Returns one message with its author and conversation. |
+| `get_plan` | Get the plan | Read | Returns the office's plan with the features and limits it includes. |
 | `get_registration_settings` | Get registration settings | Read | Returns the role new members get when they join the office. |
 | `get_room` | Get a room | Read | Returns one room with its floor, capacity, occupants and meeting. |
+| `get_spotify_connection` | Get your Spotify connection | Read | Returns whether your Spotify account is connected, whether you share the song you are playing, and your Jam invite. |
 | `list_conversations` | List conversations | Read | Lists the chat conversations you can read: the team chat, room chats, meeting chats and your direct conversations, most recent first. |
 | `list_event_types` | List event types | Read | Lists the events this app can send to a webhook subscription, with what each one means. |
 | `list_meetings` | List meetings | Read | Lists the office's video meetings with their room, status and who is in them. |
@@ -33,6 +35,7 @@ Generated from `openapi/northstar.tools.json`.
 | `update_approval_rates` | Change approval rates | Write | Sets the percent of votes each kind of public proposal needs to pass; 0 applies proposals at once. |
 | `update_branding_settings` | Change branding | Write | Sets the office's name, colors and sign-in layout; the logo stays. |
 | `update_registration_settings` | Change registration settings | Write | Sets the role new members get when they join the office. |
+| `update_spotify_connection` | Change what you share from Spotify | Write | Turns sharing the song you are playing on or off, and adds a Jam invite to it or removes it with null. |
 
 ## Events
 

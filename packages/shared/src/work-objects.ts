@@ -22,8 +22,7 @@ export type WorkObjectState =
 export type WorkObjectEdit =
   | { type: "whiteboard.save"; document: WhiteboardDocument }
   | { type: "checklist.add"; text: string }
-  | { type: "checklist.rename"; itemId: string; text: string }
-  | { type: "checklist.complete"; itemId: string; completed: boolean }
+  | { type: "checklist.update"; itemId: string; text?: string | undefined; completed?: boolean | undefined }
   | { type: "checklist.remove"; itemId: string };
 
 export function getWorkObjectState(object: WorldObject): WorkObjectState | undefined {

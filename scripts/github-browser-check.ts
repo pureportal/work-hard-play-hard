@@ -81,7 +81,7 @@ try {
       return;
     }
     assert.equal(url.origin, origin);
-    if (url.pathname.startsWith("/v1/")) {
+    if (/^\/(?:api\/)?v1\//.test(url.pathname)) {
       const response = await context.app.inject({ method: request.method() as "GET" | "POST" | "PUT" | "DELETE", url: url.pathname + url.search,
         headers: await request.allHeaders(), ...(request.postData() ? { payload: request.postData()! } : {}) });
       const headers = Object.fromEntries(Object.entries(response.headers).map(([key, value]) => [key, Array.isArray(value) ? value.join("\n") : String(value)]));

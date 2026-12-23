@@ -26,8 +26,8 @@ export interface GitHubPullRequest {
   url: string;
   author: string | null;
   draft: boolean;
-  state: "OPEN" | "CLOSED" | "MERGED";
-  reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
+  state: "open" | "closed" | "merged";
+  reviewDecision: "approved" | "changes_requested" | "review_required" | null;
   updatedAt: string;
   mergedAt: string | null;
 }

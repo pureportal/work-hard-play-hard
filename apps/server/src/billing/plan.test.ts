@@ -51,7 +51,10 @@ function fakeHub(options: { intentStatus: "open" | "completed" }) {
         return Response.json({
           slug: "northstar", name: "Northstar", holder: "installation", channels: ["web"], freeLimits: { members: 10 }, plans: [],
           web: { available: true, reason: null, vatExempt: true },
-          offers: [{ id: "northstar.pro.monthly.v1", plan: "pro", kind: "subscription", interval: "month", channel: "web", price: { amountMinor: 1900, currency: "EUR" }, seatPrice: null, product: null }],
+          offers: [
+            { id: "northstar.pro.monthly.v1", plan: "pro", kind: "subscription", interval: "month", channel: "web", price: { amountMinor: 1900, currency: "EUR" }, seatPrice: null, product: null },
+            { id: "northstar.pro.lifetime.v1", plan: "pro", kind: "one_time", interval: null, channel: "web", price: { amountMinor: 29000, currency: "EUR" }, seatPrice: null, product: null },
+          ],
         });
       case "POST /api/v1/checkout-intents":
         return Response.json({ id: "ci_1", url: "https://account.pureportal.io/checkout/ci_1", status: "open", refusal: null, offerId: "northstar.pro.monthly.v1", expiresAt: new Date(Date.now() + 3_600_000).toISOString() }, { status: 201 });
@@ -71,7 +74,7 @@ describe("Northstar plan", () => {
     const context = await start({ billing: await createTestBilling({ plan: "free" }) });
     const cookie = await signIn(context);
 
-    const plan = await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } });
+    const plan = await context.app.inject({ url: "/api/v1/plans/current", headers: authHeaders(cookie) });
     expect(plan.json()).toEqual({ plan: "free", entitlements: [], limits: { members: 10 }, validUntil: null });
     expect(context.store.getMembers().length).toBeGreaterThan(10);
     expect((await context.app.inject({ method: "GET", url: "/v1/bootstrap", headers: { cookie } })).statusCode).toBe(200);
@@ -84,9 +87,9 @@ describe("Northstar plan", () => {
       expect(response.statusCode, url).toBe(403);
       expect(response.json()).toMatchObject({ code: "forbidden", reason: "upgrade_required" });
     }
-    const spotify = await context.app.inject({ method: "PUT", url: "/v1/admin/spotify", headers: { cookie }, payload: { clientId: "", redirectUri: "" } });
+    const spotify = await context.app.inject({ method: "PUT", url: "/api/v1/spotify-settings", headers: authHeaders(cookie), payload: { clientId: "", redirectUri: "" } });
     expect(spotify.statusCode).toBe(403);
-    expect(spotify.json().code).toBe("UPGRADE_REQUIRED");
+    expect(spotify.json()).toMatchObject({ code: "forbidden", reason: "upgrade_required" });
   });
 
   it("keeps registration closed on Free while other sign-in settings stay editable", async () => {
@@ -106,7 +109,7 @@ describe("Northstar plan", () => {
     const context = await start({ billing: await createTestBilling({ plan: "pro" }) });
     const cookie = await signInWithPasskey(context.app, await signIn(context));
 
-    expect((await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json()).toMatchObject({ plan: "pro", limits: { members: null } });
+    expect((await context.app.inject({ url: "/api/v1/plans/current", headers: authHeaders(cookie) })).json()).toMatchObject({ plan: "pro", limits: { members: null } });
     expect((await invite(context, cookie, "new@example.com")).statusCode).toBe(201);
     expect((await context.app.inject({ method: "PUT", url: "/api/v1/branding-settings", headers: authHeaders(cookie), payload: identity })).statusCode).toBe(200);
     expect((await context.app.inject({ method: "PUT", url: "/api/v1/registration-settings", headers: authHeaders(cookie), payload: registration })).statusCode).toBe(200);
@@ -124,7 +127,7 @@ describe("Northstar plan", () => {
     const expired = await start({ database, billing: await createTestBilling({ plan: "pro", expiresAt: Date.now() - 3_600_000 }) });
     const cookie = await signIn(expired);
 
-    expect((await expired.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json().plan).toBe("free");
+    expect((await expired.app.inject({ url: "/api/v1/plans/current", headers: authHeaders(cookie) })).json().plan).toBe("free");
     expect((await expired.app.inject({ method: "GET", url: "/v1/session" })).json().corporateIdentity).toMatchObject(identity);
     expect(await invitedEmails(expired)).toContain("new@example.com");
     expect((await expired.app.inject({ method: "PUT", url: "/api/v1/branding-settings", headers: authHeaders(cookie), payload: identity })).json()).toMatchObject({ reason: "upgrade_required" });
@@ -136,17 +139,24 @@ describe("Northstar plan", () => {
     const context = await start({ billing: await createTestBilling({ plan: "free", storage, fetch: hub.fetch }) });
     const cookie = await signIn(context);
 
-    const offers = await context.app.inject({ method: "GET", url: "/v1/plan/offers?channel=web", headers: { cookie } });
-    expect(offers.json().offers).toEqual([{ offerId: "northstar.pro.monthly.v1", plan: "pro", kind: "subscription", interval: "month", price: { amountMinor: 1900, currency: "EUR" } }]);
+    const offers = await context.app.inject({ url: "/api/v1/plan-offers?channel=web", headers: authHeaders(cookie) });
+    expect(offers.json()).toEqual({
+      items: [
+        { offerId: "northstar.pro.monthly.v1", plan: "pro", kind: "subscription", interval: "month", price: { amountMinor: 1900, currency: "EUR" } },
+        { offerId: "northstar.pro.lifetime.v1", plan: "pro", kind: "one_time", interval: null, price: { amountMinor: 29000, currency: "EUR" } },
+      ],
+      nextCursor: null,
+    });
     expect(hub.calls).not.toContain("POST /api/v1/holders/register");
 
-    const checkout = await context.app.inject({ method: "POST", url: "/v1/plan/checkout", headers: { cookie }, payload: { offerId: "northstar.pro.monthly.v1", channel: "web" } });
-    expect(checkout.json()).toEqual({ intentId: "ci_1", url: "https://account.pureportal.io/checkout/ci_1" });
-    const status = await context.app.inject({ method: "GET", url: "/v1/plan/checkout/ci_1", headers: { cookie } });
+    const checkout = await context.app.inject({ method: "POST", url: "/api/v1/plan-checkouts", headers: authHeaders(cookie), payload: { offerId: "northstar.pro.monthly.v1", channel: "web" } });
+    expect(checkout.headers.location).toBe("/api/v1/plan-checkouts/ci_1");
+    expect(checkout.json()).toEqual({ id: "ci_1", url: "https://account.pureportal.io/checkout/ci_1" });
+    const status = await context.app.inject({ url: "/api/v1/plan-checkouts/ci_1", headers: authHeaders(cookie) });
     expect(status.json()).toEqual({ status: "completed" });
 
     expect(storage.value).toMatchObject({ holderId: "hld_new", credential: "credential-2" });
-    expect((await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).json().plan).toBe("pro");
+    expect((await context.app.inject({ url: "/api/v1/plans/current", headers: authHeaders(cookie) })).json().plan).toBe("pro");
     const admin = await signInWithPasskey(context.app, cookie);
     expect((await invite(context, admin, "new@example.com")).statusCode).toBe(201);
   });
@@ -156,10 +166,10 @@ describe("Northstar plan", () => {
     const cookie = await signIn(context);
     const member = await signIn(context, context.store.getMembers().find((candidate) => candidate.role === "member")!.email.split("@")[0]);
 
-    expect((await context.app.inject({ method: "GET", url: "/v1/plan", headers: { cookie } })).statusCode).toBe(200);
-    const offers = await context.app.inject({ method: "GET", url: "/v1/plan/offers?channel=web", headers: { cookie } });
+    expect((await context.app.inject({ url: "/api/v1/plans/current", headers: authHeaders(cookie) })).statusCode).toBe(200);
+    const offers = await context.app.inject({ url: "/api/v1/plan-offers?channel=web", headers: authHeaders(cookie) });
     expect(offers.statusCode).toBe(503);
-    expect(offers.json().message).toBe("Payments are unavailable right now. Try again later.");
-    expect((await context.app.inject({ method: "POST", url: "/v1/plan/restore", headers: { cookie: member } })).statusCode).toBe(403);
+    expect(offers.json()).toMatchObject({ detail: "Payments are unavailable right now. Try again later.", reason: "payments_unavailable" });
+    expect((await context.app.inject({ method: "POST", url: "/api/v1/plans/restore", headers: authHeaders(member) })).statusCode).toBe(403);
   });
 });

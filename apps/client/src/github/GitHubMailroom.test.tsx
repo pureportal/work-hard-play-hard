@@ -2,15 +2,16 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GitHubMailroom as Mailroom, GitHubStatus, WorldObject } from "@workhard/shared";
-import { ApiError, disconnectGitHub, fetchGitHubMailroom, fetchGitHubRepositories, fetchGitHubStatus } from "../api";
+import { OfficeApiError } from "../office-api/client";
+import { disconnectGitHub, fetchGitHubMailroom, fetchGitHubRepositories, fetchGitHubStatus } from "../office-api/github";
 import { GitHubMailroom } from "./GitHubMailroom";
 import { getMailroomArrival } from "./mailroom-events";
 
-vi.mock("../api", async (load) => ({ ...await load<typeof import("../api")>(), fetchGitHubStatus: vi.fn(), fetchGitHubRepositories: vi.fn(), fetchGitHubMailroom: vi.fn(), disconnectGitHub: vi.fn() }));
+vi.mock("../office-api/github", () => ({ connectGitHub: vi.fn(), fetchGitHubStatus: vi.fn(), fetchGitHubRepositories: vi.fn(), fetchGitHubMailroom: vi.fn(), disconnectGitHub: vi.fn() }));
 
 const status: GitHubStatus = { configured: true, connected: true, needsReconnect: false, login: "maya", installationUrl: "https://github.com/apps/tray/installations/new" };
 const object: WorldObject = { id: "tray", assetId: "decor-pr-tray", floorId: "floor-studio", x: 192, y: 192, rotation: 0, variantId: "ivory" };
-const mailroom: Mailroom = { repository: { fullName: "team/private", private: true }, total: 1, nextCursor: null, pullRequests: [{ number: 12, title: "Private launch", url: "https://github.com/team/private/pull/12", author: "maya", draft: true, state: "OPEN", reviewDecision: "REVIEW_REQUIRED", updatedAt: "2026-09-15T10:00:00Z", mergedAt: null }] };
+const mailroom: Mailroom = { repository: { fullName: "team/private", private: true }, total: 1, nextCursor: null, pullRequests: [{ number: 12, title: "Private launch", url: "https://github.com/team/private/pull/12", author: "maya", draft: true, state: "open", reviewDecision: "review_required", updatedAt: "2026-09-15T10:00:00Z", mergedAt: null }] };
 
 function Tray({ unavailable }: { unavailable?: string }) {
   const [repository, setRepository] = useState("team/private");
@@ -19,7 +20,7 @@ function Tray({ unavailable }: { unavailable?: string }) {
 
 beforeEach(() => {
   vi.mocked(fetchGitHubStatus).mockResolvedValue(status);
-  vi.mocked(fetchGitHubRepositories).mockResolvedValue({ repositories: [mailroom.repository], nextPage: null });
+  vi.mocked(fetchGitHubRepositories).mockResolvedValue({ items: [mailroom.repository], nextCursor: null });
   vi.mocked(fetchGitHubMailroom).mockResolvedValue(mailroom);
   vi.mocked(disconnectGitHub).mockResolvedValue({ ...status, connected: false, login: null });
 });
@@ -42,7 +43,7 @@ describe("PR tray", () => {
   it("removes stale PR information on a failed refresh or when leaving the tray", async () => {
     const view = render(<Tray />);
     await view.findByText("Private launch");
-    vi.mocked(fetchGitHubMailroom).mockRejectedValueOnce(new ApiError("Repository unavailable. Choose another.", 403, "GITHUB_ACCESS_DENIED"));
+    vi.mocked(fetchGitHubMailroom).mockRejectedValueOnce(new OfficeApiError("Repository unavailable. Choose another.", 403, "github_access_denied"));
     fireEvent.click(view.getByRole("button", { name: "Refresh pull requests" }));
     await view.findByRole("alert");
     expect(view.queryByText("Private launch")).toBeNull();
@@ -74,7 +75,7 @@ describe("PR tray", () => {
 
   it("offers reconnect when repository discovery finds an expired connection", async () => {
     vi.mocked(fetchGitHubStatus).mockResolvedValueOnce(status).mockResolvedValue({ ...status, connected: false, needsReconnect: true });
-    vi.mocked(fetchGitHubRepositories).mockRejectedValueOnce(new ApiError("Connect GitHub again.", 401, "GITHUB_RECONNECT"));
+    vi.mocked(fetchGitHubRepositories).mockRejectedValueOnce(new OfficeApiError("Connect GitHub again.", 401, "github_reconnect"));
     const view = render(<GitHubMailroom object={object} repository="" onRepositoryChange={vi.fn()} unavailable={undefined} onClose={vi.fn()} />);
     await view.findByRole("button", { name: "Reconnect GitHub" });
     expect(fetchGitHubMailroom).not.toHaveBeenCalled();
@@ -121,7 +122,7 @@ describe("PR tray", () => {
   it("pauses polling and merge feedback while the tab is hidden", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
-    const previous = { ...mailroom, pullRequests: [{ ...mailroom.pullRequests[0]!, state: "MERGED" as const, mergedAt: "2026-09-15T09:00:00Z" }] };
+    const previous = { ...mailroom, pullRequests: [{ ...mailroom.pullRequests[0]!, state: "merged" as const, mergedAt: "2026-09-15T09:00:00Z" }] };
     vi.mocked(fetchGitHubMailroom).mockResolvedValue(previous);
     const view = render(<Tray />);
     await view.findByText("Private launch");
@@ -140,7 +141,7 @@ describe("PR tray", () => {
   });
 
   it("does not leave a failed repository page stuck loading and allows returning", async () => {
-    vi.mocked(fetchGitHubRepositories).mockResolvedValueOnce({ repositories: [mailroom.repository], nextPage: 2 })
+    vi.mocked(fetchGitHubRepositories).mockResolvedValueOnce({ items: [mailroom.repository], nextCursor: "2" })
       .mockRejectedValueOnce(new Error("Repositories could not load. Try again."));
     const view = render(<Tray />);
     await view.findByText("Private launch");
@@ -148,7 +149,7 @@ describe("PR tray", () => {
     await view.findByRole("alert");
     expect((view.getByRole("button", { name: "Previous repositories" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(view.getByRole("button", { name: "Previous repositories" }));
-    await waitFor(() => expect(fetchGitHubRepositories).toHaveBeenLastCalledWith(1, expect.any(AbortSignal)));
+    await waitFor(() => expect(fetchGitHubRepositories).toHaveBeenLastCalledWith(null, expect.any(AbortSignal)));
     await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
   });
 
@@ -163,7 +164,7 @@ describe("PR tray", () => {
     expect(view.queryByText("Private launch")).toBeNull();
     view.unmount();
     vi.mocked(fetchGitHubStatus).mockResolvedValueOnce(status).mockResolvedValue({ ...status, connected: false, needsReconnect: true });
-    vi.mocked(fetchGitHubMailroom).mockRejectedValueOnce(new ApiError("Connect GitHub again.", 401, "GITHUB_RECONNECT"));
+    vi.mocked(fetchGitHubMailroom).mockRejectedValueOnce(new OfficeApiError("Connect GitHub again.", 401, "github_reconnect"));
     const revoked = render(<Tray />);
     await revoked.findByRole("button", { name: "Reconnect GitHub" });
     expect(revoked.queryByText("Private launch")).toBeNull();
@@ -178,7 +179,7 @@ describe("PR tray", () => {
   });
 
   it("announces only newly observed merges and combines a batch into one effect", () => {
-    const old: Mailroom = { ...mailroom, pullRequests: [{ ...mailroom.pullRequests[0]!, state: "MERGED", mergedAt: "2026-09-15T09:00:00Z" }] };
+    const old: Mailroom = { ...mailroom, pullRequests: [{ ...mailroom.pullRequests[0]!, state: "merged", mergedAt: "2026-09-15T09:00:00Z" }] };
     const fresh: Mailroom = { ...old, pullRequests: [{ ...old.pullRequests[0]!, number: 15, mergedAt: "2026-09-15T10:00:00Z" }, ...old.pullRequests] };
     expect(getMailroomArrival(undefined, fresh, "merged")).toBeUndefined();
     expect(getMailroomArrival(old, fresh, "repository")).toBeUndefined();

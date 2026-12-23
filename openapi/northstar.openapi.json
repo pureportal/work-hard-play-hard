@@ -2,7 +2,7 @@
   "info": {
     "title": "Northstar",
     "version": "1",
-    "description": "Presence, rooms, chat, meetings and administration of a Northstar office."
+    "description": "Presence, rooms, chat, meetings, boards, connected accounts and administration of a Northstar office."
   },
   "servers": [
     {
@@ -5331,6 +5331,2814 @@
           "mcp": "excluded",
           "reason": "Confirming who you are stays with the person",
           "scope": "mcp:read"
+        }
+      }
+    },
+    "/plans/current": {
+      "get": {
+        "operationId": "get_plan",
+        "summary": "Get the plan",
+        "description": "Returns the office's plan with the features and limits it includes.",
+        "tags": [
+          "Plan"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "enum": [
+                        "free",
+                        "plus",
+                        "pro",
+                        "business"
+                      ],
+                      "type": "string"
+                    },
+                    "entitlements": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Features the plan includes."
+                    },
+                    "limits": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "description": "Usage limits; null means unlimited."
+                    },
+                    "validUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "plan",
+                    "entitlements",
+                    "limits",
+                    "validUntil"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "synonyms": [
+            "subscription",
+            "billing",
+            "upgrade",
+            "member limit"
+          ],
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/plans/refresh": {
+      "post": {
+        "operationId": "refresh_plan",
+        "summary": "Refresh the plan",
+        "description": "Reloads the office's plan from billing after a purchase. Only the owner and administrators can refresh it.",
+        "tags": [
+          "Plan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "enum": [
+                        "free",
+                        "plus",
+                        "pro",
+                        "business"
+                      ],
+                      "type": "string"
+                    },
+                    "entitlements": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Features the plan includes."
+                    },
+                    "limits": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "description": "Usage limits; null means unlimited."
+                    },
+                    "validUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "plan",
+                    "entitlements",
+                    "limits",
+                    "validUntil"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "Buying and paying for a plan happens in the app",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/plans/restore": {
+      "post": {
+        "operationId": "restore_plan",
+        "summary": "Restore a purchase",
+        "description": "Starts moving an earlier purchase to this office and returns the page to open. Only the owner and administrators can restore one.",
+        "tags": [
+          "Plan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "Buying and paying for a plan happens in the app",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/plan-offers": {
+      "get": {
+        "operationId": "list_plan_offers",
+        "summary": "List plan offers",
+        "description": "Lists the paid plans the office can buy, with prices. Only the owner and administrators can list them.",
+        "tags": [
+          "Plan"
+        ],
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "web",
+                "msstore"
+              ],
+              "type": "string",
+              "description": "Where the app was installed from: web or msstore."
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "offerId": {
+                            "type": "string"
+                          },
+                          "plan": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "subscription",
+                              "one_time"
+                            ],
+                            "type": "string"
+                          },
+                          "interval": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "month",
+                                  "year"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "price": {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "currency": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 3,
+                                "pattern": "^[A-Z]{3}$"
+                              }
+                            },
+                            "required": [
+                              "amountMinor",
+                              "currency"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "offerId",
+                          "plan",
+                          "kind",
+                          "interval",
+                          "price"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "Buying and paying for a plan happens in the app",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/plan-checkouts": {
+      "post": {
+        "operationId": "start_plan_checkout",
+        "summary": "Start a plan checkout",
+        "description": "Starts paying for a plan offer and returns the checkout page to open. Only the owner and administrators can buy a plan.",
+        "tags": [
+          "Plan"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "offerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "channel": {
+                    "enum": [
+                      "web",
+                      "msstore"
+                    ],
+                    "type": "string",
+                    "description": "Where the app was installed from: web or msstore."
+                  }
+                },
+                "required": [
+                  "offerId",
+                  "channel"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "url"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "Buying and paying for a plan happens in the app",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/plan-checkouts/{checkoutId}": {
+      "get": {
+        "operationId": "get_plan_checkout",
+        "summary": "Get a plan checkout",
+        "description": "Returns whether a plan checkout is still open, completed or ended. Only the owner and administrators can read it.",
+        "tags": [
+          "Plan"
+        ],
+        "parameters": [
+          {
+            "name": "checkoutId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "open",
+                        "checkout",
+                        "completed",
+                        "expired",
+                        "refused",
+                        "refunded"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "Buying and paying for a plan happens in the app",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/google-play-purchase-ids": {
+      "post": {
+        "operationId": "create_google_play_purchase_ids",
+        "summary": "Create Google Play purchase IDs",
+        "description": "Returns the IDs the Android app passes to Google Play so a purchase belongs to this office. A null offer restores earlier purchases. Only the owner and administrators can buy a plan.",
+        "tags": [
+          "Plan"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "offerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "offerId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "obfuscatedAccountId": {
+                      "type": "string"
+                    },
+                    "obfuscatedProfileId": {
+                      "type": "string"
+                    },
+                    "binding": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "obfuscatedAccountId",
+                    "obfuscatedProfileId",
+                    "binding"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "Buying and paying for a plan happens in the app",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/spotify-connections/current": {
+      "get": {
+        "operationId": "get_spotify_connection",
+        "summary": "Get your Spotify connection",
+        "description": "Returns whether your Spotify account is connected, whether you share the song you are playing, and your Jam invite.",
+        "tags": [
+          "Spotify"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean",
+                      "description": "Whether the office has set up Spotify."
+                    },
+                    "connected": {
+                      "type": "boolean",
+                      "description": "Whether your Spotify account is connected."
+                    },
+                    "sharing": {
+                      "type": "boolean",
+                      "description": "Whether people in the office see the song you are playing."
+                    },
+                    "needsReconnect": {
+                      "type": "boolean"
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "jamUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The Jam invite shared with your song."
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "connected",
+                    "sharing",
+                    "needsReconnect",
+                    "error",
+                    "jamUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "catalog",
+          "synonyms": [
+            "music",
+            "listening activity",
+            "jam"
+          ],
+          "scope": "mcp:read"
+        }
+      },
+      "delete": {
+        "operationId": "disconnect_spotify",
+        "summary": "Disconnect Spotify",
+        "description": "Disconnects your Spotify account and stops sharing the song you are playing.",
+        "tags": [
+          "Spotify"
+        ],
+        "responses": {
+          "204": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "Only the person connects and disconnects their Spotify account",
+          "destructive": true,
+          "scope": "mcp:write"
+        }
+      },
+      "patch": {
+        "operationId": "update_spotify_connection",
+        "summary": "Change what you share from Spotify",
+        "description": "Turns sharing the song you are playing on or off, and adds a Jam invite to it or removes it with null. Adding an invite needs sharing on while a song is playing.",
+        "tags": [
+          "Spotify"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sharing": {
+                    "type": "boolean",
+                    "description": "While true, people in the office see the song you are playing."
+                  },
+                  "jamUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Jam invite link copied from Spotify, or null to remove it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean",
+                      "description": "Whether the office has set up Spotify."
+                    },
+                    "connected": {
+                      "type": "boolean",
+                      "description": "Whether your Spotify account is connected."
+                    },
+                    "sharing": {
+                      "type": "boolean",
+                      "description": "Whether people in the office see the song you are playing."
+                    },
+                    "needsReconnect": {
+                      "type": "boolean"
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "jamUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The Jam invite shared with your song."
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "connected",
+                    "sharing",
+                    "needsReconnect",
+                    "error",
+                    "jamUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "catalog",
+          "synonyms": [
+            "now playing",
+            "stop sharing music",
+            "listen together",
+            "jam link"
+          ],
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/spotify-connections/authorize": {
+      "post": {
+        "operationId": "authorize_spotify_connection",
+        "summary": "Connect Spotify",
+        "description": "Starts connecting your Spotify account and returns the Spotify page to open.",
+        "tags": [
+          "Spotify"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "native": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "True in the desktop and mobile apps, which open the page in a separate browser."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "Only the person connects and disconnects their Spotify account",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/spotify-connections/play": {
+      "post": {
+        "operationId": "play_spotify_song",
+        "summary": "Play someone's song",
+        "description": "Plays the song a person is sharing on your own Spotify device. Spotify must be open there, and playing needs Spotify Premium.",
+        "tags": [
+          "Spotify"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "memberId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Member ID. Find people with list_members or get_me."
+                  },
+                  "trackId": {
+                    "type": "string",
+                    "maxLength": 22,
+                    "pattern": "^[a-zA-Z0-9]{22}$",
+                    "description": "Spotify track ID of the song the person is sharing."
+                  }
+                },
+                "required": [
+                  "memberId",
+                  "trackId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "trackId": {
+                      "type": "string",
+                      "maxLength": 22,
+                      "pattern": "^[a-zA-Z0-9]{22}$"
+                    }
+                  },
+                  "required": [
+                    "trackId"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "catalog",
+          "scope": "mcp:execute",
+          "openWorld": true,
+          "synonyms": [
+            "play music",
+            "listen along",
+            "same song"
+          ]
+        }
+      }
+    },
+    "/spotify-settings": {
+      "get": {
+        "operationId": "get_spotify_settings",
+        "summary": "Get Spotify settings",
+        "description": "Returns the Spotify app the office uses. Only the owner and administrators can read it.",
+        "tags": [
+          "Spotify"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clientId": {
+                      "type": "string"
+                    },
+                    "redirectUri": {
+                      "type": "string"
+                    },
+                    "encryptionReady": {
+                      "type": "boolean",
+                      "description": "Whether the server has the key that protects Spotify tokens."
+                    }
+                  },
+                  "required": [
+                    "clientId",
+                    "redirectUri",
+                    "encryptionReady"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "The Spotify app decides how everyone in the office connects Spotify",
+          "scope": "mcp:read"
+        }
+      },
+      "put": {
+        "operationId": "update_spotify_settings",
+        "summary": "Change Spotify settings",
+        "description": "Sets the Spotify app the office uses, which disconnects everyone from the previous one. Only the owner and administrators can change it, on plans with Spotify.",
+        "tags": [
+          "Spotify"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clientId": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Client ID of the Spotify app; empty turns Spotify off."
+                  },
+                  "redirectUri": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "HTTPS address ending in /v1/spotify/callback; empty when Spotify is off."
+                  }
+                },
+                "required": [
+                  "clientId",
+                  "redirectUri"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clientId": {
+                      "type": "string"
+                    },
+                    "redirectUri": {
+                      "type": "string"
+                    },
+                    "encryptionReady": {
+                      "type": "boolean",
+                      "description": "Whether the server has the key that protects Spotify tokens."
+                    }
+                  },
+                  "required": [
+                    "clientId",
+                    "redirectUri",
+                    "encryptionReady"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "The Spotify app decides how everyone in the office connects Spotify",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/github-connections/current": {
+      "get": {
+        "operationId": "get_github_connection",
+        "summary": "Get your GitHub connection",
+        "description": "Returns whether your GitHub account is connected and its login.",
+        "tags": [
+          "GitHub"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean",
+                      "description": "Whether the office has set up GitHub."
+                    },
+                    "connected": {
+                      "type": "boolean",
+                      "description": "Whether your GitHub account is connected."
+                    },
+                    "needsReconnect": {
+                      "type": "boolean"
+                    },
+                    "login": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "installationUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "GitHub page that manages which repositories the office can read."
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "connected",
+                    "needsReconnect",
+                    "login",
+                    "installationUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "Only the person connects and disconnects their GitHub account",
+          "scope": "mcp:read"
+        }
+      },
+      "delete": {
+        "operationId": "disconnect_github",
+        "summary": "Disconnect GitHub",
+        "description": "Disconnects your GitHub account from the office.",
+        "tags": [
+          "GitHub"
+        ],
+        "responses": {
+          "204": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "Only the person connects and disconnects their GitHub account",
+          "destructive": true,
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/github-connections/authorize": {
+      "post": {
+        "operationId": "authorize_github_connection",
+        "summary": "Connect GitHub",
+        "description": "Starts connecting your GitHub account and returns the GitHub page to open.",
+        "tags": [
+          "GitHub"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "native": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "True in the desktop and mobile apps, which open the page in a separate browser."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "Only the person connects and disconnects their GitHub account",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/github-repositories": {
+      "get": {
+        "operationId": "list_github_repositories",
+        "summary": "List your GitHub repositories",
+        "description": "Lists the repositories your GitHub account can read, most recently updated first.",
+        "tags": [
+          "GitHub"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "private": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "fullName",
+                          "private"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "The PR tray opens when you stand at it in the office",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/github-trays/{objectId}": {
+      "get": {
+        "operationId": "get_github_tray",
+        "summary": "Open a PR tray",
+        "description": "Returns a repository's pull requests, read with your GitHub account. You must stand at the PR tray.",
+        "tags": [
+          "GitHub"
+        ],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "ID of the PR tray."
+            }
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 140,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\\/[a-zA-Z0-9_.-]{1,100}$"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "repository",
+                "mine",
+                "reviews",
+                "merged"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "repository": {
+                      "type": "object",
+                      "properties": {
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "private": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "fullName",
+                        "private"
+                      ]
+                    },
+                    "pullRequests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "number": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "draft": {
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "enum": [
+                              "open",
+                              "closed",
+                              "merged"
+                            ],
+                            "type": "string"
+                          },
+                          "reviewDecision": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "approved",
+                                  "changes_requested",
+                                  "review_required"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "mergedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "title",
+                          "url",
+                          "author",
+                          "draft",
+                          "state",
+                          "reviewDecision",
+                          "updatedAt",
+                          "mergedAt"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "repository",
+                    "pullRequests",
+                    "total",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "account",
+          "mcp": "excluded",
+          "reason": "The PR tray opens when you stand at it in the office",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/github-settings": {
+      "get": {
+        "operationId": "get_github_settings",
+        "summary": "Get GitHub settings",
+        "description": "Returns the GitHub App the office uses, without its client secret. Only the owner and administrators can read it.",
+        "tags": [
+          "GitHub"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clientId": {
+                      "type": "string"
+                    },
+                    "appSlug": {
+                      "type": "string"
+                    },
+                    "redirectUri": {
+                      "type": "string"
+                    },
+                    "hasClientSecret": {
+                      "type": "boolean"
+                    },
+                    "encryptionReady": {
+                      "type": "boolean",
+                      "description": "Whether the server has the key that protects GitHub tokens."
+                    },
+                    "needsApply": {
+                      "type": "boolean",
+                      "description": "Whether saved settings still have to be applied; save again to retry."
+                    }
+                  },
+                  "required": [
+                    "clientId",
+                    "appSlug",
+                    "redirectUri",
+                    "hasClientSecret",
+                    "encryptionReady",
+                    "needsApply"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "GitHub settings hold a client secret",
+          "scope": "mcp:read"
+        }
+      },
+      "put": {
+        "operationId": "update_github_settings",
+        "summary": "Change GitHub settings",
+        "description": "Sets the GitHub App the office uses, which disconnects everyone from the previous one. Only the owner and administrators can change it.",
+        "tags": [
+          "GitHub"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clientId": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Client ID of the GitHub App; empty turns GitHub off."
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "description": "Leave out to keep the saved secret of the same app."
+                  },
+                  "appSlug": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "The app's name in its github.com/apps address."
+                  },
+                  "redirectUri": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "description": "HTTPS address ending in /v1/github/callback."
+                  }
+                },
+                "required": [
+                  "clientId",
+                  "appSlug",
+                  "redirectUri"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clientId": {
+                      "type": "string"
+                    },
+                    "appSlug": {
+                      "type": "string"
+                    },
+                    "redirectUri": {
+                      "type": "string"
+                    },
+                    "hasClientSecret": {
+                      "type": "boolean"
+                    },
+                    "encryptionReady": {
+                      "type": "boolean",
+                      "description": "Whether the server has the key that protects GitHub tokens."
+                    },
+                    "needsApply": {
+                      "type": "boolean",
+                      "description": "Whether saved settings still have to be applied; save again to retry."
+                    }
+                  },
+                  "required": [
+                    "clientId",
+                    "appSlug",
+                    "redirectUri",
+                    "hasClientSecret",
+                    "encryptionReady",
+                    "needsApply"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "excluded",
+          "reason": "GitHub settings hold a client secret",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/whiteboards/{objectId}": {
+      "patch": {
+        "operationId": "update_whiteboard",
+        "summary": "Save a whiteboard",
+        "description": "Replaces a whiteboard's notes and cards. You must stand at the board. Fails with a conflict when it changed since baseRevision.",
+        "tags": [
+          "Boards"
+        ],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "ID of the board in the office."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "baseRevision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740990,
+                    "description": "The revision your changes are based on."
+                  },
+                  "document": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "maxLength": 8000
+                      },
+                      "cards": {
+                        "type": "array",
+                        "maxItems": 60,
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "title": {
+                                  "type": "string",
+                                  "maxLength": 120
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "maxLength": 1000
+                                },
+                                "color": {
+                                  "enum": [
+                                    "yellow",
+                                    "mint",
+                                    "blue",
+                                    "pink",
+                                    "lavender"
+                                  ],
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "enum": [
+                                    "todo",
+                                    "doing",
+                                    "done"
+                                  ],
+                                  "type": "string"
+                                },
+                                "dueDate": {
+                                  "anyOf": [
+                                    {
+                                      "const": ""
+                                    },
+                                    {
+                                      "type": "string",
+                                      "format": "date"
+                                    }
+                                  ]
+                                },
+                                "x": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1600
+                                },
+                                "y": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1000
+                                },
+                                "width": {
+                                  "type": "number",
+                                  "minimum": 180,
+                                  "maximum": 480
+                                },
+                                "height": {
+                                  "type": "number",
+                                  "minimum": 160,
+                                  "maximum": 480
+                                },
+                                "kind": {
+                                  "const": "note"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "title",
+                                "text",
+                                "color",
+                                "status",
+                                "dueDate",
+                                "x",
+                                "y",
+                                "width",
+                                "height",
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "title": {
+                                  "type": "string",
+                                  "maxLength": 120
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "maxLength": 1000
+                                },
+                                "color": {
+                                  "enum": [
+                                    "yellow",
+                                    "mint",
+                                    "blue",
+                                    "pink",
+                                    "lavender"
+                                  ],
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "enum": [
+                                    "todo",
+                                    "doing",
+                                    "done"
+                                  ],
+                                  "type": "string"
+                                },
+                                "dueDate": {
+                                  "anyOf": [
+                                    {
+                                      "const": ""
+                                    },
+                                    {
+                                      "type": "string",
+                                      "format": "date"
+                                    }
+                                  ]
+                                },
+                                "x": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1600
+                                },
+                                "y": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1000
+                                },
+                                "width": {
+                                  "type": "number",
+                                  "minimum": 180,
+                                  "maximum": 480
+                                },
+                                "height": {
+                                  "type": "number",
+                                  "minimum": 160,
+                                  "maximum": 480
+                                },
+                                "kind": {
+                                  "const": "image"
+                                },
+                                "src": {
+                                  "type": "string",
+                                  "maxLength": 2048
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "title",
+                                "text",
+                                "color",
+                                "status",
+                                "dueDate",
+                                "x",
+                                "y",
+                                "width",
+                                "height",
+                                "kind",
+                                "src"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "cards"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "baseRevision",
+                  "document"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740990
+                    }
+                  },
+                  "required": [
+                    "revision"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "boards",
+          "mcp": "excluded",
+          "reason": "Boards are used by standing at them in the office",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/whiteboards/{objectId}/images": {
+      "post": {
+        "operationId": "upload_whiteboard_image",
+        "summary": "Upload a whiteboard image",
+        "description": "Stores a PNG, JPEG, GIF or WebP image of up to 5 MB for a whiteboard and returns its address for an image card. You must stand at the board.",
+        "tags": [
+          "Boards"
+        ],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "ID of the board in the office."
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "contentMediaType": "image/png"
+                      },
+                      {
+                        "type": "string",
+                        "contentMediaType": "image/jpeg"
+                      },
+                      {
+                        "type": "string",
+                        "contentMediaType": "image/gif"
+                      },
+                      {
+                        "type": "string",
+                        "contentMediaType": "image/webp"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "contentMediaType": "image/png"
+                      },
+                      {
+                        "type": "string",
+                        "contentMediaType": "image/jpeg"
+                      },
+                      {
+                        "type": "string",
+                        "contentMediaType": "image/gif"
+                      },
+                      {
+                        "type": "string",
+                        "contentMediaType": "image/webp"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "boards",
+          "mcp": "excluded",
+          "reason": "Binary image upload",
+          "maxBodyBytes": 5308416,
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/checklists/{objectId}/items": {
+      "post": {
+        "operationId": "add_checklist_item",
+        "summary": "Add a checklist item",
+        "description": "Adds an item to a checklist board. You must stand at the board.",
+        "tags": [
+          "Boards"
+        ],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "ID of the board in the office."
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 240
+                    },
+                    "completed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text",
+                    "completed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "boards",
+          "mcp": "excluded",
+          "reason": "Boards are used by standing at them in the office",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/checklists/{objectId}/items/{itemId}": {
+      "patch": {
+        "operationId": "update_checklist_item",
+        "summary": "Change a checklist item",
+        "description": "Renames, completes or reopens an item on a checklist board. You must stand at the board.",
+        "tags": [
+          "Boards"
+        ],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "ID of the board in the office."
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "ID of the item on the checklist."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "completed": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 240
+                    },
+                    "completed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text",
+                    "completed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "boards",
+          "mcp": "excluded",
+          "reason": "Boards are used by standing at them in the office",
+          "scope": "mcp:write"
+        }
+      },
+      "delete": {
+        "operationId": "remove_checklist_item",
+        "summary": "Remove a checklist item",
+        "description": "Removes an item from a checklist board. You must stand at the board.",
+        "tags": [
+          "Boards"
+        ],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "ID of the board in the office."
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "ID of the item on the checklist."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "boards",
+          "mcp": "excluded",
+          "reason": "Boards are used by standing at them in the office",
+          "destructive": true,
+          "scope": "mcp:write"
         }
       }
     },

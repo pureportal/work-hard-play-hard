@@ -2,13 +2,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { PlanState } from "@pureportal/billing-react";
 import type { Member } from "@workhard/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchPlan, fetchPlanOffers, refreshPlan, startPlanCheckout } from "../../api";
 import { fetchRegistrationSettings } from "../../office-api/administration";
+import { fetchPlan, fetchPlanOffers, refreshPlan, startPlanCheckout } from "../../office-api/plan";
 import { createTestCorporateIdentity } from "../../test-fixtures";
 import { ServerAdminDialog } from "./ServerAdminDialog";
 
-vi.mock("../../api", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../../api")>(),
+vi.mock("../../office-api/plan", () => ({
   fetchPlan: vi.fn(), refreshPlan: vi.fn(), fetchPlanOffers: vi.fn(), startPlanCheckout: vi.fn(), fetchPlanCheckoutStatus: vi.fn(), startPlanRestore: vi.fn(),
 }));
 vi.mock("../../office-api/administration", async (importOriginal) => ({
@@ -82,7 +81,7 @@ describe("server settings plan gating", () => {
   it("opens the hub checkout from Upgrade", async () => {
     vi.mocked(fetchPlan).mockResolvedValue(free);
     vi.mocked(refreshPlan).mockResolvedValue(free);
-    vi.mocked(startPlanCheckout).mockResolvedValue({ intentId: "ci_1", url: "https://account.pureportal.io/checkout/ci_1" });
+    vi.mocked(startPlanCheckout).mockResolvedValue({ id: "ci_1", url: "https://account.pureportal.io/checkout/ci_1" });
     const open = vi.fn(() => ({ opener: window }));
     vi.stubGlobal("open", open);
     renderDialog();

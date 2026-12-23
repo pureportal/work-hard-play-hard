@@ -42,9 +42,9 @@ connections.
 
 | Scope         | Access                                                              |
 | ------------- | ------------------------------------------------------------------- |
-| `mcp:read`    | See people, rooms, conversations, messages and meetings             |
-| `mcp:write`   | Change your status and character, open direct conversations and change office settings you manage |
-| `mcp:execute` | Post messages as you and create webhook subscriptions               |
+| `mcp:read`    | See people, rooms, conversations, messages, meetings, the plan and your Spotify connection |
+| `mcp:write`   | Change your status, character and Spotify sharing, open direct conversations and change office settings you manage |
+| `mcp:execute` | Post messages as you, play a song on your Spotify and create webhook subscriptions |
 
 The desktop and Android apps sign in as the first-party client `northstar-app`
 with the scope `app` for `/api/v1`. Their tokens never work on `/mcp`, and MCP
@@ -53,12 +53,13 @@ tokens never work for the apps.
 ## Tools
 
 Every operation is its own tool. [MCP tools](mcp-tools.md) lists every tool a
-client with `mcp:read` and `mcp:write` sees; `create_webhook_subscription` needs
-`mcp:execute`.
+client with `mcp:read` and `mcp:write` sees; `create_webhook_subscription` and
+`play_spotify_song` need `mcp:execute`.
 
 Message bodies are written by people and reach agents marked as untrusted data.
-Moving through the office, joining calls, the games, uploading images and
-changing the sign-in provider stay in the app.
+Moving through the office, boards and pull request trays you stand at, calls,
+the games, building, the economy, uploading images, paying, connecting Spotify
+or GitHub and changing the sign-in provider stay in the app.
 
 ## Events
 

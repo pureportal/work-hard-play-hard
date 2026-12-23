@@ -1,6 +1,3 @@
-export class GitHubError extends Error {
-  constructor(readonly code: string, message: string, readonly status: number, readonly retryAfter?: number) {
-    super(message);
-    this.name = "GitHubError";
-  }
-}
+import { IntegrationError } from "../integrations/integration-error.js";
+
+export class GitHubError extends IntegrationError {}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Github, LoaderCircle, Unlink } from "lucide-react";
 import type { GitHubStatus } from "@workhard/shared";
-import { connectGitHub, disconnectGitHub, fetchGitHubStatus } from "../api";
+import { connectGitHub, disconnectGitHub, fetchGitHubStatus } from "../office-api/github";
 import { openAuthorization } from "../open-authorization";
 import "./github.css";
 

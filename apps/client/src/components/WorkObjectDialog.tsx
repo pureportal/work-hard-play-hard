@@ -74,7 +74,7 @@ function ChecklistDialog({ title, state, unavailable, onUpdate, onClose, modal =
   const submitDraft = () => {
     if (!draft || disabled || stale) return;
     if (draft.text.trim()) void save(draft.itemId
-      ? { type: "checklist.rename", itemId: draft.itemId, text: draft.text.trim() }
+      ? { type: "checklist.update", itemId: draft.itemId, text: draft.text.trim() }
       : { type: "checklist.add", text: draft.text.trim() }, draft.revision);
   };
 
@@ -93,7 +93,7 @@ function ChecklistDialog({ title, state, unavailable, onUpdate, onClose, modal =
             {state.items.map((item) => (
               <li key={item.id} className={item.completed ? "completed" : ""}>
                 <label><input type="checkbox" checked={item.completed} disabled={disabled || Boolean(draft)}
-                  onChange={(event) => void save({ type: "checklist.complete", itemId: item.id, completed: event.target.checked })} />
+                  onChange={(event) => void save({ type: "checklist.update", itemId: item.id, completed: event.target.checked })} />
                   <span>{item.text}</span></label>
                 <IconButton label={`Edit ${item.text}`} icon={Pencil} disabled={disabled || Boolean(draft)}
                   onClick={() => { setSaved(false); setDraft({ revision: state.revision, itemId: item.id, text: item.text }); }} />

@@ -77,6 +77,7 @@ async function startServerOnce({ port, database, clientUrl }: SeededServerOption
       PORT: String(port),
       CLIENT_URL: clientUrl,
       AUTH_SECRET: "northstar-test-secret-with-at-least-32-bytes",
+      GITHUB_TOKEN_KEY: Buffer.alloc(32, 7).toString("base64"),
       PASSWORD_BREACH_CHECK: "off",
       NORTHSTAR_LAN_DISCOVERY: "off",
       POSTGRES_DB_NAME: database,

@@ -11,27 +11,22 @@ import type { Viewer } from "./identity/viewers.js";
 import { createWorkspaceIdentity, type IdentitySettings, type WorkspaceIdentity } from "./identity/workspace-identity.js";
 import { BrandingLogoStore, brandingLogoUrl } from "./branding/branding-logo-store.js";
 import { ChatImageStore } from "./chat/chat-images.js";
-import { SUPPORTED_IMAGE_MIME_TYPES } from "./images/image-input.js";
 import type { ApplicationDatabase } from "./persistence/application-database.js";
 import { PostgreSqlDatabase } from "./persistence/postgresql-database.js";
 import { clientCommandSchema } from "./protocol.js";
 import { createInitialData } from "./initial-data.js";
 import { WorkspaceStore } from "./store.js";
 import { WorldRuntime } from "./world/world-runtime.js";
-import { registerWhiteboardImageRoutes } from "./work/whiteboard-images.js";
-import { saveWorkObject } from "./work/work-object-commands.js";
+import { registerWhiteboardImageRoute } from "./work/whiteboard-images.js";
+import { AccountAuthorization } from "./integrations/account-authorization.js";
 import { readSpotifyConfig, readSpotifyEncryptionKey, type SpotifyConfig } from "./spotify/spotify-config.js";
-import { registerSpotifyAdminRoutes } from "./spotify/spotify-admin-routes.js";
 import { SpotifyService } from "./spotify/spotify-service.js";
-import { registerSpotifyRoutes } from "./spotify/spotify-routes.js";
+import { SpotifySettings } from "./spotify/spotify-settings.js";
 import { readGitHubConfig, readGitHubEncryptionKey, resolveGitHubConfig, storeGitHubConfig, type GitHubConfig } from "./github/github-config.js";
-import { registerGitHubAdminRoutes } from "./github/github-admin-routes.js";
 import { GitHubService } from "./github/github-service.js";
-import { registerGitHubRoutes } from "./github/github-routes.js";
-import { GITHUB_TRAY_ASSET_ID, WHITEBOARD_IMAGE_MAX_BYTES, canUseWorkObject } from "@workhard/shared";
+import { GitHubSettings } from "./github/github-settings.js";
 import { Billing } from "./billing/billing.js";
 import { readBillingEnvironment } from "./billing/billing-environment.js";
-import { registerPlanRoutes } from "./billing/plan-routes.js";
 
 const IDENTITY_MAINTENANCE_MS = 60 * 60 * 1_000;
 const REALTIME_PROTOCOL = "northstar";
@@ -169,10 +164,6 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
   });
   const { identity, membership, viewers, revokeAppAccess } = workspaceIdentity;
   const authenticatedUser = async (request: FastifyRequest) => (await viewers.viewer(request))?.user;
-  const authenticatedSession = async (request: FastifyRequest) => {
-    const viewer = await viewers.viewer(request);
-    return viewer ? { userId: viewer.user.id, sessionId: viewer.credential.id } : undefined;
-  };
 
   await app.register(cors, {
     origin: [...clientOrigins],
@@ -223,34 +214,16 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     });
   });
 
-  for (const mimeType of SUPPORTED_IMAGE_MIME_TYPES) {
-    app.addContentTypeParser(mimeType, {
-      parseAs: "buffer",
-      bodyLimit: WHITEBOARD_IMAGE_MAX_BYTES,
-    }, (_request, body, done) => {
-      done(null, body);
-    });
-  }
+  registerWhiteboardImageRoute(app, { database, authenticate: async (request) => (await authenticatedUser(request))?.id });
 
-  registerWhiteboardImageRoutes(app, {
-    database,
-    store, runtime, authenticate: async (request) => (await authenticatedUser(request))?.id,
+  const authenticateSession = (request: FastifyRequest) => viewers.session(toFetchRequest(request, publicOrigin).headers);
+  const githubAuthorization = new AccountAuthorization(app, {
+    provider: "github", name: "GitHub", service: github, clientUrl, authenticate: authenticateSession,
+    secureCookie: () => store.getGitHubAppSettings()?.redirectUri.startsWith("https:") ?? false,
   });
-
-  await registerGitHubRoutes(app, {
-    service: github, clientUrl, secureCookie: () => store.getGitHubAppSettings()?.redirectUri.startsWith("https:") ?? false,
-    authenticate: authenticatedSession,
-    canOpenTray: (userId, objectId) => {
-      const object = store.getObject(objectId);
-      const layout = object && store.getVisibleLayout(object.floorId, userId);
-      const player = runtime.serializePlayers().find((candidate) => candidate.userId === userId);
-      return Boolean(object?.assetId === GITHUB_TRAY_ASSET_ID && layout && player?.connected && canUseWorkObject(object, layout, player));
-    },
-  });
-
-  await registerSpotifyRoutes(app, {
-    service: spotify, clientUrl,
-    authenticate: authenticatedSession,
+  const spotifyAuthorization = new AccountAuthorization(app, {
+    provider: "spotify", name: "Spotify", service: spotify, clientUrl, authenticate: authenticateSession,
+    secureCookie: () => store.getSpotifyAppSettings()?.redirectUri.startsWith("https:") ?? false,
   });
 
   app.get("/v1/health/live", async () => ({ status: "ok" }));
@@ -264,12 +237,13 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     }
     return reply.code(503).send({ status: "unavailable", database: false });
   });
-  app.get("/v1/version", async () => ({ version: serverPackage.version, protocol: 13 }));
+  app.get("/v1/version", async () => ({ version: serverPackage.version, protocol: 14 }));
 
   await registerIdentityRoutes(app, { identity, viewers, membership, store, publicOrigin, revokeAppAccess });
   await registerAgentAccess(app, {
     pool: options.identity.pool,
     publicOrigin,
+    clientUrl,
     secret: options.identity.secret,
     version: serverPackage.version,
     store,
@@ -277,6 +251,18 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     database,
     workspaceIdentity,
     billing,
+    spotify: {
+      service: spotify,
+      settings: new SpotifySettings({
+        store, service: spotify, encryptionKey: spotifyEncryptionKey, persist, reportError: (error) => app.log.error(error),
+      }),
+      authorization: spotifyAuthorization,
+    },
+    github: {
+      service: github,
+      settings: new GitHubSettings({ store, service: github, encryptionKey: githubEncryptionKey, persist }),
+      authorization: githubAuthorization,
+    },
     brandingLogo,
     chatImages,
     persist,
@@ -321,15 +307,8 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
     spotifyEnabled = billing.has("integrations.spotify");
     spotify.configure(currentSpotifyConfig()).catch((error: unknown) => app.log.error(error));
   });
-  registerPlanRoutes(app, { billing, clientUrl, authenticate: async (request) => (await authenticatedUser(request))?.id,
-    canManage: (userId) => store.canManageGlobalSettings(userId) });
   app.addHook("onReady", async () => billing.start((error) => app.log.warn({ err: error }, "Plan refresh failed")));
   app.addHook("onClose", async () => billing.stop());
-  registerSpotifyAdminRoutes(app, { store, spotify, encryptionKey: spotifyEncryptionKey, persist,
-    enabled: () => billing.has("integrations.spotify"),
-    authenticate: async (request) => (await authenticatedUser(request))?.id });
-  registerGitHubAdminRoutes(app, { store, github, encryptionKey: githubEncryptionKey, persist,
-    authenticate: async (request) => (await authenticatedUser(request))?.id });
 
   app.get("/v1/branding/logo.webp", async (request, reply) => {
     const { v: version } = request.query as { v?: string };
@@ -461,16 +440,6 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
           ...requestIdFromCandidate(candidate),
           code: "MESSAGE_INVALID",
           message: "Message is invalid.",
-        });
-        return;
-      }
-      if (parsed.data.type === "work.update") {
-        const command = parsed.data as Extract<ClientCommand, { type: "work.update" }>;
-        void saveWorkObject(command, {
-          peerId, store, runtime, database, persist, send: (event) => sendEvent(socket, event),
-        }).catch((error: unknown) => {
-          app.log.error(error);
-          sendEvent(socket, { type: "command.error", requestId: command.requestId, code: "WORK_SAVE_FAILED", message: "Your board could not be saved. Try saving again." });
         });
         return;
       }

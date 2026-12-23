@@ -8,23 +8,18 @@ import {
 } from "@workhard/shared";
 import { whiteboardDocumentSchema } from "./whiteboard-schema.js";
 
-const itemId = z.string().min(1).max(100);
-const itemText = z.string().trim().min(1).max(CHECKLIST_TEXT_LIMIT);
-const revision = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1);
-
-export const workObjectEditSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("whiteboard.save"), document: whiteboardDocumentSchema }).strict(),
-  z.object({ type: z.literal("checklist.add"), text: itemText }).strict(),
-  z.object({ type: z.literal("checklist.rename"), itemId, text: itemText }).strict(),
-  z.object({ type: z.literal("checklist.complete"), itemId, completed: z.boolean() }).strict(),
-  z.object({ type: z.literal("checklist.remove"), itemId }).strict(),
-]);
+export const checklistItemSchema = z.strictObject({
+  id: z.string().min(1).max(100),
+  text: z.string().trim().min(1).max(CHECKLIST_TEXT_LIMIT),
+  completed: z.boolean(),
+});
+export const revisionSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1);
 
 export const workObjectStateSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("whiteboard"), revision, document: whiteboardDocumentSchema }).strict(),
+  z.object({ kind: z.literal("whiteboard"), revision: revisionSchema, document: whiteboardDocumentSchema }).strict(),
   z.object({
-    kind: z.literal("checklist"), revision,
-    items: z.array(z.object({ id: itemId, text: itemText, completed: z.boolean() }).strict())
+    kind: z.literal("checklist"), revision: revisionSchema,
+    items: z.array(checklistItemSchema)
       .max(CHECKLIST_ITEM_LIMIT)
       .refine((items) => new Set(items.map((item) => item.id)).size === items.length),
   }).strict(),
@@ -44,9 +39,9 @@ export function applyWorkObjectEdit(state: WorkObjectState, edit: WorkObjectEdit
     if (edit.type === "checklist.remove") {
       items = items.filter((item) => item.id !== edit.itemId);
     } else {
-      items = items.map((item) => item.id !== edit.itemId ? item : edit.type === "checklist.rename"
-        ? { ...item, text: edit.text }
-        : { ...item, completed: edit.completed });
+      items = items.map((item) => item.id !== edit.itemId ? item : {
+        ...item, text: edit.text ?? item.text, completed: edit.completed ?? item.completed,
+      });
     }
   }
   return { ...state, revision: state.revision + 1, items };

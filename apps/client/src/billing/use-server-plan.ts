@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlanState } from "@pureportal/billing-react";
-import { fetchPlan } from "../api";
+import { fetchPlan } from "../office-api/plan";
 
 let planTabRequested = false;
 

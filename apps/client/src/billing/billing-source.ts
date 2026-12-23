@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { BillingSource, StorePurchaseStatus } from "@pureportal/billing-react";
-import { fetchPlanCheckoutStatus, fetchPlanOffers, fetchPlayPurchaseIds, refreshPlan, startPlanCheckout, startPlanRestore } from "../api";
+import { fetchPlanCheckoutStatus, fetchPlanOffers, fetchPlayPurchaseIds, refreshPlan, startPlanCheckout, startPlanRestore } from "../office-api/plan";
 import { isNativeClient } from "../native-client";
 import { billingChannel, hubCheckoutChannel, type PlanOffer, type PricedOffer } from "./billing-channel";
 
@@ -54,12 +54,12 @@ function createBillingSource(): BillingSource {
     async checkout(offerId) {
       if (!hubChannel) return storeChannelUnsupported();
       const intent = await startPlanCheckout(offerId, hubChannel);
-      return { kind: "browser", intentId: intent.intentId, url: intent.url };
+      return { kind: "browser", intentId: intent.id, url: intent.url };
     },
     intentStatus: fetchPlanCheckoutStatus,
     async restore() {
       if (!hubChannel) return storeChannelUnsupported();
-      return { kind: "browser", url: (await startPlanRestore()).url };
+      return { kind: "browser", url: await startPlanRestore() };
     },
     open,
   };

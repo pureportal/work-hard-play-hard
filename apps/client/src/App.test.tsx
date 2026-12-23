@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ConnectionError } from "./api";
+import { ConnectionError } from "./server-request";
 import { App } from "./App";
 import { createTestCorporateIdentity } from "./test-fixtures";
 import { getServerOrigin, setServerOrigin } from "./server-url";

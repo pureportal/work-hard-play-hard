@@ -20,7 +20,7 @@ async function setup(provider: "spotify" | "github") {
     spotifyConfig: spotifyTestConfig, spotifyFetch: fetcher, githubConfig: githubTestConfig, githubFetch: fetcher });
   contexts.push(context);
   const cookie = await context.signIn("maya");
-  const start = await context.app.inject({ method: "POST", url: `/v1/${provider}/connect`, headers: { cookie }, payload: { native: true } });
+  const start = await context.app.inject({ method: "POST", url: `/api/v1/${provider}-connections/authorize`, headers: authHeaders(cookie), payload: { native: true } });
   expect(start.statusCode).toBe(200);
   expect(start.cookies).toEqual([]);
   expect(start.body).not.toContain(cookie.split("=")[1]!.split(";")[0]!);
@@ -49,7 +49,7 @@ describe.each(["spotify", "github"] as const)("%s desktop authorization", (provi
     const result = await app.inject({ url: callback, headers: { cookie: browserCookie } });
     expect(result.body).toContain("connected. Return to the app.");
     expect(result.headers.location).toBeUndefined();
-    expect((await app.inject({ url: `/v1/${provider}`, headers: { cookie } })).json().connected).toBe(true);
+    expect((await app.inject({ url: `/api/v1/${provider}-connections/current`, headers: authHeaders(cookie) })).json().connected).toBe(true);
     const calls = fetcher.mock.calls.length;
     expect((await app.inject({ url: callback, headers: { cookie: browserCookie } })).statusCode).toBe(401);
     expect(fetcher).toHaveBeenCalledTimes(calls);

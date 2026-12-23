@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, GitMerge, GitPullRequest, RefreshCw, Send } from "lucide-react";
 import type { GitHubMailroom as Mailroom, GitHubMailroomView, GitHubStatus, WorldObject } from "@workhard/shared";
-import { ApiError, fetchGitHubMailroom } from "../api";
+import { OfficeApiError } from "../office-api/client";
+import { fetchGitHubMailroom } from "../office-api/github";
 import { SurfaceHeader } from "../components/SurfaceHeader";
 import { useModalFocus } from "../hooks/useModalFocus";
 import { GitHubConnection } from "./GitHubConnection";
@@ -13,7 +14,7 @@ const views: { id: GitHubMailroomView; label: string }[] = [
   { id: "repository", label: "Open" }, { id: "mine", label: "Mine" },
   { id: "reviews", label: "Review requests" }, { id: "merged", label: "Merged" },
 ];
-const reviewLabels = { APPROVED: "Approved", CHANGES_REQUESTED: "Changes requested", REVIEW_REQUIRED: "Review required" };
+const reviewLabels = { approved: "Approved", changes_requested: "Changes requested", review_required: "Review required" };
 const updatedDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
 export function GitHubMailroom({ object, repository, onRepositoryChange, unavailable, onClose, modal = true }: {
@@ -71,7 +72,7 @@ export function GitHubMailroom({ object, repository, onRepositoryChange, unavail
         setArrival(undefined);
         baseline.current = undefined;
         setError(failure instanceof Error ? failure.message : "Pull requests could not load. Try again.");
-        if (failure instanceof ApiError && failure.code === "GITHUB_RECONNECT") {
+        if (failure instanceof OfficeApiError && failure.reason === "github_reconnect") {
           reconnect();
         }
       } finally {
@@ -123,14 +124,14 @@ export function GitHubMailroom({ object, repository, onRepositoryChange, unavail
           {arrival && visible && <a key={arrival.number} className="github-merge-arrival" role="status" href={arrival.url} target="_blank" rel="noopener noreferrer"><Send size={17} aria-hidden="true" />Merged #{arrival.number}</a>}
           {error && <p role="alert" className="github-error">{error}</p>}
           {visible && <ul className="github-pull-requests" aria-label="Pull requests" aria-busy={busy}>
-            {visible.pullRequests.map((pull) => <li key={pull.number} data-state={pull.state === "MERGED" ? "merged" : pull.draft ? "draft" : "open"}>
+            {visible.pullRequests.map((pull) => <li key={pull.number} data-state={pull.state === "merged" ? "merged" : pull.draft ? "draft" : "open"}>
               <a href={pull.url} target="_blank" rel="noopener noreferrer">
-                {pull.state === "MERGED" ? <GitMerge className="github-pull-icon" size={18} aria-hidden="true" /> : <GitPullRequest className="github-pull-icon" size={18} aria-hidden="true" />}
+                {pull.state === "merged" ? <GitMerge className="github-pull-icon" size={18} aria-hidden="true" /> : <GitPullRequest className="github-pull-icon" size={18} aria-hidden="true" />}
                 <span className="github-pull-content">
                   <strong>{pull.title}</strong>
                   <small>#{pull.number}{pull.author ? ` · ${pull.author}` : ""}</small>
                   <span className="github-pull-meta">
-                    <span>{pull.state === "MERGED" ? "Merged" : pull.draft ? "Draft" : pull.reviewDecision ? reviewLabels[pull.reviewDecision] : "Open"}</span>
+                    <span>{pull.state === "merged" ? "Merged" : pull.draft ? "Draft" : pull.reviewDecision ? reviewLabels[pull.reviewDecision] : "Open"}</span>
                     <time dateTime={pull.updatedAt}>{updatedDate.format(new Date(pull.updatedAt))}</time>
                   </span>
                 </span>

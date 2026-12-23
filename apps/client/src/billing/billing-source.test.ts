@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const { invoke, fetchPlayPurchaseIds } = vi.hoisted(() => ({ invoke: vi.fn(), fetchPlayPurchaseIds: vi.fn() }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-vi.mock("../api", () => ({
+vi.mock("../office-api/plan", () => ({
   fetchPlayPurchaseIds, fetchPlanCheckoutStatus: vi.fn(), fetchPlanOffers: vi.fn(), refreshPlan: vi.fn(), startPlanCheckout: vi.fn(), startPlanRestore: vi.fn(),
 }));
 

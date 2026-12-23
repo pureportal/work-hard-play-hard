@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Columns3, FileText, ImagePlus, LayoutDashboard, Redo2, Smile, StickyNote, Undo2 } from "lucide-react";
 import { WHITEBOARD_CARD_LIMIT, WHITEBOARD_DOCUMENT_BYTES, WHITEBOARD_TEXT_LIMIT, type WhiteboardCard, type WhiteboardStatus, type WhiteboardView, type WorkObjectState } from "@workhard/shared";
 import { useModalFocus } from "../../hooks/useModalFocus";
+import { OfficeApiError } from "../../office-api/client";
 import { IconButton } from "../IconButton";
 import { SurfaceHeader } from "../SurfaceHeader";
 import type { WorkObjectDialogProps } from "../WorkObjectDialog";
@@ -99,7 +100,7 @@ export function WhiteboardDialog({ title, state, unavailable, onUpdate, onUpload
       editing.saved(editing.document, editing.revision + 1);
       setSaved(true);
     } catch (reason) {
-      if (!(reason instanceof Error && "code" in reason && reason.code === "WORK_OBJECT_CONFLICT")) {
+      if (!(reason instanceof OfficeApiError && reason.reason === "work_object_conflict")) {
         setError(reason instanceof Error ? reason.message : "Could not save. Try again.");
       }
     } finally {

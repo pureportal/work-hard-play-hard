@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SpotifyAdminSettings, SpotifyAppSettings } from "@workhard/shared";
-import { fetchSpotifyAdminSettings, updateSpotifyAdminSettings } from "../../api";
+import { fetchSpotifyAdminSettings, updateSpotifyAdminSettings } from "../../office-api/spotify";
 import { OAuthRedirectUriField } from "./OAuthRedirectUriField";
 import { getRecommendedRedirectUri } from "./oauth-redirect-uri";
 

@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchGitHubAdminSettings, updateGitHubAdminSettings } from "../../api";
+import { fetchGitHubAdminSettings, updateGitHubAdminSettings } from "../../office-api/github";
 import { GitHubAppEditor } from "./GitHubAppEditor";
 
-vi.mock("../../api", () => ({ fetchGitHubAdminSettings: vi.fn(), updateGitHubAdminSettings: vi.fn() }));
+vi.mock("../../office-api/github", () => ({ fetchGitHubAdminSettings: vi.fn(), updateGitHubAdminSettings: vi.fn() }));
 
 const saved = { clientId: "Iv1.test", appSlug: "test-app", redirectUri: "https://office.example/v1/github/callback", hasClientSecret: true, encryptionReady: true, needsApply: false };
 beforeEach(() => { vi.mocked(fetchGitHubAdminSettings).mockResolvedValue(saved); });
