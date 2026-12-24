@@ -1,7 +1,7 @@
 {
   "name": "@workhard/client",
   "private": true,
-  "version": "13.1.0",
+  "version": "13.1.1",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "scripts": {
@@ -24,11 +24,11 @@
     "android:release": "pnpm android:build && pnpm android:sign"
   },
   "dependencies": {
-    "@pureportal/auth-react": "0.32.0",
-    "@pureportal/billing-catalog": "0.32.0",
-    "@pureportal/billing-react": "0.32.0",
-    "@pureportal/catalog": "0.32.0",
-    "@pureportal/integrations-react": "0.32.0",
+    "@pureportal/auth-react": "0.32.1",
+    "@pureportal/billing-catalog": "0.32.1",
+    "@pureportal/billing-react": "0.32.1",
+    "@pureportal/catalog": "0.32.1",
+    "@pureportal/integrations-react": "0.32.1",
     "@tauri-apps/api": "^2.12.0",
     "@tauri-apps/plugin-opener": "^2.5.5",
     "@workhard/shared": "workspace:*",
@@ -44,8 +44,8 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
-    "@pureportal/api-style": "0.32.0",
-    "@pureportal/parity": "0.32.0",
+    "@pureportal/api-style": "0.32.1",
+    "@pureportal/parity": "0.32.1",
     "@tauri-apps/cli": "^2.12.0",
     "@testing-library/react": "^16.3.0",
     "@types/react": "^19.1.12",
