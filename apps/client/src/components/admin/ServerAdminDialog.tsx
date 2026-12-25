@@ -47,11 +47,11 @@ export function ServerAdminDialog(props: ServerAdminDialogProps) {
       <div className="server-admin-content">
         {tab === "members" && <MemberAdministration {...props} canInvite={memberLimit === null || props.members.length < memberLimit} onUpgrade={upgrade} />}
         {tab === "sign-in" && <>
-          <AuthTheme identity={props.corporateIdentity}><SignInSettingsPanel embedded privacyDetails={PRIVACY_DETAILS} /></AuthTheme>
+          <AuthTheme identity={props.corporateIdentity} locale="en"><SignInSettingsPanel embedded privacyDetails={PRIVACY_DETAILS} /></AuthTheme>
           {paid("registration.policies", <DefaultRoleEditor canAssignAdministrators={props.currentUser.role === "owner"} />)}
           {props.currentUser.role === "owner" && <SignInProviderEditor identity={props.corporateIdentity} />}
         </>}
-        {tab === "connected-apps" && props.organization.organizationId && <AuthTheme identity={props.corporateIdentity}>
+        {tab === "connected-apps" && props.organization.organizationId && <AuthTheme identity={props.corporateIdentity} locale="en">
           <OrganizationConnectedApps organizationId={props.organization.organizationId} securityUrl={`/?${SECURITY_QUERY}`} />
         </AuthTheme>}
         {tab === "approvals" && <ApprovalRatesEditor />}

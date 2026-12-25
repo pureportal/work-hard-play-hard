@@ -38,7 +38,7 @@ test("an administrator removes an app a member connected to the office", async (
   const { secret } = await enrolment.json() as { secret: string };
   const confirmed = await page.request.post("/auth/totp/confirm", { headers: { origin }, data: { code: totpCode(secret) } });
   expect(confirmed.ok(), await confirmed.text()).toBe(true);
-  const configured = await page.request.put("/auth/settings", { headers: { origin }, data: {} });
+  const configured = await page.request.put("/auth/settings", { headers: { origin }, data: { operator: "household" } });
   expect(configured.ok(), await configured.text()).toBe(true);
   await page.addLocatorHandler(page.getByRole("dialog", { name: "Daily bonus" }), async () => {
     await page.getByRole("button", { name: "Close daily bonus" }).click();

@@ -33,7 +33,7 @@ test("the office and agent settings use only agent-reachable operations", async 
     data: { login: "rowan@alder.example.test", password: "password" },
   });
   expect(signedIn.ok()).toBe(true);
-  const configured = await page.request.put("/auth/settings", { headers: { origin }, data: {} });
+  const configured = await page.request.put("/auth/settings", { headers: { origin }, data: { operator: "household" } });
   expect(configured.ok()).toBe(true);
 
   await page.goto("/");
