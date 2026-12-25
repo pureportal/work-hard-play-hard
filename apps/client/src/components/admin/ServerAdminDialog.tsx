@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { CorporateIdentity, CorporateIdentitySettings, Member } from "@workhard/shared";
 import { AuthTheme } from "../../identity/AuthTheme";
 import { SECURITY_QUERY } from "../../identity/IdentityRoutes";
+import { PRIVACY_DETAILS } from "../../identity/privacy-details";
 import type { OrganizationAdmin } from "../../identity/useOrganizationAdmin";
 import { isNativeClient } from "../../native-client";
 import { WorkspaceDialog } from "../WorkspaceDialog";
@@ -46,7 +47,7 @@ export function ServerAdminDialog(props: ServerAdminDialogProps) {
       <div className="server-admin-content">
         {tab === "members" && <MemberAdministration {...props} canInvite={memberLimit === null || props.members.length < memberLimit} onUpgrade={upgrade} />}
         {tab === "sign-in" && <>
-          <AuthTheme identity={props.corporateIdentity}><SignInSettingsPanel embedded /></AuthTheme>
+          <AuthTheme identity={props.corporateIdentity}><SignInSettingsPanel embedded privacyDetails={PRIVACY_DETAILS} /></AuthTheme>
           {paid("registration.policies", <DefaultRoleEditor canAssignAdministrators={props.currentUser.role === "owner"} />)}
           {props.currentUser.role === "owner" && <SignInProviderEditor identity={props.corporateIdentity} />}
         </>}

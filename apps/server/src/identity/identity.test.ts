@@ -157,6 +157,16 @@ describe("registration", () => {
     await sink.close();
   });
 
+  const operator = {
+    name: "Northstar Studio",
+    address: "Example Street 1, 12345 Example",
+    email: "office@northstar.studio",
+    phone: null,
+    details: null,
+    terms: { url: "https://northstar.studio/terms" },
+    privacy: { url: "https://northstar.studio/privacy" },
+  };
+
   async function startWithRegistration(patch: Record<string, unknown>): Promise<TestApplication> {
     const context = await start(true);
     const owner = await context.signIn("maya");
@@ -190,8 +200,16 @@ describe("registration", () => {
     expect(await accountExists(context, "new@example.com")).toBe(false);
   });
 
+  it("keeps registration closed until the operator is named", async () => {
+    const context = await start(true);
+    const refused = await saveSignInSettings(context, await context.signIn("maya"), { registration: "open" });
+
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ error: "operator_required" });
+  });
+
   it("admits only the listed domains and gives them the default role", async () => {
-    const context = await startWithRegistration({ registration: "open", registrationDomains: ["Northstar.Studio"] });
+    const context = await startWithRegistration({ registration: "open", registrationDomains: ["Northstar.Studio"], operator });
     context.store.updateRegistrationSettings({ defaultRole: "guest" });
 
     expect(await signUp(context, "new@example.com")).toBeNull();
