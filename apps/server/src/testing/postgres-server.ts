@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 import type { TestProject } from "vitest/node";
-import { agentAccessMigrations, CONNECTED_APP_ALERTS_SQL, identityMigrations, MEMBER_ACCOUNTS_SQL, toolCallAlertMigrations } from "../identity/schema.js";
+import { agentAccessMigrations, CONNECTED_APP_ALERTS_SQL, identityMigrations, MEMBER_ACCOUNTS_SQL, operatorMigrations, toolCallAlertMigrations } from "../identity/schema.js";
 
 const TEMPLATE_DATABASE = "northstar_template";
 const PASSWORD = "test";
@@ -75,6 +75,7 @@ export async function setup(project: TestProject): Promise<void> {
     for (const migration of agentAccessMigrations) await client.query(migration.sql);
     await client.query(CONNECTED_APP_ALERTS_SQL);
     for (const migration of toolCallAlertMigrations) await client.query(migration.sql);
+    for (const migration of operatorMigrations) await client.query(migration.sql);
   } finally {
     await client.end();
   }

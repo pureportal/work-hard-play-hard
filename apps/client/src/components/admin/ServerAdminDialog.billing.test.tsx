@@ -20,7 +20,11 @@ const free: PlanState = { plan: "free", entitlements: [], limits: { members: 10 
 const pro: PlanState = { plan: "pro", entitlements: ["members.unlimited", "branding", "registration.policies", "integrations.spotify"], limits: { members: null }, validUntil: "2027-01-07T00:00:00.000Z" };
 const signInSettings = {
   registration: "closed", registrationDomains: [], methods: { passkey: true, password: true, emailCode: true, emailLink: true }, pureportal: false,
-  configured: true, capabilities: { passkey: true, password: true, email: true }, required: [], mail: null, pureportalMode: "instance", pureportalAvailable: false,
+  configured: true, capabilities: { passkey: true, password: true, email: true }, required: [], mail: null, pureportalMode: "instance", pureportalAvailable: false, operatorProvidesLegal: true,
+  operator: { name: "Example Office", address: "Example Street 1, 12345 Example", email: "office@example.com", phone: null, details: null, terms: { url: "https://example.com/terms" }, privacy: { url: "https://example.com/privacy" } },
+};
+const authConfig = {
+  appName: "Northstar", methods: { passkey: true, email: true, password: true }, usernames: false, emailLink: true, registration: "closed", rpId: "localhost", setup: null, legal: null,
 };
 const members = Array.from({ length: 10 }, (_, index) => ({ id: `user-${index}`, name: `Person ${index}`, email: `person${index}@example.com`, role: index === 0 ? "owner" : "member" }) as Member);
 
@@ -98,7 +102,7 @@ describe("server settings plan gating", () => {
     vi.mocked(fetchPlan).mockResolvedValue(plan);
     vi.mocked(refreshPlan).mockResolvedValue(plan);
     vi.mocked(fetchRegistrationSettings).mockResolvedValue({ defaultRole: "member" });
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json(signInSettings)));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => Response.json(String(input).endsWith("/auth/config") ? authConfig : signInSettings)));
     renderDialog();
 
     fireEvent.click(await screen.findByRole("tab", { name: "Sign-in" }));

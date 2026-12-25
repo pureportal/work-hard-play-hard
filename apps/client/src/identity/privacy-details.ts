@@ -1,0 +1,1 @@
+export const PRIVACY_DETAILS = "We store your profile, avatar, presence, messages, images, meetings and game scores. Everyone on this server can see your profile and presence. Messages are visible to the people in the conversation. If you connect Spotify or GitHub, we exchange data with that service.";

@@ -9,7 +9,6 @@ import { ADMIN_ROLES, MEMBER_ROLES, OWNER_ROLE, type Membership } from "./member
 
 export const ACTION_PAGE_PATH = "/sign-in/action";
 export const APP_CLIENT_ID = "northstar-app";
-const LEGAL_VERSIONS = { terms: "2026-12", privacy: "2026-12" };
 
 export interface Identity {
   auth: Auth;
@@ -57,7 +56,7 @@ export function createIdentity(options: IdentityOptions): Identity {
       password: true,
     },
     breachCheck: options.breachCheck,
-    legalVersions: LEGAL_VERSIONS,
+    legalVersions: "operator",
     theme: options.theme,
     actionPagePath: ACTION_PAGE_PATH,
     connectedApps: createConnectedAppsSource({ authorizationServer: oauth, auditStore: createPgAuditStore(options.pool), ...(options.now ? { now: options.now } : {}) }),

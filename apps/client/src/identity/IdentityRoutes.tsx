@@ -3,7 +3,6 @@ import { DEFAULT_CORPORATE_IDENTITY } from "@workhard/shared";
 import { BrandMark } from "../components/BrandMark";
 import { AuthTheme } from "./AuthTheme";
 import { ConsentPage } from "./ConsentPage";
-import { LEGAL_LINKS } from "./legal-links";
 
 export const ACTION_PATH = "/sign-in/action";
 export const CONSENT_PATH = "/oauth/consent";
@@ -31,7 +30,7 @@ export function IdentityRoute({ pathname, navigate }: { pathname: string; naviga
         <section className="auth-card">
           <span className="auth-brand"><BrandMark identity={DEFAULT_CORPORATE_IDENTITY} size={27} /></span>
           <AuthTheme identity={DEFAULT_CORPORATE_IDENTITY}>
-            <AuthActionPage signInUrl="/" securityUrl={`/?${SECURITY_QUERY}`} legal={LEGAL_LINKS} onSignedIn={navigate} onComplete={() => navigate("/")} />
+            <AuthActionPage signInUrl="/" securityUrl={`/?${SECURITY_QUERY}`} onSignedIn={navigate} onComplete={() => navigate("/")} />
           </AuthTheme>
         </section>
       </div>

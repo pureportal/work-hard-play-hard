@@ -17,7 +17,7 @@ const corporateIdentity = createTestCorporateIdentity();
 const owner = { id: "owner", name: "Owner", email: "owner@example.com" };
 const signInSettings = {
   registration: "closed", registrationDomains: [], methods: { passkey: true, password: true, emailCode: true, emailLink: true }, pureportal: false,
-  configured: false, capabilities: { passkey: true, password: true, email: true }, required: [], mail: null, pureportalMode: "instance", pureportalAvailable: false,
+  configured: false, capabilities: { passkey: true, password: true, email: true }, required: [], mail: null, pureportalMode: "instance", pureportalAvailable: false, operatorProvidesLegal: true, operator: null,
 };
 
 afterEach(() => {
@@ -42,7 +42,7 @@ it("creates the owner from the setup link, saves sign-in settings, then loads th
     requests.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null });
     if (path === "/auth/config") {
       return Response.json({ appName: "Northstar", methods: { passkey: true, email: false, password: true }, usernames: false, emailLink: false,
-        registration: "closed", rpId: "localhost", setup: step });
+        registration: "closed", rpId: "localhost", setup: step, legal: null });
     }
     if (path === "/auth/setup") {
       step = "settings";
@@ -60,7 +60,8 @@ it("creates the owner from the setup link, saves sign-in settings, then loads th
   await screen.findByRole("button", { name: "Create account" });
   fireEvent.change(container.querySelector("input[name=email]")!, { target: { value: "owner@example.com" } });
   await act(async () => container.querySelector("form")!.requestSubmit());
-  fireEvent.click(await screen.findByRole("button", { name: "Finish setup" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Only me and my household" }));
+  fireEvent.click(screen.getByRole("button", { name: "Finish setup" }));
 
   await waitFor(() => expect(apiMocks.fetchBootstrap).toHaveBeenCalledOnce());
   expect(requests.find(({ path }) => path === "/auth/setup")?.body).toMatchObject({ token: "setup-token", email: "owner@example.com" });
