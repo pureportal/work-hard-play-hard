@@ -65,6 +65,6 @@ it("creates the owner from the setup link, saves sign-in settings, then loads th
 
   await waitFor(() => expect(apiMocks.fetchBootstrap).toHaveBeenCalledOnce());
   expect(requests.find(({ path }) => path === "/auth/setup")?.body).toMatchObject({ token: "setup-token", email: "owner@example.com" });
-  expect(requests.find(({ method, path }) => method === "PUT" && path === "/auth/settings")?.body).toMatchObject({ registration: "closed" });
+  expect(requests.find(({ method, path }) => method === "PUT" && path === "/auth/settings")?.body).toMatchObject({ registration: "closed", operator: "household" });
   expect(window.location.hash).toBe("");
 });

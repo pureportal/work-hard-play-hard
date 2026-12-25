@@ -76,7 +76,7 @@ export function SignInProviderEditor({ identity }: { identity: CorporateIdentity
       {saved && <button type="button" className="secondary-button" onClick={() => void run(removeSignInConnection)}>Remove</button>}
     </fieldset>
     {error && <p role="alert">{error}</p>}
-    {confirm && <AuthTheme identity={identity}>
+    {confirm && <AuthTheme identity={identity} locale="en">
       <StepUpDialog methods={confirm.methods}
         onVerified={() => { const { operation } = confirm; setConfirm(undefined); void run(operation); }}
         onCancel={() => setConfirm(undefined)} />

@@ -52,7 +52,7 @@ export function AgentSettingsPage({ section }: { section: AgentSettingsSection }
       <a href="/" aria-label="Back to the office"><BrandMark identity={state.identity} size={27} /></a>
       <h1>Agents and integrations</h1>
     </header>
-    <AuthTheme identity={state.identity}>
+    <AuthTheme identity={state.identity} locale="en">
       {(Object.keys(AGENT_SETTINGS_SECTIONS) as AgentSettingsSection[]).map((id) => <section key={id} id={id} aria-labelledby={`${id}-heading`}>
         <h2 id={`${id}-heading`}>{AGENT_SETTINGS_SECTIONS[id]}</h2>
         {content[id]}

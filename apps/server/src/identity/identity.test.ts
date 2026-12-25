@@ -109,7 +109,7 @@ describe("first run", () => {
     expect((await context.app.inject({ url: "/v1/session", headers: { cookie } })).json()).toMatchObject({ setupRequired: true, member: true });
     expect((await context.app.inject({ url: "/v1/session" })).json().setupRequired).toBe(false);
 
-    expect((await saveSignInSettings(context, cookie, { registration: "closed", methods: { passkey: true, password: true } })).statusCode).toBe(200);
+    expect((await saveSignInSettings(context, cookie, { operator: "household", methods: { passkey: true, password: true } })).statusCode).toBe(200);
     expect(await setupStep(context, cookie)).toBeNull();
     const session = (await context.app.inject({ url: "/v1/session", headers: { cookie } })).json();
     expect(session).toMatchObject({ setupRequired: false, member: true, user: { email: "owner@example.com" } });

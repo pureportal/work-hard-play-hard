@@ -79,7 +79,7 @@ export function useOrganizationAdmin(organizationId: string | null, canManage: b
     await confirmed(() => client.changeMemberRole(organizationId, userId, role));
   }, [client, confirmed, organizationId]);
 
-  const dialog = stepUp && <AuthTheme identity={identity}>
+  const dialog = stepUp && <AuthTheme identity={identity} locale="en">
     <StepUpDialog methods={stepUp.methods} onVerified={() => stepUp.finish(true)} onCancel={() => stepUp.finish(false)} />
   </AuthTheme>;
 

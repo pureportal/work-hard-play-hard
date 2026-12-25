@@ -14,7 +14,7 @@ test("settings, the avatar and chat images change through API operations", async
     data: { login: "rowan@alder.example.test", password: "password" },
   });
   expect(signedIn.ok()).toBe(true);
-  const configured = await page.request.put("/auth/settings", { headers: { origin }, data: {} });
+  const configured = await page.request.put("/auth/settings", { headers: { origin }, data: { operator: "household" } });
   expect(configured.ok()).toBe(true);
   await page.addLocatorHandler(page.getByRole("button", { name: "Skip guide" }), async (skip) => {
     await skip.click();
