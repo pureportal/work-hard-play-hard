@@ -118,6 +118,26 @@ describe("first run", () => {
     expect(await organizationRole(context, session.user.id)).toBe("owner");
     expect(await context.identity.identity.auth.issueSetupToken()).toBeNull();
   });
+
+  it("asks the owner of an already configured server who uses it, without holding up members", async () => {
+    const database = new MemoryDatabase();
+    const before = await createTestApplication({ database, fixture: true });
+    const owner = await before.signIn("maya");
+    expect((await saveSignInSettings(before, owner, { operator: "household", methods: { passkey: true, password: true } })).statusCode).toBe(200);
+    await before.identity.identity.auth.context.pool.query("update auth_settings set operator = null");
+    await before.app.close();
+
+    const updated = await createTestApplication({ database });
+    applications.push(updated);
+    const [ownerCookie, memberCookie] = [await updated.signIn("maya"), await updated.signIn("jonas")];
+    expect(await setupStep(updated, ownerCookie)).toBe("settings");
+    expect(await setupStep(updated, memberCookie)).toBeNull();
+    expect(await setupStep(updated)).toBeNull();
+    expect((await updated.app.inject({ url: "/v1/session", headers: { cookie: memberCookie } })).json()).toMatchObject({ setupRequired: false, member: true });
+
+    expect((await saveSignInSettings(updated, ownerCookie, { operator: "household" })).statusCode).toBe(200);
+    expect(await setupStep(updated, ownerCookie)).toBeNull();
+  });
 });
 
 describe("PurePortal sign-in", () => {
