@@ -42,7 +42,7 @@ it("creates the owner from the setup link, saves sign-in settings, then loads th
     requests.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null });
     if (path === "/auth/config") {
       return Response.json({ appName: "Northstar", methods: { passkey: true, email: false, password: true }, usernames: false, emailLink: false,
-        registration: "closed", rpId: "localhost", setup: step, legal: null });
+        registration: "closed", rpId: "localhost", setup: step, operatorProvidesLegal: true, legal: null });
     }
     if (path === "/auth/setup") {
       step = "settings";

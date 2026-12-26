@@ -24,7 +24,7 @@ const signInSettings = {
   operator: { name: "Example Office", address: "Example Street 1, 12345 Example", email: "office@example.com", phone: null, details: null, terms: { url: "https://example.com/terms" }, privacy: { url: "https://example.com/privacy" } },
 };
 const authConfig = {
-  appName: "Northstar", methods: { passkey: true, email: true, password: true }, usernames: false, emailLink: true, registration: "closed", rpId: "localhost", setup: null, legal: null,
+  appName: "Northstar", methods: { passkey: true, email: true, password: true }, usernames: false, emailLink: true, registration: "closed", rpId: "localhost", setup: null, operatorProvidesLegal: true, legal: null,
 };
 const members = Array.from({ length: 10 }, (_, index) => ({ id: `user-${index}`, name: `Person ${index}`, email: `person${index}@example.com`, role: index === 0 ? "owner" : "member" }) as Member);
 
