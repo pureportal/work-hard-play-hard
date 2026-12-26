@@ -1,6 +1,7 @@
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
-import { FALLING_BLOCKS_DEFINITION_ID, type ClientCommand, type ServerEvent, type SessionState } from "@workhard/shared";
+import { readAnalyticsConfig } from "@pureportal/analytics/config";
+import { FALLING_BLOCKS_DEFINITION_ID, type ClientCommand, type OperatorLegal, type ServerEvent, type SessionState } from "@workhard/shared";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import serverPackage from "../package.json" with { type: "json" };
 import { registerAgentAccess } from "./api/agent-access.js";
@@ -70,6 +71,7 @@ export interface ApplicationContext {
 }
 
 export async function createApplication(options: ApplicationOptions): Promise<ApplicationContext> {
+  const analytics = readAnalyticsConfig(process.env);
   const initialSpotifyConfig = options.spotifyConfig === null ? undefined : options.spotifyConfig ?? readSpotifyConfig();
   const clientUrl = normalizeClientUrl(options.clientUrl ?? process.env.CLIENT_URL ?? "http://127.0.0.1:5173");
   const clientOrigins = resolveClientOrigins(clientUrl, options.clientOrigins ?? parseList(process.env.CLIENT_ORIGINS));
@@ -270,22 +272,25 @@ export async function createApplication(options: ApplicationOptions): Promise<Ap
   });
   if (options.lanDiscovery) advertiseOnLan(app, { publicOrigin, name: store.getCorporateIdentity().applicationName });
 
-  const setupRequired = async (request: FastifyRequest) => {
+  const signInConfiguration = async (request: FastifyRequest) => {
     const { headers } = toFetchRequest(request, publicOrigin);
     const config = await identity.auth.handle(new Request(`${publicOrigin}/auth/config`, { headers }), clientInfo(request));
     if (!config?.ok) throw new Error(`Sign-in configuration failed: ${config?.status}`);
-    return (await config.json() as { setup: string | null }).setup !== null;
+    return await config.json() as { setup: string | null; legal: OperatorLegal | null };
   };
 
   app.get("/v1/session", async (request): Promise<SessionState> => {
     const principal = await viewers.principal(request);
     const viewer = principal && await viewers.member(principal);
+    const { setup, legal } = await signInConfiguration(request);
     return {
-      setupRequired: await setupRequired(request),
+      setupRequired: setup !== null,
       user: principal?.account ?? null,
       member: Boolean(viewer),
       organizationId: await membership.organizationId(),
       corporateIdentity: store.getCorporateIdentity(),
+      legal: legal && { operator: legal.operator, privacy: legal.privacy },
+      analytics,
     };
   });
 

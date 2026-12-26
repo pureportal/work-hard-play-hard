@@ -31,7 +31,7 @@ const members = Array.from({ length: 10 }, (_, index) => ({ id: `user-${index}`,
 function renderDialog() {
   const noop = vi.fn(async () => undefined);
   const organization = { available: true, organizationId: "office-1", invitations: [], invite: async () => null, revoke: noop, changeRole: noop, dialog: null };
-  return render(<ServerAdminDialog members={members} currentUser={members[0]!} organization={organization} corporateIdentity={createTestCorporateIdentity()}
+  return render(<ServerAdminDialog analytics={null} members={members} currentUser={members[0]!} organization={organization} corporateIdentity={createTestCorporateIdentity()}
     onCorporateIdentitySave={noop} onCorporateLogoUpload={noop} onCorporateLogoRemove={noop} onClose={vi.fn()} />);
 }
 

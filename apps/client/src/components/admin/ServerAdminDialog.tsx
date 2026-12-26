@@ -1,3 +1,4 @@
+import type { AnalyticsConfig } from "@pureportal/analytics";
 import { OrganizationConnectedApps, SignInSettingsPanel } from "@pureportal/auth-react";
 import { useState, type ReactNode } from "react";
 import type { CorporateIdentity, CorporateIdentitySettings, Member } from "@workhard/shared";
@@ -22,6 +23,7 @@ import "../../server-admin.css";
 type AdminTab = "members" | "sign-in" | "connected-apps" | "approvals" | "branding" | "spotify" | "github" | "plan";
 
 export interface ServerAdminDialogProps {
+  analytics: AnalyticsConfig | null;
   members: Member[]; currentUser: Member; organization: OrganizationAdmin;
   corporateIdentity: CorporateIdentity;
   onCorporateIdentitySave: (settings: CorporateIdentitySettings) => Promise<void>;
@@ -47,7 +49,7 @@ export function ServerAdminDialog(props: ServerAdminDialogProps) {
       <div className="server-admin-content">
         {tab === "members" && <MemberAdministration {...props} canInvite={memberLimit === null || props.members.length < memberLimit} onUpgrade={upgrade} />}
         {tab === "sign-in" && <>
-          <AuthTheme identity={props.corporateIdentity} locale="en"><SignInSettingsPanel embedded privacyDetails={PRIVACY_DETAILS} /></AuthTheme>
+          <AuthTheme identity={props.corporateIdentity} locale="en"><SignInSettingsPanel embedded privacyDetails={PRIVACY_DETAILS} analytics={props.analytics} /></AuthTheme>
           {paid("registration.policies", <DefaultRoleEditor canAssignAdministrators={props.currentUser.role === "owner"} />)}
           {props.currentUser.role === "owner" && <SignInProviderEditor identity={props.corporateIdentity} />}
         </>}

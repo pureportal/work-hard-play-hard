@@ -158,6 +158,22 @@ describe("application API", () => {
     expect(rejected.json()).toMatchObject({ code: "ORIGIN_FORBIDDEN" });
   });
 
+  it("tells the client where to measure usage once the operator set it up", async () => {
+    const withoutAnalytics = await application();
+    expect((await withoutAnalytics.app.inject({ url: "/v1/session" })).json()).toMatchObject({ analytics: null, legal: null });
+
+    vi.stubEnv("ANALYTICS_PROVIDER", "mimorii");
+    vi.stubEnv("ANALYTICS_URL", "/mimorii");
+    vi.stubEnv("ANALYTICS_SITE", "mim_site_test");
+    try {
+      const measured = await application();
+      expect((await measured.app.inject({ url: "/v1/session" })).json().analytics)
+        .toEqual({ provider: "mimorii", url: "/mimorii", site: "mim_site_test" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("accepts both loopback names for the local development client", async () => {
     const context = await createTestApplication({
       database: new MemoryDatabase(),

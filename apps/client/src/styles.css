@@ -20,6 +20,11 @@
   --coin-text: #8a6510;
   --shadow: 0 20px 60px rgba(34, 29, 45, 0.16);
   --horizontal-scroll-clearance: 16px;
+  --analytics-background: var(--panel-strong);
+  --analytics-text: var(--ink);
+  --analytics-border: var(--line);
+  --analytics-accent: var(--accent);
+  --analytics-layer: 70;
   --workspace-background: #ded8cd;
   --world-background:
     radial-gradient(circle at 18% 8%, #f1ede5 0, transparent 36%),
@@ -4611,7 +4616,17 @@ button:disabled {
   .app-context-menu button { min-height: 48px; }
 }
 
+@media (max-width: 1100px) {
+  :root:has(.control-dock) { --analytics-bottom: 9rem; }
+}
+
+@media (max-width: 1100px), (max-height: 800px) {
+  :root:has(.chat-panel) { --analytics-bottom: max(9rem, calc(100dvh - 590px)); }
+}
+
 @media (max-width: 700px) {
+  :root:has(.mobile-nav-items) { --analytics-bottom: calc(76px + 4.5rem); }
+
   .workspace-shell {
     --nav-rail-width: 0px;
     --mobile-nav-height: calc(76px + env(safe-area-inset-bottom));

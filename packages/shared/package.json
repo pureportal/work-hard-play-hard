@@ -1,7 +1,7 @@
 {
   "name": "@workhard/shared",
   "private": true,
-  "version": "13.3.0",
+  "version": "13.4.0",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "types": "./src/index.ts",
@@ -13,6 +13,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pureportal/analytics": "0.36.6"
   },
   "devDependencies": {
     "typescript": "^5.9.2"

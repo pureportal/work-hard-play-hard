@@ -1,3 +1,4 @@
+import type { AnalyticsConfig } from "@pureportal/analytics";
 import { SetupScreen, SignInScreen } from "@pureportal/auth-react";
 import type { CorporateIdentity } from "@workhard/shared";
 import { LogIn, ServerCog } from "lucide-react";
@@ -13,6 +14,7 @@ import { signInWithBrowser } from "./native-auth";
 
 interface IdentityScreenProps {
   setupRequired: boolean;
+  analytics: AnalyticsConfig | null;
   corporateIdentity: CorporateIdentity;
   error?: string | undefined;
   onSignedIn: () => void;
@@ -51,7 +53,7 @@ function NativeSignIn({ corporateIdentity, error: initialError, onSignedIn, onSe
 }
 
 export function IdentityScreen(props: IdentityScreenProps) {
-  const { corporateIdentity, setupRequired, onSignedIn } = props;
+  const { analytics, corporateIdentity, setupRequired, onSignedIn } = props;
   const returnTo = safeReturnTo();
   return (
     <main className={`auth-shell ${corporateIdentity.authenticationLayout}`}>
@@ -64,7 +66,7 @@ export function IdentityScreen(props: IdentityScreenProps) {
           {isNativeClient()
             ? <NativeSignIn {...props} />
             : <AuthTheme identity={corporateIdentity}>
-              {setupRequired ? <SetupScreen privacyDetails={PRIVACY_DETAILS} onSignedIn={onSignedIn} /> : <SignInScreen onSignedIn={onSignedIn} {...returnTo ? { returnTo } : {}} />}
+              {setupRequired ? <SetupScreen privacyDetails={PRIVACY_DETAILS} analytics={analytics} onSignedIn={onSignedIn} /> : <SignInScreen onSignedIn={onSignedIn} {...returnTo ? { returnTo } : {}} />}
             </AuthTheme>}
         </section>
       </div>

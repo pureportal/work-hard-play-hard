@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Bot, ServerCog } from "lucide-react";
+import { PrivacySettingsButton } from "@pureportal/analytics/react";
 import { SecuritySettings } from "@pureportal/auth-react";
 import type { CorporateIdentity, Member, PlayerKidnappingSettings } from "@workhard/shared";
 import { version as clientVersion } from "../../package.json";
@@ -54,6 +55,7 @@ export function SettingsPanel({ onRescue, connected, members, currentUserId, cor
         <AuthTheme identity={corporateIdentity} locale="en"><SecuritySettings onSignedOut={onSignedOut} deletionBlocked={ownerDeletionBlocked} connectedApps /></AuthTheme>
       </details>}
       {!isNativeClient() && <a className="secondary-button" href={CONNECT_AGENT_PATH}><Bot size={18} />Agents and integrations</a>}
+      <PrivacySettingsButton className="secondary-button">Privacy settings</PrivacySettingsButton>
       {hasEntitlement(plan, "integrations.spotify")
         ? <SpotifySettings />
         : plan && onServerSettings && <section className="settings-section" aria-label="Spotify"><h3>Spotify</h3>

@@ -1,3 +1,4 @@
+import type { AnalyticsConfig } from "@pureportal/analytics/config";
 import type { OrganisationEdit, OrganisationState } from "./organisation.js";
 export * from "./organisation.js";
 export * from "./room-permissions.js";
@@ -189,6 +190,13 @@ export interface SessionState {
   member: boolean;
   organizationId: string | null;
   corporateIdentity: CorporateIdentity;
+  legal: OperatorLegal | null;
+  analytics: AnalyticsConfig | null;
+}
+
+export interface OperatorLegal {
+  operator: string;
+  privacy: string;
 }
 
 export type SignInProviderTemplate = "entra" | "google_workspace" | "okta" | "keycloak" | "authentik" | "generic";

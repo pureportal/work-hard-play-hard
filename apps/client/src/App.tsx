@@ -26,6 +26,7 @@ import {
   Video,
   X,
 } from "lucide-react";
+import { track, trackPage, type AnalyticsConfig } from "@pureportal/analytics";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ASSET_CATALOG,
@@ -102,6 +103,7 @@ import type { GuideScreen } from "./components/guide/guide-steps";
 import { DeferredContent } from "./components/DeferredContent";
 import { RoomKnockNotice } from "./components/RoomKnockNotice";
 import { IdentityScreen } from "./identity/IdentityScreen";
+import { trackCommand, UsageAnalytics } from "./usage-analytics";
 import { IdentityRoute, isIdentityRoute, safeReturnTo, SECURITY_QUERY } from "./identity/IdentityRoutes";
 import { agentSettingsSection } from "./settings/agent-settings-routes";
 import { signOut as endSession } from "./identity/sign-out";
@@ -233,21 +235,26 @@ export function App() {
 function ServerApp() {
   const [server, setServer] = useState(getServerOrigin);
   const [connectionVersion, setConnectionVersion] = useState(0);
+  const [session, setSession] = useState<SessionState>();
   const changeServer = () => {
     initialWorkspacePromise = undefined;
+    setSession(undefined);
     setServer(getServerOrigin());
     setConnectionVersion((current) => current + 1);
   };
 
   return <>
+    {session && <UsageAnalytics session={session} />}
     {server && <DesktopUpdater key={`${server}:${connectionVersion}`} />}
     {server
-      ? <ConnectedApp key={connectionVersion} onServerChanged={changeServer} />
+      ? <ConnectedApp key={connectionVersion} session={session} onSessionChange={setSession} onServerChanged={changeServer} />
       : <ServerScreen onConnected={changeServer} />}
   </>;
 }
 
-function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
+function ConnectedApp({ session, onSessionChange, onServerChanged }: {
+  session: SessionState | undefined; onSessionChange: (session: SessionState | undefined) => void; onServerChanged: () => void;
+}) {
   const [colorTheme, setColorTheme] = useState<ColorTheme>(getInitialColorTheme);
   const [corporateIdentity, setCorporateIdentity] = useState<CorporateIdentity>(() => structuredClone(DEFAULT_CORPORATE_IDENTITY));
   const [bootstrap, setBootstrap] = useState<BootstrapData>();
@@ -308,11 +315,12 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
   }, []);
 
   const applySession = useCallback((session: SessionState, data: BootstrapData | undefined) => {
+    onSessionChange(session);
     setOrganizationId(session.organizationId);
     setCorporateIdentity(data?.corporateIdentity ?? session.corporateIdentity);
     setBootstrap(data);
     setAuthState(session.setupRequired ? "setup" : data ? "signed-in" : session.user ? "no-access" : "signed-out");
-  }, []);
+  }, [onSessionChange]);
 
   const loadWorkspace = useCallback(async () => {
     const returnTo = safeReturnTo();
@@ -401,6 +409,7 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
 
   const signOut = async () => {
     await endSession();
+    onSessionChange(undefined);
     setBootstrap(undefined);
     setError(undefined);
     setAuthState("signed-out");
@@ -411,6 +420,7 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
       <IdentityScreen
         error={error}
         setupRequired={authState === "setup"}
+        analytics={session?.analytics ?? null}
         corporateIdentity={corporateIdentity}
         onSignedIn={() => void loadWorkspace()}
         onServerChanged={onServerChanged}
@@ -450,6 +460,7 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
   }
 
   const handleSessionExpired = () => {
+    onSessionChange(undefined);
     setBootstrap(undefined);
     setError("Session expired. Sign in again.");
     setAuthState("signed-out");
@@ -459,6 +470,7 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
     <Workspace
       key={bootstrap.currentUserId}
       initialData={bootstrap}
+      analytics={session?.analytics ?? null}
       organizationId={organizationId}
       colorTheme={colorTheme}
       onColorThemeChange={setColorTheme}
@@ -472,6 +484,7 @@ function ConnectedApp({ onServerChanged }: { onServerChanged: () => void }) {
 
 export function Workspace({
   initialData,
+  analytics = null,
   organizationId = null,
   colorTheme = "light",
   onColorThemeChange = () => undefined,
@@ -481,6 +494,7 @@ export function Workspace({
   onServerChanged,
 }: {
   initialData: BootstrapData;
+  analytics?: AnalyticsConfig | null;
   organizationId?: string | null;
   colorTheme?: ColorTheme;
   onColorThemeChange?: (theme: ColorTheme) => void;
@@ -1281,11 +1295,16 @@ export function Workspace({
     }
   }, [activeCall, activeConversationId, activePanel, announceOffscreenGong, callRequest.handle, currentMeeting, currentUser.availability, data.currentUserId, data.members, editingProposalId, placingOwnedAssetId, placingPublicAssetId, placingPurchaseAssetId, projectDraft?.id, displayGongRing, displayGroupReaction, displayReaction, floorId, gameOpen, handleSpotifyEvent, handleSpecialPropEvent, onCorporateIdentityChange, showToast]);
 
-  const { connection, snapshot, send } = useRealtime({
+  const { connection, snapshot, send: sendCommand } = useRealtime({
     floorId,
     onEvent: handleRealtimeEvent,
     onUnauthorized: onSessionExpired,
   });
+  const send = useCallback((command: ClientCommand): boolean => {
+    const sent = sendCommand(command);
+    if (sent) trackCommand(command);
+    return sent;
+  }, [sendCommand]);
   realtimeSendRef.current = send;
   const lastActivityAt = useRef(Date.now());
   const idlePresence = useRef(false);
@@ -1333,6 +1352,7 @@ export function Workspace({
   useEffect(() => {
     if (connection !== "online") callRequest.fail("Connection lost. Reconnect and try again.");
   }, [connection, callRequest.fail]);
+  useEffect(() => trackPage(activePanel ? `/${activePanel}` : "/"), [activePanel]);
   useEffect(() => { callRequest.clear(); }, [floorId, meetingId, activePanel === "build", callRequest.clear]);
   useEffect(() => { if (connection !== "online") workspaceCommand.clear(); }, [connection, workspaceCommand.clear]);
 
@@ -1738,6 +1758,7 @@ export function Workspace({
   const sendMessage = async (targetConversationId: string, body: string): Promise<boolean> => {
     try {
       await postMessage(targetConversationId, body);
+      track("Message sent");
       return true;
     } catch (reason) {
       showToast(reason instanceof Error ? reason.message : "Message could not be sent.");
@@ -3056,7 +3077,7 @@ export function Workspace({
         <MeetingsPanel meetings={visibleMeetings} rooms={allRooms} members={data.members} openingMeetingId={openingMeeting?.meetingId} onJoin={(meeting) => openMeeting(meeting, "full")} onClose={() => setActivePanel(null)} />
       )}
       {activePanel === "admin" && canManageMembers && <DeferredContent onClose={() => openPanel(null)}>
-        <ServerAdminDialog members={data.members} currentUser={currentUser} organization={organizationAdmin}
+        <ServerAdminDialog analytics={analytics} members={data.members} currentUser={currentUser} organization={organizationAdmin}
           corporateIdentity={data.corporateIdentity}
           onCorporateIdentitySave={saveCorporateIdentity}
           onCorporateLogoUpload={updateCorporateLogo} onCorporateLogoRemove={removeCorporateIdentityLogo} onClose={() => openPanel(null)} />

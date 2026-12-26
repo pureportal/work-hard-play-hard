@@ -115,6 +115,9 @@ The copied [`.env.example`](.env.example) contains the normal deployment setting
 | `AUTH_SECRET_PREVIOUS` | Previous `AUTH_SECRET` while rotating it, so existing sessions stay valid. |
 | `PASSWORD_BREACH_CHECK` | Reject passwords found in known breaches; set to `off` on servers without internet access. Defaults to `on`. |
 | `TRUST_PROXY` | Proxy addresses whose forwarded headers are trusted; defaults to `uniquelocal`. |
+| `ANALYTICS_PROVIDER` | `mimorii` or `swetrix` to measure how the office is used. People are asked first; without it nothing is measured. |
+| `ANALYTICS_URL` | Address of the analytics server, or a path your reverse proxy forwards to it, such as `/mimorii`. |
+| `ANALYTICS_SITE` | Site key in Mimorii or project ID in Swetrix. |
 
 When running the server directly, `HOST` defaults to `127.0.0.1`, `PORT` to `3001`, and `CLIENT_URL` to `http://127.0.0.1:5173`. In production, non-loopback client URLs must use HTTPS.
 
