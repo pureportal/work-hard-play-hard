@@ -32,23 +32,23 @@ importers:
   apps/client:
     dependencies:
       '@pureportal/analytics':
-        specifier: 0.36.13
-        version: 0.36.13(react@19.2.8)
+        specifier: 0.37.2
+        version: 0.37.2(react@19.2.8)
       '@pureportal/auth-react':
-        specifier: 0.36.13
-        version: 0.36.13(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8)
+        specifier: 0.37.2
+        version: 0.37.2(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8)
       '@pureportal/billing-catalog':
-        specifier: 0.36.13
-        version: 0.36.13
+        specifier: 0.37.2
+        version: 0.37.2
       '@pureportal/billing-react':
-        specifier: 0.36.13
-        version: 0.36.13(react@19.2.8)
+        specifier: 0.37.2
+        version: 0.37.2(react@19.2.8)
       '@pureportal/catalog':
-        specifier: 0.36.13
-        version: 0.36.13
+        specifier: 0.37.2
+        version: 0.37.2
       '@pureportal/integrations-react':
-        specifier: 0.36.13
-        version: 0.36.13(@pureportal/auth-react@0.36.13(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8))(react@19.2.8)
+        specifier: 0.37.2
+        version: 0.37.2(@pureportal/auth-react@0.37.2(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8))(react@19.2.8)
       '@tauri-apps/api':
         specifier: ^2.12.0
         version: 2.12.0
@@ -90,11 +90,11 @@ importers:
         specifier: 1.66.1
         version: 1.66.1
       '@pureportal/api-style':
-        specifier: 0.36.13
-        version: 0.36.13
+        specifier: 0.37.2
+        version: 0.37.2
       '@pureportal/parity':
-        specifier: 0.36.13
-        version: 0.36.13(@playwright/test@1.66.1)
+        specifier: 0.37.2
+        version: 0.37.2(@playwright/test@1.66.1)
       '@tauri-apps/cli':
         specifier: ^2.12.0
         version: 2.12.0
@@ -153,35 +153,35 @@ importers:
         specifier: 1.17.3
         version: 1.17.3(fastify@5.12.1)(ws@8.21.3)
       '@pureportal/analytics':
-        specifier: 0.36.13
-        version: 0.36.13(react@19.2.8)
+        specifier: 0.37.2
+        version: 0.37.2(react@19.2.8)
       '@pureportal/api':
-        specifier: 0.36.13
-        version: 0.36.13(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
+        specifier: 0.37.2
+        version: 0.37.2(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
       '@pureportal/auth':
-        specifier: 0.36.13
-        version: 0.36.13(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(pg@8.23.1)
+        specifier: 0.37.2
+        version: 0.37.2(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(pg@8.23.1)
       '@pureportal/billing':
-        specifier: 0.36.13
-        version: 0.36.13(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
+        specifier: 0.37.2
+        version: 0.37.2(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
       '@pureportal/billing-catalog':
-        specifier: 0.36.13
-        version: 0.36.13
+        specifier: 0.37.2
+        version: 0.37.2
       '@pureportal/catalog':
-        specifier: 0.36.13
-        version: 0.36.13
+        specifier: 0.37.2
+        version: 0.37.2
       '@pureportal/discovery':
-        specifier: 0.36.13
-        version: 0.36.13
+        specifier: 0.37.2
+        version: 0.37.2
       '@pureportal/oauth':
-        specifier: 0.36.13
-        version: 0.36.13(pg@8.23.1)
+        specifier: 0.37.2
+        version: 0.37.2(pg@8.23.1)
       '@pureportal/server':
-        specifier: 0.36.13
-        version: 0.36.13(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(fastify@5.12.1)(pg@8.23.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(ws@8.21.3)
+        specifier: 0.37.2
+        version: 0.37.2(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(fastify@5.12.1)(pg@8.23.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(ws@8.21.3)
       '@pureportal/webhooks':
-        specifier: 0.36.13
-        version: 0.36.13(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
+        specifier: 0.37.2
+        version: 0.37.2(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
       '@workhard/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -208,14 +208,14 @@ importers:
         specifier: 7.1.14
         version: 7.1.14
       '@pureportal/api-style':
-        specifier: 0.36.13
-        version: 0.36.13
+        specifier: 0.37.2
+        version: 0.37.2
       '@pureportal/conformance':
-        specifier: 0.36.13
-        version: 0.36.13(vitest@4.1.11(@types/node@24.13.3)(jsdom@26.1.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)))(zod@4.6.7)
+        specifier: 0.37.2
+        version: 0.37.2(vitest@4.1.11(@types/node@24.13.3)(jsdom@26.1.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)))(zod@4.6.7)
       '@pureportal/evals':
-        specifier: 0.36.13
-        version: 0.36.13
+        specifier: 0.37.2
+        version: 0.37.2
       '@types/node':
         specifier: ^24.3.0
         version: 24.13.3
@@ -253,8 +253,8 @@ importers:
   packages/shared:
     dependencies:
       '@pureportal/analytics':
-        specifier: 0.36.13
-        version: 0.36.13(react@19.2.8)
+        specifier: 0.37.2
+        version: 0.37.2(react@19.2.8)
     devDependencies:
       typescript:
         specifier: ^5.9.2
@@ -1137,91 +1137,91 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  '@pureportal/analytics@0.36.13':
-    resolution: {integrity: sha512-IlW0YtnzDJtNgGGgsJo4wmlbduyKpx1SoC9YYfhPiJ7JA+mmmAbmHjuYsTjAJQMCCvOGwz0Fp32RDcda2lYj6w==, tarball: https://npm.pkg.github.com/download/@pureportal/analytics/0.36.13/6b20c2cc21f39c0d7c3e105b98cb1b2c6be1f49a}
+  '@pureportal/analytics@0.37.2':
+    resolution: {integrity: sha512-U4oAbBrDdhujsmORriolxzDNkxRKgmNx1NPbsAuIGVavLboBO4zdMWTdxICfCovd/vqjffvZ68U277MqlGM6WQ==, tarball: https://npm.pkg.github.com/download/@pureportal/analytics/0.37.2/decf0c068a0ee044ac02e5e8f89c5d6e6b30c8b3}
     peerDependencies:
       react: ^19.0.0
 
-  '@pureportal/api-style@0.36.13':
-    resolution: {integrity: sha512-aS9wBJA1ZzHHR393OBe/ZRa2pDCbmbim+LKiZf5btgDy8tX4GdxElbfIXpV2QQWsQFEk+941HS9iLMIFYkDlIg==, tarball: https://npm.pkg.github.com/download/@pureportal/api-style/0.36.13/150dc102d3f3a7bfe6a6176c789fa1d24c1a6b50}
+  '@pureportal/api-style@0.37.2':
+    resolution: {integrity: sha512-z6wiaaUHzlZhBpsXk+OYcgYH4OEiRP1//wLWF89Kg+Rh+VTN/k4e4+8CZS3cfnqcSZ3dn/c5ugY25k0cMAGWQw==, tarball: https://npm.pkg.github.com/download/@pureportal/api-style/0.37.2/d8448e31eff4c75c23a3f344de3655fbce5f867e}
     hasBin: true
 
-  '@pureportal/api@0.36.13':
-    resolution: {integrity: sha512-une/Zot0r3LkkQWzpuvolBmA+TxIJpUuKPjLPV6hhP/P4wkz9O35eOmOZ7t1DbhSI/DjLGH6fFHhaluxVRFBkA==, tarball: https://npm.pkg.github.com/download/@pureportal/api/0.36.13/607a31c3e1b4b8067160495c8851386e9031b757}
+  '@pureportal/api@0.37.2':
+    resolution: {integrity: sha512-ufEjAReXMD5C4G62eXfJL4Nt0WS1PRMgjkDL1bLPsHFTdbpTtse9ztUjN8mvCd+ikzd54AwpIKuc1btzTvNmOQ==, tarball: https://npm.pkg.github.com/download/@pureportal/api/0.37.2/ea57d2c44e6f5efd5912854ccf786dda1aeb1364}
     engines: {node: '>=24.7.0'}
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/auth-react@0.36.13':
-    resolution: {integrity: sha512-Sb74mNRctUEZs/u+nwUvlmjj6ScmSmzf3ndbzerE6C6+Lto/uyF1Lv7QxuHNewrzLLB+huK7dxEkFCpo4xEUmg==, tarball: https://npm.pkg.github.com/download/@pureportal/auth-react/0.36.13/98b82c532045cb6e4a5302b4d0af9a49e51a43e0}
+  '@pureportal/auth-react@0.37.2':
+    resolution: {integrity: sha512-YCKlCiYMWy2mn0LbR57I1Ob2vTXtwFnhDLDe5Uiml6dzxARre8sI2EsLHtlIgFiYrEOv0HmKq4e5Gh698a8SGA==, tarball: https://npm.pkg.github.com/download/@pureportal/auth-react/0.37.2/d96838d3e5c57aec366288f8de6aabfe1ca18f9d}
     peerDependencies:
       react: ^19.2.0
 
-  '@pureportal/auth@0.36.13':
-    resolution: {integrity: sha512-3Ny2qfX5FZGshQjxLIfSpU7n7mRpi7WTCW3Ib3syLzJysdB+fwIJ4huRAr3W6uVmddZmZpmHpIGwewBAdDFaSQ==, tarball: https://npm.pkg.github.com/download/@pureportal/auth/0.36.13/837f8e2f56125b357d23f28ce9f58604b5063411}
+  '@pureportal/auth@0.37.2':
+    resolution: {integrity: sha512-s8bGCmZWD8fRvqOriS9k3xkWKy6ZClavDqRTc4FHLCDE659gZHxLLmpiH0lUMuncMsmxpnUZzkvdYmlABb0K3g==, tarball: https://npm.pkg.github.com/download/@pureportal/auth/0.37.2/95ad3f240da81d201263b8d30d5511166100ced9}
     engines: {node: '>=24.7.0'}
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/billing-catalog@0.36.13':
-    resolution: {integrity: sha512-FFlxuFE81JG15pLeFIBndHNeaMW4bgumIA3qD0DVDwU5RpE5ULgw3DH3BYT9mhr8+lumNZq7hawznC1rufVY5w==, tarball: https://npm.pkg.github.com/download/@pureportal/billing-catalog/0.36.13/42acb20a8403e4f45f86e5f1b30af1f83e2a7fab}
+  '@pureportal/billing-catalog@0.37.2':
+    resolution: {integrity: sha512-Zai3293AYUw/1DjI4I2CdmRXNwoJKCI0WwHE2aIu+grnu8uDLE6c+eRKORrvjlw/zK7XWZ6zDEgH9kFKwIN4lw==, tarball: https://npm.pkg.github.com/download/@pureportal/billing-catalog/0.37.2/876778910855bf88b46323c30a47d8beaed879a7}
 
-  '@pureportal/billing-react@0.36.13':
-    resolution: {integrity: sha512-Wd20c6Q1KFnt4a/Bqh9GryE4zYM2yZzOiDKPvZTI5p+juSJLFgeVvwQaF8HQ08ZjLvfusU3Aqo+y+m47i9QDCw==, tarball: https://npm.pkg.github.com/download/@pureportal/billing-react/0.36.13/1315302fc520796a764a3ebcad75dde68c4cd231}
+  '@pureportal/billing-react@0.37.2':
+    resolution: {integrity: sha512-/TQEkakwYac85YAwDL3eFtzajuiQxpUet8K8iry9sj2Mzo3PS4/v05BMiykwU1CJ4dnBLpkgRdjkzpoqjPKxbA==, tarball: https://npm.pkg.github.com/download/@pureportal/billing-react/0.37.2/b90f7d11020c32e979551c0034fa02ed2ecdc0f6}
     peerDependencies:
       react: ^18.3.0 || ^19.0.0
 
-  '@pureportal/billing@0.36.13':
-    resolution: {integrity: sha512-4qshlgYY7NHtiQe0tbmwiSTakIwsXJIF1wQ8/1Kcdf6MTkHyrZZCJgFLmtv0025IWjMgG3Kru+DH6Q/QzR7+mA==, tarball: https://npm.pkg.github.com/download/@pureportal/billing/0.36.13/7ba38ab303c0f96661fb0aa11b8adc4b5d8311a9}
+  '@pureportal/billing@0.37.2':
+    resolution: {integrity: sha512-2prFntw/i4GhLpBZO5asSo3Ob0uk3a8qQIW73R5mJXE7/PN+dOZDFRjFpLpPAre/DdNYDg09N7ylV6BtC248Eg==, tarball: https://npm.pkg.github.com/download/@pureportal/billing/0.37.2/d9052d8f88d2d3d49647e71e64199cba424589ea}
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/catalog@0.36.13':
-    resolution: {integrity: sha512-YKciXS1UldysgBLqc6dukKqr5ob00BiBwFGvinylFoKZbMxr9t42NAWP/IMBARGq6tkxGx4v+BRuT4EHD7wrZw==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.36.13/75edcf4085cea23feb6d05807878a250d086dd5a}
+  '@pureportal/catalog@0.37.2':
+    resolution: {integrity: sha512-nJgKOBob2JrrMrRyQu2YUae2W1wQu7Kcix3/OyBXVstWCrQTQhTFT+kO2wF0Z3Gtns3EqZxbsiugsNiz0R2F5g==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.37.2/12caefbe3f282484cfc132a6e78b07b961641293}
 
-  '@pureportal/conformance@0.36.13':
-    resolution: {integrity: sha512-4Zsa5nF7vefaXmCzmBuxzo2Fxvjgv+R8whUZLYwPiQCt7azvbM8y34x6WyiIhlE9QKkqIGO0SG8DQ2Yg+pq4JA==, tarball: https://npm.pkg.github.com/download/@pureportal/conformance/0.36.13/63d3ce0ca3b6b1d74212922f309c6c5aa4d4fa62}
+  '@pureportal/conformance@0.37.2':
+    resolution: {integrity: sha512-eDojpqvE8Et3Wd36bxAjnwAMOK7eYMgnKI4yKRmL3D7H0wg6ZUNmUU1PBj+0mqL5XtQwTxUZtciCMjFmdECn5Q==, tarball: https://npm.pkg.github.com/download/@pureportal/conformance/0.37.2/f93e0991370f9420d9097131dbb1b47102d1fac4}
     hasBin: true
     peerDependencies:
       vitest: ^5.1.2
 
-  '@pureportal/discovery@0.36.13':
-    resolution: {integrity: sha512-s2JZ5v+uSuEXeyYPkgvs8g0G7CuSNsKCSJU9cCyk3hl4gvPeo9FoY9U7Z2Yi5M8iyB83/0hHsr5w8r1prBbAzA==, tarball: https://npm.pkg.github.com/download/@pureportal/discovery/0.36.13/cc643fcddd536ae8639cf34b985093a3174a8fe6}
+  '@pureportal/discovery@0.37.2':
+    resolution: {integrity: sha512-iMadm5pN4IhHitKioPFpqwL8TRt0uhoat+PUqcAnlUiTLmPOJlrs0q51HCF5WzYAlrp/k9LDPH7CRtEfVYAQtA==, tarball: https://npm.pkg.github.com/download/@pureportal/discovery/0.37.2/3478a14648c22e3501e5667f4e28b9ef4d7fa671}
 
-  '@pureportal/evals@0.36.13':
-    resolution: {integrity: sha512-5+WYFEnUBwR+CVxIbws/yfNFCJtc9RU3m9rBaKQ/KVuofiHO+jP7on91SfPCD6FaFvmqLa4+aUPOHyt4RpXPnw==, tarball: https://npm.pkg.github.com/download/@pureportal/evals/0.36.13/7774c9c04c427c36515c4ec540ce5c3baf81a6d7}
+  '@pureportal/evals@0.37.2':
+    resolution: {integrity: sha512-fNu74PzK9q45a879R4PmBhnqtAOpUQMXKc/xpmY11kuSqwUjap8FXtKBzdvLdagdiwLvQxzu6P+V8VUKkR0ASA==, tarball: https://npm.pkg.github.com/download/@pureportal/evals/0.37.2/36fb344e4120931b2fb71b39fba471d29bff232a}
     hasBin: true
 
-  '@pureportal/integrations-react@0.36.13':
-    resolution: {integrity: sha512-9ZfuQkHrLsLywboRB4tdPKZ5O6AsfhcrsmnWFTi+0HVO1NeIBZxL3rfO3LJlhIYOph3QqMvJj5MzF8FxZ+0rzw==, tarball: https://npm.pkg.github.com/download/@pureportal/integrations-react/0.36.13/52ce3e3d5d607e3131de1198b7d5e7ffc879dfd5}
+  '@pureportal/integrations-react@0.37.2':
+    resolution: {integrity: sha512-QmJu6fkv1u1zKQzSye4EA2wBQ72WEf5T9NbVQhiWqw/XHuRCaTotDs55v6mIanjnZFM05jyBsRBDt4L90hLs9w==, tarball: https://npm.pkg.github.com/download/@pureportal/integrations-react/0.37.2/45c6f5d955b315c794485247b62664641ca11644}
     peerDependencies:
-      '@pureportal/auth-react': ^0.36.13
+      '@pureportal/auth-react': ^0.37.2
       react: ^19.0.0
 
-  '@pureportal/net@0.36.13':
-    resolution: {integrity: sha512-08yG/jDugLOEDShqi5LRkT8ljxwcl9uCZNS8kmJ8P85Vpd063iWE+b8MIaotTaDJtJBjhjq7V3CSJvwilJnqig==, tarball: https://npm.pkg.github.com/download/@pureportal/net/0.36.13/2f8d03697f6e649446c10dfd0cff211acd051cb3}
+  '@pureportal/net@0.37.2':
+    resolution: {integrity: sha512-kBXc21jK7FIgYJ6oUbgCbjECULSwRCGkEQKF1IhgAazFH6dW0Pim1Pqrs0vbc8XQNeKufE3xqWawT2gOIVsZXg==, tarball: https://npm.pkg.github.com/download/@pureportal/net/0.37.2/853a73ffe09e78dde2dc8c7307cfdb0706b3749e}
     engines: {node: '>=24.7.0'}
 
-  '@pureportal/oauth@0.36.13':
-    resolution: {integrity: sha512-XfbfMoiS4HAH9iDdrgkaZBytM7s2eJ5Tmm70/55e07XRcRKpgDf94wsqe9wNfsnLN3N/uMmWH6E96poruCbKzQ==, tarball: https://npm.pkg.github.com/download/@pureportal/oauth/0.36.13/998bffb9f20ca6a982f7ba453f98c882c0df06c3}
+  '@pureportal/oauth@0.37.2':
+    resolution: {integrity: sha512-TbjNx4bRNdcmDNGsf57a0XoY3mEUjkcz9u8mKwFG03alz95ztMpXn6MoUtqKlFNlltZ2BnsgS2+FWe3BGVGVdA==, tarball: https://npm.pkg.github.com/download/@pureportal/oauth/0.37.2/1ce8b8bd6fa039c52eb39f64dff26cd95f6b94c2}
     engines: {node: '>=24.7.0'}
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/parity@0.36.13':
-    resolution: {integrity: sha512-6gzMBD4Uds0TmoDVaqab4NQl7RXjiV+AjTTPsfCtNJq5m4PMhForEXlABItSNKsTSD/g8WyGcD6EJ3msOEkDHA==, tarball: https://npm.pkg.github.com/download/@pureportal/parity/0.36.13/b925423c6df7928549acb3504450f4820f112958}
+  '@pureportal/parity@0.37.2':
+    resolution: {integrity: sha512-V2FCAsSHY2tYg+z9PuawYNnj3PLUWcJ1slBPYRsm19Zvwoi3YAdho5VlIr3329dxdp26eIMi1fagSnS11wlkJw==, tarball: https://npm.pkg.github.com/download/@pureportal/parity/0.37.2/e58177e255ad04973650cdc30eebe2c3bced2f85}
     hasBin: true
     peerDependencies:
       '@playwright/test': ^1.65.0
 
-  '@pureportal/server@0.36.13':
-    resolution: {integrity: sha512-wbVnd+6hXHD76mS3F/OXGxT2/3hYWN3FlWyPuxCTXUtSrbhSKXo5ElFXVaZlgFfgC9HK1Acmelp613k2ZdAMWA==, tarball: https://npm.pkg.github.com/download/@pureportal/server/0.36.13/f99a9ea3ab4865d9314e52ab0f1e4708c7ad2331}
+  '@pureportal/server@0.37.2':
+    resolution: {integrity: sha512-AcepbCa2pzNqRKQHEr7UHwgQp9xKa9X3a2MWSaDwiJbwY98J0TrkpJoJN457NgAAJVql4bCaoeVrITqlL8Lrgg==, tarball: https://npm.pkg.github.com/download/@pureportal/server/0.37.2/aee9923dffaf1b6e38eaaabe7e37e99eafc9efdc}
     engines: {node: '>=24.7.0'}
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/webhooks@0.36.13':
-    resolution: {integrity: sha512-DjgLMx95vwmlr89hR2K0YnND6nJq1DuMeRTaYkZbaTUS7SCRfxRIHtSpEMRe6wu8V+vEpgXTlvKK7sabbFpEdA==, tarball: https://npm.pkg.github.com/download/@pureportal/webhooks/0.36.13/7dbb2e8056a21594158e4481077ba660cd19d251}
+  '@pureportal/webhooks@0.37.2':
+    resolution: {integrity: sha512-2uykjV1Qcb/wuWqYf4iF0v6Uxd2gsRBr6WqmgHYcdnefZKDqE3OmJDjfBZqDFf0m09z/7nizFT/QS0SYJRY3BA==, tarball: https://npm.pkg.github.com/download/@pureportal/webhooks/0.37.2/c7cb87aaaca890dc5addfbab328838e8badd1325}
     engines: {node: '>=24.7.0'}
     peerDependencies:
       pg: ^8.23.1
@@ -3203,6 +3203,7 @@ packages:
 
   openapi-typescript@7.13.0:
     resolution: {integrity: sha512-EFP392gcqXS7ntPvbhBzbF8TyBA+baIYEm791Hy5YkjDYKTnk/Tn5OQeKm5BIZvJihpp8Zzr4hzx0Irde1LNGQ==}
+    deprecated: openapi-typescript is in maintenance mode, and will not be getting any new updates or security fixes. please move to an alternative package.
     hasBin: true
     peerDependencies:
       typescript: ^5.x
@@ -5102,12 +5103,12 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  '@pureportal/analytics@0.36.13(react@19.2.8)':
+  '@pureportal/analytics@0.37.2(react@19.2.8)':
     dependencies:
       react: 19.2.8
       web-vitals: 6.2.3
 
-  '@pureportal/api-style@0.36.13':
+  '@pureportal/api-style@0.37.2':
     dependencies:
       '@stoplight/spectral-core': 1.24.1
       '@stoplight/spectral-functions': 1.11.1
@@ -5118,13 +5119,13 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@pureportal/api@0.36.13(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)':
+  '@pureportal/api@0.37.2(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)':
     dependencies:
       '@orpc/contract': 1.17.3
       '@orpc/openapi': 1.17.3(fastify@5.12.1)(ws@8.21.3)
       '@orpc/server': 1.17.3(fastify@5.12.1)(ws@8.21.3)
       '@orpc/zod': 1.17.3(@orpc/contract@1.17.3)(@orpc/server@1.17.3(fastify@5.12.1)(ws@8.21.3))(fastify@5.12.1)(ws@8.21.3)(zod@4.6.7)
-      '@pureportal/oauth': 0.36.13(pg@8.23.1)
+      '@pureportal/oauth': 0.37.2(pg@8.23.1)
       pg: 8.23.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -5133,10 +5134,10 @@ snapshots:
       - fastify
       - ws
 
-  '@pureportal/auth-react@0.36.13(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8)':
+  '@pureportal/auth-react@0.37.2(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8)':
     dependencies:
-      '@pureportal/analytics': 0.36.13(react@19.2.8)
-      '@pureportal/catalog': 0.36.13
+      '@pureportal/analytics': 0.37.2(react@19.2.8)
+      '@pureportal/catalog': 0.37.2
       '@simplewebauthn/browser': 14.0.0
       altcha-lib: 2.10.0(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)
       qrcode.react: 4.2.0(react@19.2.8)
@@ -5158,9 +5159,9 @@ snapshots:
       - h3
       - hono
 
-  '@pureportal/auth@0.36.13(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(pg@8.23.1)':
+  '@pureportal/auth@0.37.2(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(pg@8.23.1)':
     dependencies:
-      '@pureportal/net': 0.36.13
+      '@pureportal/net': 0.37.2
       '@simplewebauthn/server': 14.1.0
       altcha-lib: 2.10.0(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)
       jose: 6.3.1
@@ -5183,17 +5184,17 @@ snapshots:
       - h3
       - hono
 
-  '@pureportal/billing-catalog@0.36.13': {}
+  '@pureportal/billing-catalog@0.37.2': {}
 
-  '@pureportal/billing-react@0.36.13(react@19.2.8)':
+  '@pureportal/billing-react@0.37.2(react@19.2.8)':
     dependencies:
-      '@pureportal/billing-catalog': 0.36.13
+      '@pureportal/billing-catalog': 0.37.2
       react: 19.2.8
 
-  '@pureportal/billing@0.36.13(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)':
+  '@pureportal/billing@0.37.2(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)':
     dependencies:
-      '@pureportal/billing-catalog': 0.36.13
-      '@pureportal/webhooks': 0.36.13(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
+      '@pureportal/billing-catalog': 0.37.2
+      '@pureportal/webhooks': 0.37.2(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
       pg: 8.23.1
     transitivePeerDependencies:
       - '@opentelemetry/api'
@@ -5201,59 +5202,59 @@ snapshots:
       - fastify
       - ws
 
-  '@pureportal/catalog@0.36.13': {}
+  '@pureportal/catalog@0.37.2': {}
 
-  '@pureportal/conformance@0.36.13(vitest@4.1.11(@types/node@24.13.3)(jsdom@26.1.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)))(zod@4.6.7)':
+  '@pureportal/conformance@0.37.2(vitest@4.1.11(@types/node@24.13.3)(jsdom@26.1.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12)))(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/client': 2.4.0
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
-      '@pureportal/catalog': 0.36.13
+      '@pureportal/catalog': 0.37.2
       vitest: 4.1.11(@types/node@24.13.3)(jsdom@26.1.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(tsx@4.23.12))
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
       - zod
 
-  '@pureportal/discovery@0.36.13':
+  '@pureportal/discovery@0.37.2':
     dependencies:
       bonjour-service: 1.4.4
 
-  '@pureportal/evals@0.36.13':
+  '@pureportal/evals@0.37.2':
     dependencies:
-      '@pureportal/catalog': 0.36.13
+      '@pureportal/catalog': 0.37.2
 
-  '@pureportal/integrations-react@0.36.13(@pureportal/auth-react@0.36.13(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8))(react@19.2.8)':
+  '@pureportal/integrations-react@0.37.2(@pureportal/auth-react@0.37.2(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8))(react@19.2.8)':
     dependencies:
-      '@pureportal/auth-react': 0.36.13(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8)
-      '@pureportal/catalog': 0.36.13
+      '@pureportal/auth-react': 0.37.2(@fastify/cors@11.3.0)(cors@2.8.6)(express@5.3.0)(fastify@5.12.1)(hono@4.13.27)(react@19.2.8)
+      '@pureportal/catalog': 0.37.2
       react: 19.2.8
       zod: 4.6.7
 
-  '@pureportal/net@0.36.13':
+  '@pureportal/net@0.37.2':
     dependencies:
       ipaddr.js: 2.5.0
       undici: 8.14.1
 
-  '@pureportal/oauth@0.36.13(pg@8.23.1)':
+  '@pureportal/oauth@0.37.2(pg@8.23.1)':
     dependencies:
-      '@pureportal/catalog': 0.36.13
-      '@pureportal/net': 0.36.13
+      '@pureportal/catalog': 0.37.2
+      '@pureportal/net': 0.37.2
       pg: 8.23.1
       zod: 4.6.7
 
-  '@pureportal/parity@0.36.13(@playwright/test@1.66.1)':
+  '@pureportal/parity@0.37.2(@playwright/test@1.66.1)':
     dependencies:
       '@playwright/test': 1.66.1
-      '@pureportal/catalog': 0.36.13
+      '@pureportal/catalog': 0.37.2
 
-  '@pureportal/server@0.36.13(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(fastify@5.12.1)(pg@8.23.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(ws@8.21.3)':
+  '@pureportal/server@0.37.2(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(fastify@5.12.1)(pg@8.23.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(ws@8.21.3)':
     dependencies:
       '@modelcontextprotocol/ext-apps': 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.6.7)
       '@modelcontextprotocol/server': 2.4.0
       '@orpc/server': 1.17.3(fastify@5.12.1)(ws@8.21.3)
-      '@pureportal/api': 0.36.13(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
-      '@pureportal/catalog': 0.36.13
-      '@pureportal/oauth': 0.36.13(pg@8.23.1)
+      '@pureportal/api': 0.37.2(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
+      '@pureportal/catalog': 0.37.2
+      '@pureportal/oauth': 0.37.2(pg@8.23.1)
       pg: 8.23.1
       quickjs-emscripten: 0.32.0
       zod: 4.6.7
@@ -5267,11 +5268,11 @@ snapshots:
       - react-dom
       - ws
 
-  '@pureportal/webhooks@0.36.13(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)':
+  '@pureportal/webhooks@0.37.2(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)':
     dependencies:
       '@orpc/server': 1.17.3(fastify@5.12.1)(ws@8.21.3)
-      '@pureportal/api': 0.36.13(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
-      '@pureportal/net': 0.36.13
+      '@pureportal/api': 0.37.2(fastify@5.12.1)(pg@8.23.1)(ws@8.21.3)
+      '@pureportal/net': 0.37.2
       pg: 8.23.1
       zod: 4.6.7
     transitivePeerDependencies:
