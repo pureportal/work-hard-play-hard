@@ -253,7 +253,7 @@ try {
     ["g1", "f3", "Nf3"], ["g8", "f6", "Nf6"],
     ["f3", "g1", "Ng1"], ["f6", "g8", "Ng8"],
   ]);
-  await mayaPage.click(".chess-claim-button");
+  await mayaPage.click("::-p-text(Claim draw)");
   await mayaPage.waitForFunction(() => document.querySelector(".chess-status")?.textContent?.includes("Threefold repetition"));
   await closeChess(mayaPage);
   await closeChess(leoPage);
@@ -534,8 +534,8 @@ async function playSequence(white: Page, black: Page, matchId: string, moves: [s
 
 async function finishByAgreement(white: Page, black: Page): Promise<void> {
   await white.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>(".chess-game-actions button")].find((button) => button.textContent === "Offer draw")?.click());
-  await black.waitForSelector(".chess-draw-response", { visible: true });
-  await black.click(".chess-draw-response .primary-button");
+  await black.waitForSelector(".chess-game-actions .primary-button", { visible: true });
+  await black.click(".chess-game-actions .primary-button");
   await white.waitForFunction(() => document.querySelector(".chess-status")?.textContent?.includes("By agreement"));
   await closeChess(white);
   await closeChess(black);
