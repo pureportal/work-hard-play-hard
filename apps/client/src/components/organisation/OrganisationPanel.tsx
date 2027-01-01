@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { isUnitWithin, type Member, type OrganisationEdit, type OrganisationState } from "@workhard/shared";
+import { MessageSlot } from "../MessageSlot";
 import { SurfaceHeader } from "../SurfaceHeader";
 import { OrganisationTree, type OrganisationSelection } from "./OrganisationTree";
 import "../../organisation.css";
@@ -74,9 +75,9 @@ export function OrganisationPanel({ equalTeam = false, organisation, members, cu
       </section>}
   </>;
   return <aside className="side-panel organisation-panel" aria-label="Organisation">
-    <SurfaceHeader className="panel-header" title="Organisation" onClose={onClose} />
+    <SurfaceHeader className="panel-header" title="Organisation" onClose={onClose}
+      actions={<MessageSlot className="surface-header-error">{error}</MessageSlot>} />
     <div className="panel-scroll organisation-content">
-      {error && <p role="alert">{error}</p>}
       {canPropose && <button className="secondary-button" disabled={pending} onClick={() => { setCreating({ parentId: null }); setSelection(undefined); }}>Add unit</button>}
       {creating?.parentId === null && editor}
       <OrganisationTree organisation={organisation} members={members} currentUserId={currentUserId} pending={pending} onEdit={onEdit}

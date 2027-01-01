@@ -20,7 +20,7 @@ export function ArcadeLobby({ lobby, members, currentUserId, pending, onStart }:
       <button type="button" aria-pressed={isSolo} onClick={() => setSolo(true)}>Solo</button>
       <button type="button" aria-pressed={!isSolo} onClick={() => setSolo(false)}>Together</button>
     </div>}
-    {!isSolo && <div className="arcade-lobby-players">{lobby.participantIds.map((userId) => <span key={userId}>{userId === currentUserId ? "You" : members.find((member) => member.id === userId)?.name ?? "Player"}</span>)}</div>}
     <button type="button" className="primary-button" disabled={pending || !ready} onClick={() => onStart(isSolo)}>{pending ? "Starting…" : ready ? "Play" : "Waiting for player"}</button>
+    {!isSolo && <div className="arcade-lobby-players">{lobby.participantIds.map((userId) => <span key={userId}>{userId === currentUserId ? "You" : members.find((member) => member.id === userId)?.name ?? "Player"}</span>)}</div>}
   </aside>;
 }

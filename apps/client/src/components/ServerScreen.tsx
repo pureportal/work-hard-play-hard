@@ -10,7 +10,7 @@ export function ServerScreen({ onConnected, error }: { onConnected: () => void; 
           <span><BrandMark identity={DEFAULT_CORPORATE_IDENTITY} size={27} /></span>
           <h1 id="server-title">Connect to your server</h1>
         </header>
-        {error && <output className="auth-error" role="alert">{error}</output>}
+        {error && <p className="auth-error" role="alert">{error}</p>}
         <ServerConnectionForm onConnected={onConnected} />
       </section>
     </div>

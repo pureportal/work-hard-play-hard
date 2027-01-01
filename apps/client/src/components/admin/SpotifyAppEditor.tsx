@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { SpotifyAdminSettings, SpotifyAppSettings } from "@workhard/shared";
 import { fetchSpotifyAdminSettings, updateSpotifyAdminSettings } from "../../office-api/spotify";
+import { MessageSlot } from "../MessageSlot";
+import { StableLabel } from "../StableLabel";
 import { OAuthRedirectUriField } from "./OAuthRedirectUriField";
 import { getRecommendedRedirectUri } from "./oauth-redirect-uri";
 
@@ -20,7 +22,7 @@ export function SpotifyAppEditor() {
   }, [recommendedUri]);
   const settings: SpotifyAppSettings = { clientId: clientId.trim(), redirectUri: clientId.trim() ? redirectUri.trim() : "" };
   const changed = Boolean(saved && (saved.clientId !== settings.clientId || saved.redirectUri !== settings.redirectUri));
-  return <form className="admin-settings-form" onSubmit={async (event) => {
+  return <form className="admin-settings-form" aria-busy={!saved && !error} onSubmit={async (event) => {
     event.preventDefault();
     if (!saved || busy || !changed) return;
     setBusy(true);
@@ -34,7 +36,7 @@ export function SpotifyAppEditor() {
   }}>
     <div className="admin-integration-setup">
       <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Open Spotify developer dashboard</a>
-      <details open={saved?.clientId === ""}>
+      <details>
         <summary>Setup steps</summary>
         <ol>
           <li>Create a Web API app.</li>
@@ -46,11 +48,15 @@ export function SpotifyAppEditor() {
     <fieldset disabled={!saved || busy}>
       <label>Client ID<input value={clientId} maxLength={128} onChange={(event) => setClientId(event.target.value)} autoComplete="off" /></label>
       <OAuthRedirectUriField provider="spotify" value={redirectUri} recommendedUri={recommendedUri} required={Boolean(settings.clientId)} onChange={setRedirectUri} />
-      {clientId && !saved?.encryptionReady && <p role="status">Set SPOTIFY_TOKEN_KEY on the server to enable Spotify.</p>}
-      {changed && saved?.clientId && <p>Saving disconnects Spotify for everyone.</p>}
-      <button className="primary-button" disabled={!changed}>{busy ? "Saving…" : "Save Spotify"}</button>
+      <MessageSlot role="status">{clientId && saved && !saved.encryptionReady
+        ? "Set SPOTIFY_TOKEN_KEY on the server to enable Spotify."
+        : changed && saved?.clientId && "Saving disconnects Spotify for everyone."}</MessageSlot>
+      <div className="message-actions">
+        <button className="primary-button" disabled={!changed}>
+          <StableLabel options={["Save Spotify", "Saving…"]}>{busy ? "Saving…" : "Save Spotify"}</StableLabel>
+        </button>
+        <MessageSlot className="settings-error">{error}</MessageSlot>
+      </div>
     </fieldset>
-    {error && <p role="alert">{error}</p>}
-    {!saved && !error && <p role="status">Loading…</p>}
   </form>;
 }

@@ -87,6 +87,11 @@ export function FallingBlocksLobby({
         </label>}
       </div>
 
+      <button className="primary-button falling-blocks-start-button" disabled={pending || !lobby.participantIds.includes(currentUserId) || (mode === "multiplayer" && participants.length < 2)} onClick={() => onStart(mode === "solo", settings)}>
+        <Play size={16} fill="currentColor" />
+        {pending ? "Starting…" : mode === "multiplayer" && participants.length < 2 ? "Waiting for player" : "Play"}
+      </button>
+
       {mode === "multiplayer" && <section className="game-lobby-roster" aria-label="Players">
         <div className="game-lobby-roster-heading"><h3>Players</h3><span>Best</span></div>
         <ul>
@@ -99,11 +104,6 @@ export function FallingBlocksLobby({
           ))}
         </ul>
       </section>}
-
-      <button className="primary-button falling-blocks-start-button" disabled={pending || !lobby.participantIds.includes(currentUserId) || (mode === "multiplayer" && participants.length < 2)} onClick={() => onStart(mode === "solo", settings)}>
-        <Play size={16} fill="currentColor" />
-        {pending ? "Starting…" : mode === "multiplayer" && participants.length < 2 ? "Waiting for player" : "Play"}
-      </button>
 
       {statisticsOpen && <GameStatisticsDialog game="Falling Blocks" onClose={() => setStatisticsOpen(false)} rankingLabel="Best score"
         metrics={[

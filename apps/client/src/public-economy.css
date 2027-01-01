@@ -1,6 +1,9 @@
 .project-toolbar { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); flex: 0 0 auto; border-top: 1px solid var(--line); background: var(--panel-strong); }
-.project-toolbar > label { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
-.project-toolbar .economy-actions { justify-content: flex-end; }
+.project-toolbar > label { margin-block-end: 4px; }
+.project-toolbar .economy-actions { justify-content: flex-end; margin-top: 0; }
+.project-footer { display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 38px; }
+.project-footer .fund-totals { align-items: center; padding-top: 0; }
+.project-footer > .message-slot { flex: 1; }
 .project-toolbar label, .funds-dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; }
 .project-toolbar input, .project-toolbar select, .funds-dialog input, .funds-dialog select { min-width: 0; width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-strong); color: inherit; }
 .fund-totals { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 10px; font-size: 12px; color: var(--muted); }
@@ -19,19 +22,23 @@
 .economy-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .economy-actions button { min-height: 38px; }
 .proposal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
-.funds-dialog.is-empty { height: auto; max-height: calc(100dvh - 32px); }
+.funds-dialog.is-empty { align-self: start; height: auto; max-height: 100%; margin-block-start: max(0px, (100dvh - 866px) / 2); }
 .funds-dialog.is-empty .dialog-tab-content { flex: 0 1 auto; padding-block: 8px 20px; }
 .funds-dialog.is-empty .dialog-empty { gap: 10px; padding: 20px 12px; }
 .spending-proposal { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-strong); font-size: 13px; overflow-wrap: anywhere; }
 .spending-proposal header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px; }
 .spending-proposal h3 { margin: 0; font-size: 16px; }
-.proposal-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.proposal-status { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; min-inline-size: 118px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .proposal-open { border-top: 3px solid #bf861e; }
 .proposal-approved { border-top: 3px solid var(--accent); }
 .proposal-approved .proposal-status { color: var(--accent-text); }
 .spending-proposal p { margin: 0; line-height: 1.6; }
-.spending-proposal footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; }
-.proposal-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.spending-proposal footer { display: flex; align-items: start; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 11px; }
+.spending-proposal footer > div { display: grid; flex: 0 1 auto; min-width: 0; }
+.spending-proposal footer time { font-variant-numeric: tabular-nums; }
+.spending-proposal footer .message-slot { flex: 1; line-height: 1.5; text-align: end; color: var(--ink); }
+.proposal-open .economy-actions, .proposal-approved .economy-actions { min-block-size: 38px; }
+.proposal-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .proposal-progress progress { width: 100%; height: 6px; accent-color: var(--accent); }
 .proposal-history { margin-top: 24px; }
 .proposal-history summary { cursor: pointer; padding: 12px 0; color: var(--muted); font-size: 13px; }
@@ -41,7 +48,7 @@
 .fund-settings form { padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
 .fund-settings h3 { margin: 0 0 18px; font-size: 16px; }
 .fund-settings-details summary { cursor: pointer; padding: 8px 0; font-size: 13px; }
-.fund-member-settings { display: grid; gap: 12px; max-height: 280px; overflow: auto; padding: 10px 4px 10px 0; }
+.fund-member-settings { display: grid; gap: 12px; max-height: 280px; overflow: auto; scrollbar-gutter: stable; padding: 10px 4px 10px 0; }
 .funds-dialog .economy-check { display: flex; align-items: center; gap: 8px; }
 .funds-dialog .economy-check input { min-height: auto; width: auto; accent-color: var(--accent); }
 .fund-transactions { max-width: 720px; margin: 0 auto; }
@@ -51,7 +58,7 @@
 .transaction-credit { color: var(--accent-text); }
 .workspace-dialog.shared-transfer-dialog { width: min(480px, 100%); height: fit-content; max-height: calc(100dvh - 32px); }
 .shared-transfer-dialog .workspace-dialog-header { padding: 20px 24px; }
-.shared-transfer-form { display: grid; gap: 24px; overflow-y: auto; padding: 24px; }
+.shared-transfer-form { display: grid; gap: 24px; overflow-y: auto; scrollbar-width: thin; padding: 24px; }
 .shared-transfer-route { display: grid; grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr); align-items: center; gap: 8px; }
 .shared-transfer-route > div { display: grid; grid-template-columns: 38px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel-strong); }
 .shared-transfer-route > div svg { grid-row: 1 / 3; width: 38px; height: 38px; padding: 8px; border-radius: 11px; color: var(--coin-text); background: color-mix(in srgb, var(--coin-text) 11%, var(--panel-strong)); }
@@ -68,10 +75,9 @@
 .shared-transfer-presets button { min-width: 0; min-height: 42px; }
 .shared-transfer-presets button[aria-pressed="true"] { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--accent-soft); }
 .shared-transfer-form > fieldset > .primary-button { width: 100%; min-height: 50px; margin-top: 4px; font-size: 14px; }
-.project-toolbar form { display: grid; gap: 7px; }
-.project-toolbar p { font-size: 12px; margin: 4px 0; }
-.project-state { display: flex; align-items: center; gap: 7px; padding: 10px 12px; margin: 8px 0; border-radius: 10px; background: #bf861e20; color: var(--text); font-size: 12px; font-weight: 600; }
-.project-quote { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; font-size: 14px; }
+.project-toolbar .message-slot { font-size: 12px; }
+.project-state { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 8px; background: #bf861e20; color: var(--text); font-size: 12px; font-weight: 600; }
+.project-quote { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0 4px; font-size: 14px; }
 .project-quote strong { display: flex; align-items: center; gap: 6px; }
 .project-quote span { color: var(--muted); font-size: 12px; }
 .world-project-state { position: absolute; top: 88px; left: 20px; z-index: 8; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 12px 16px; border: 1px solid #edb34f; border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: 0 4px 18px #0002; pointer-events: none; font-size: 13px; font-weight: 600; }
@@ -91,6 +97,7 @@
   .fund-balances dd { font-size: 21px; gap: 4px; }
   .fund-balances small { width: 100%; font-size: 10px; }
   .fund-balances svg { width: 15px; }
+  .funds-dialog.is-empty { margin-block-start: 0; }
   .proposal-grid, .fund-settings { grid-template-columns: 1fr; }
   .funds-dialog input, .funds-dialog select { font-size: 16px; }
   .shared-transfer-dialog .workspace-dialog-header { padding: 16px 18px; }

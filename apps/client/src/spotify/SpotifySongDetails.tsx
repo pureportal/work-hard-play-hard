@@ -4,6 +4,7 @@ import type { SpotifyActivity } from "@workhard/shared";
 import { OfficeApiError } from "../office-api/client";
 import { playSpotifySong } from "../office-api/spotify";
 import { IconButton } from "../components/IconButton";
+import { MessageSlot } from "../components/MessageSlot";
 import { SpotifyMark } from "./SpotifyMark";
 import "./spotify.css";
 
@@ -35,7 +36,7 @@ export function SpotifySongDetails({ activity, own, onClose, onSettings }: {
     <header><span><SpotifyMark />Spotify</span><IconButton label="Close song details" icon={X} onClick={onClose} /></header>
     {activity ? <>
       <a className="spotify-track" href={activity.trackUrl} target="_blank" rel="noopener noreferrer">
-        {activity.artworkUrl ? <img src={activity.artworkUrl} alt={`${activity.album} album artwork`} referrerPolicy="no-referrer" />
+        {activity.artworkUrl ? <img src={activity.artworkUrl} width={76} height={76} alt={`${activity.album} album artwork`} referrerPolicy="no-referrer" />
           : <span className="spotify-artwork-empty"><Music2 size={25} /></span>}
         <span className="spotify-track-text"><strong>{activity.title}</strong><span>{activity.artist}</span></span>
       </a>
@@ -46,9 +47,10 @@ export function SpotifySongDetails({ activity, own, onClose, onSettings }: {
         <a className="secondary-button" href={activity.trackUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />Open in Spotify</a>
         {activity.jamUrl && <a className="secondary-button" href={activity.jamUrl} target="_blank" rel="noopener noreferrer"><Music2 size={15} />Join Jam</a>}
       </div>
-      {visibleError && <div className="spotify-error" role="alert"><p>{visibleError.message}</p>
-        {visibleError.connect && <button className="secondary-button" onClick={onSettings}>Open Spotify settings</button>}
-      </div>}
+      <div className="message-actions">
+        <MessageSlot className="spotify-error">{visibleError?.message}</MessageSlot>
+        {visibleError?.connect && <button className="secondary-button" onClick={onSettings}>Open Spotify settings</button>}
+      </div>
     </> : <p className="spotify-muted">No listening activity.</p>}
   </section>;
 }

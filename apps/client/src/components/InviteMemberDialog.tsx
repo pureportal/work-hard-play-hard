@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { MemberRole } from "@workhard/shared";
 import { InvitationLink } from "./InvitationLink";
+import { MessageSlot } from "./MessageSlot";
+import { StableLabel } from "./StableLabel";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import "../invite-member.css";
 
@@ -29,13 +31,18 @@ export function InviteMemberDialog({ onInvite, onClose }: {
     }
   };
 
-  return <WorkspaceDialog title="Invite person" className="invite-member-dialog" onClose={onClose} error={error}>
+  return <WorkspaceDialog title="Invite person" className="invite-member-dialog" onClose={onClose}>
     {link ? <div className="invite-member-form"><InvitationLink link={link} /></div> : <form className="invite-member-form" onSubmit={(event) => void submit(event)}>
       <label>Email<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoFocus /></label>
       <label>Role<select value={role} onChange={(event) => setRole(event.target.value as typeof role)}>
         <option value="member">Member</option><option value="guest">Guest</option><option value="admin">Server administrator</option>
       </select></label>
-      <button type="submit" className="primary-button" disabled={pending}>{pending ? "Inviting…" : "Invite"}</button>
+      <div className="message-actions">
+        <MessageSlot className="settings-error">{error}</MessageSlot>
+        <button type="submit" className="primary-button" disabled={pending}>
+          <StableLabel options={["Invite", "Inviting…"]}>{pending ? "Inviting…" : "Invite"}</StableLabel>
+        </button>
+      </div>
     </form>}
   </WorkspaceDialog>;
 }

@@ -1,0 +1,44 @@
+.message-slot {
+  align-content: center;
+  box-sizing: content-box;
+  min-width: 0;
+  min-block-size: calc(var(--message-lines) * 1lh);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.message-slot.is-bounded {
+  align-content: safe center;
+  max-block-size: calc(var(--message-lines) * 1lh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.message-stack {
+  display: grid;
+  min-width: 0;
+}
+
+.message-stack > * {
+  grid-area: 1 / 1;
+}
+
+.message-stack:has(> .message-slot:not(:empty)) > :not(.message-slot) {
+  visibility: hidden;
+}
+
+.message-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.message-actions > :is(.message-slot, .message-stack) {
+  flex: 1;
+  line-height: 1.2;
+}
+
+.message-actions > :not(.message-slot, .message-stack) {
+  flex-shrink: 0;
+}

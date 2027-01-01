@@ -31,6 +31,7 @@ interface FallingBlocksGameProps {
 }
 
 const EMPTY_GRID = Array.from({ length: 20 }, () => Array<number>(10).fill(0));
+const EMPTY_NEXT_PIECES = Array<null>(5).fill(null);
 
 export function FallingBlocksGame({ state: authoritativeState, spectatorBoards = {}, round, members, currentUserId, connected = true, onCommand, onClose, onPlayAgain }: FallingBlocksGameProps) {
   const { state: ownState, command } = useFallingBlocksPrediction(authoritativeState, round.fallingBlocks?.settings.mode ?? "classic", onCommand, connected);
@@ -101,14 +102,17 @@ export function FallingBlocksGame({ state: authoritativeState, spectatorBoards =
     <div className="modal-backdrop game-backdrop">
       <section ref={dialogRef} className="arcade-game falling-blocks-game" role="dialog" aria-modal="true" aria-labelledby="falling-blocks-title" tabIndex={-1}>
         <header className="game-header">
-          <div><FallingBlocksMark className="game-mini-mark" /><h2 id="falling-blocks-title">Falling Blocks</h2></div>
+          <div><FallingBlocksMark className="game-mini-mark" /><div className="falling-blocks-title">
+            <h2 id="falling-blocks-title">Falling Blocks</h2>
+            {watchingUserId && <span className="falling-blocks-watching">Watching {watchedName}</span>}
+          </div></div>
           <div className="falling-blocks-header-actions">
-            {canControl && <IconButton label={showControls ? "Hide controls" : "Show controls"} icon={Gamepad2}
-              aria-expanded={showControls} aria-controls={controlsId}
+            <IconButton label={showControls ? "Hide controls" : "Show controls"} icon={Gamepad2}
+              style={{ visibility: canControl ? undefined : "hidden" }} aria-expanded={showControls} aria-controls={controlsId}
               onClick={() => {
                 setShowControls((shown) => !shown);
                 dialogRef.current?.focus({ preventScroll: true });
-              }} />}
+              }} />
             <IconButton label="Close game" icon={X} onClick={closeGame} />
           </div>
         </header>
@@ -126,12 +130,12 @@ export function FallingBlocksGame({ state: authoritativeState, spectatorBoards =
             </section>
 
             {gameMode && gameMode !== "classic" && <p className="falling-blocks-mode">{FALLING_BLOCKS_MODE_LABELS[gameMode]}</p>}
-            {incomingRows > 0 && <div className="falling-blocks-preview-panel falling-blocks-incoming" role="status"><span>Incoming</span><strong>{incomingRows}</strong></div>}
+            {multiplayer && <div className="falling-blocks-preview-panel falling-blocks-incoming" role="status"
+              style={{ visibility: incomingRows > 0 ? undefined : "hidden" }}><span>Incoming</span><strong>{incomingRows}</strong></div>}
 
           </aside>
 
           <div className="falling-blocks-playfield">
-            {watchingUserId && <div className="falling-blocks-watching">Watching {watchedName}</div>}
             <div className={`falling-blocks-board-frame${stackIsHigh ? " is-danger" : ""}`}>
               <div className="falling-blocks-board" role="img" aria-label="Falling Blocks board">
                 {grid.flatMap((row, rowIndex) =>
@@ -173,8 +177,8 @@ export function FallingBlocksGame({ state: authoritativeState, spectatorBoards =
             <section className="falling-blocks-preview-panel falling-blocks-next">
               <h3>Next</h3>
               <div className="falling-blocks-next-list">
-                {(state?.nextPieces ?? []).map((piece, index) => (
-                  <FallingBlocksPiecePreview key={`${index}-${piece}`} piece={piece} label={`${piece} piece next`} />
+                {(state?.nextPieces ?? EMPTY_NEXT_PIECES).map((piece, index) => (
+                  <FallingBlocksPiecePreview key={`${index}-${piece}`} piece={piece} label={piece ? `${piece} piece next` : "Next is empty"} />
                 ))}
               </div>
             </section>
@@ -212,11 +216,14 @@ export function FallingBlocksGame({ state: authoritativeState, spectatorBoards =
             )}
           </aside>
 
-          {canControl && showControls && ownState && (
-            <FallingBlocksControls id={controlsId} paused={ownState.paused} canHold={ownState.canHold} multiplayer={multiplayer} onCommand={command} />
-          )}
+          <div className="falling-blocks-actions">
+            {showControls && (
+              <FallingBlocksControls id={controlsId} disabled={!canControl} paused={ownState?.paused === true}
+                canHold={ownState?.canHold === true} multiplayer={multiplayer} onCommand={command} />
+            )}
+            {currentPlayer?.status === "finished" && <GameResultActions onClose={onClose} onPlayAgain={round.status === "completed" ? onPlayAgain : undefined} />}
+          </div>
         </div>
-        {currentPlayer?.status === "finished" && <GameResultActions onClose={onClose} onPlayAgain={round.status === "completed" ? onPlayAgain : undefined} />}
       </section>
     </div>
   );

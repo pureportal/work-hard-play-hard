@@ -23,27 +23,26 @@ export function RoomAccessibilityPanel({ members, floors, layouts, selectedUserI
   return (
     <aside className="side-panel build-panel" aria-label="Room access">
       <SurfaceHeader className="panel-header" title="Room access" onBack={onBack} onClose={onClose} />
-      <div className="panel-scroll build-panel-scroll room-access-panel">
+      <div className="panel-scroll build-panel-scroll room-access-panel" aria-busy={!results}>
         <div className="room-access-player">
           <label htmlFor={playerInputId}>Player</label>
+          <span role="status">{results ? "" : connected ? "Loading…" : "Reconnecting…"}</span>
           <select id={playerInputId} value={selectedUserId} onChange={(event) => onPlayerChange(event.target.value)}>
             {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
           </select>
         </div>
-        {!results && <p role="status">{connected ? "Loading…" : "Reconnecting…"}</p>}
-        {results && floors.map((floor) => {
-          const result = results.find((item) => item.floorId === floor.id);
+        {floors.map((floor) => {
+          const result = results?.find((item) => item.floorId === floor.id);
           const layout = layouts.find((item) => item.floorId === floor.id);
-          if (!result || !layout) return null;
+          if (!layout) return null;
           return (
             <section className="build-section" key={floor.id} aria-label={floor.name}>
               <h3>{floor.name}</h3>
               <ul className="room-access-list">
-                <li><span>Open areas</span><RoomEntryStatusView status="accessible" /></li>
-                {layout.rooms.map((room) => {
-                  const entry = result.rooms.find((item) => item.roomId === room.id);
-                  return entry && <li key={room.id}><span>{room.name}</span><RoomEntryStatusView status={entry.status} /></li>;
-                })}
+                <li><span>Open areas</span><RoomEntryStatusView status={result && "accessible"} /></li>
+                {layout.rooms.map((room) => (
+                  <li key={room.id}><span>{room.name}</span><RoomEntryStatusView status={result?.rooms.find((item) => item.roomId === room.id)?.status} /></li>
+                ))}
               </ul>
             </section>
           );
@@ -53,7 +52,8 @@ export function RoomAccessibilityPanel({ members, floors, layouts, selectedUserI
   );
 }
 
-function RoomEntryStatusView({ status }: { status: RoomEntryStatus }) {
+function RoomEntryStatusView({ status }: { status: RoomEntryStatus | undefined }) {
+  if (!status) return <span className="room-entry-status" />;
   const { label, color } = roomEntryAppearance[status];
   const Icon = status === "accessible" ? Check : status === "restricted" ? LockKeyhole : Users;
   return <span className="room-entry-status"><Icon size={16} color={color} aria-hidden="true" />{label}</span>;

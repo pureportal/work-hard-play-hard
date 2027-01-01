@@ -1,6 +1,7 @@
 import { Calendar, Clock3, MapPin, Video } from "lucide-react";
 import type { Meeting, Member, Room } from "@workhard/shared";
 import { Avatar } from "./Avatar";
+import { StableLabel } from "./StableLabel";
 import { SurfaceHeader } from "./SurfaceHeader";
 
 interface MeetingsPanelProps {
@@ -26,11 +27,10 @@ export function MeetingsPanel({ meetings, rooms, members, openingMeetingId, onJo
           const location = rooms.find((item) => item.id === meetingLocation.roomId)?.name;
           return (
             <article className={`meeting-card ${meeting.status}`} key={meeting.id}>
-              {(meeting.status === "live" || meeting.startsAt) && <div className="meeting-time">
+              <div className="meeting-card-heading"><h3>{meeting.title}</h3><div className="meeting-time">
                 {meeting.status === "live" ? <span>Live</span> : meeting.startsAt && <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(meeting.startsAt))}</time>}
                 {meeting.durationMinutes && <span><Clock3 size={13} />{meeting.durationMinutes} min</span>}
-              </div>}
-              <h3>{meeting.title}</h3>
+              </div></div>
               {location && location !== meeting.title && <p><MapPin size={14} />{location}</p>}
               <div className="meeting-card-footer">
                 <div className="avatar-stack" aria-label={`${meeting.participantIds.length} participants`}>
@@ -46,7 +46,7 @@ export function MeetingsPanel({ meetings, rooms, members, openingMeetingId, onJo
                   onClick={() => onJoin(meeting)}
                 >
                   {meeting.status === "scheduled" ? <Calendar size={15} /> : <Video size={15} />}
-                  {openingMeetingId === meeting.id ? "Opening…" : meeting.status === "live" ? "Join" : "Start"}
+                  <StableLabel options={["Opening…", "Join", "Start"]}>{openingMeetingId === meeting.id ? "Opening…" : meeting.status === "live" ? "Join" : "Start"}</StableLabel>
                 </button>
               </div>
             </article>

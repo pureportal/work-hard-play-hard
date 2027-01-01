@@ -134,7 +134,7 @@ export function DesktopUpdater() {
       </> : <>
         <div className={`desktop-update__track${percent === undefined ? " is-indeterminate" : ""}`}
           role="progressbar" aria-label="Update progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-          <span style={percent === undefined ? undefined : { width: `${percent}%` }} />
+          <span style={percent === undefined ? undefined : { transform: `translateX(${percent - 100}%)` }} />
         </div>
         {state.phase === "downloading" && percent === undefined && Boolean(state.downloaded) &&
           <span className="desktop-update__received">{((state.downloaded ?? 0) / 1_048_576).toFixed(1)} MB downloaded</span>}

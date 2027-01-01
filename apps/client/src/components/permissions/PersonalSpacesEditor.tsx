@@ -35,9 +35,8 @@ export function PersonalSpacesEditor({ room, members, onChange }: { room: Room; 
     width: Math.max(BUILD_GRID_SIZE, Math.abs(end.x - start.current!.x)), height: Math.max(BUILD_GRID_SIZE, Math.abs(end.y - start.current!.y)) });
   return <section className="personal-spaces-editor" aria-label="Personal spaces">
     {!room.ownerUserId && <>
-      <div className="personal-spaces-heading"><h4>Personal areas</h4><button type="button" className="secondary-button" disabled={areas.length >= 100}
+      <div className="personal-spaces-heading"><h4>Personal areas</h4><p role="status">{drawing && "Drag in the room to mark an area."}</p><button type="button" className="secondary-button" disabled={areas.length >= 100}
         onClick={addArea}><Plus size={15} />Add area</button></div>
-      {drawing && <p>Drag in the room to mark an area.</p>}
       <svg className={`personal-space-map${drawing ? " is-drawing" : ""}`} viewBox={`${bounds.x - 16} ${bounds.y - 16} ${bounds.width + 32} ${bounds.height + 32}`}
         role="img" aria-label={`Personal areas in ${room.name}`}
         onPointerDown={(event) => { if (!drawing) return; event.currentTarget.setPointerCapture(event.pointerId); start.current = position(event); }}

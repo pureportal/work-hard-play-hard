@@ -69,20 +69,19 @@
   flex-direction: column;
 }
 
-.build-layout-panel > .build-selection {
-  flex-shrink: 0;
-  margin: 0 12px 4px;
+.build-layout-panel .build-selection {
+  margin: 0 12px 10px;
   border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
   background: var(--accent-soft);
 }
 
-.build-layout-panel > .build-selection button {
+.build-layout-panel .build-selection button {
   flex-basis: calc(50% - 3px);
   min-height: 40px;
   font-size: 12px;
 }
 
-.build-layout-panel > .build-selection > div {
+.build-layout-panel .build-selection > div {
   flex-wrap: wrap;
 }
 
@@ -186,7 +185,7 @@
     flex: 1 0 260px;
   }
 
-  .build-layout-panel > .project-toolbar {
+  .build-layout-panel > :is(.build-panel-footer, .project-toolbar) {
     position: sticky;
     bottom: 0;
     z-index: 2;

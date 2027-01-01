@@ -37,20 +37,20 @@ export function InteractionPanel({ areas, active, onSelect, children }: {
         event.stopPropagation();
         collapse();
       }}>
-      {collapsed ? (
-        <button ref={toggleRef} className="interaction-expand" aria-label={`Show ${active.label}`} aria-expanded={false} aria-controls={contentId}
-          onClick={() => { focusToggle.current = true; setCollapsedId(undefined); }}>
-          <span>{active.label}</span><ChevronDown size={17} />
-        </button>
-      ) : areas.length > 1 ? (
+      {!collapsed && areas.length > 1 && (
         <nav className="interaction-navigation" aria-label="Interaction areas">
           <button aria-label="Previous interaction" onClick={() => navigate(-1)}><ChevronLeft size={17} /></button>
           <select aria-label="Active interaction" value={active.id} onChange={(event) => onSelect(event.target.value)}>
             {areas.map((area) => <option key={area.id} value={area.id}>{area.label}</option>)}
           </select>
           <button aria-label="Next interaction" onClick={() => navigate(1)}><ChevronRight size={17} /></button>
-          <button ref={closeRef} aria-label="Hide nearby actions" aria-expanded={true} aria-controls={contentId} onClick={collapse}><X size={17} /></button>
         </nav>
+      )}
+      {collapsed ? (
+        <button ref={toggleRef} className="interaction-expand" aria-label={`Show ${active.label}`} aria-expanded={false} aria-controls={contentId}
+          onClick={() => { focusToggle.current = true; setCollapsedId(undefined); }}>
+          <span>{active.label}</span><ChevronDown size={17} />
+        </button>
       ) : (
         <button ref={closeRef} className="interaction-dismiss" aria-label="Hide nearby actions" aria-expanded={true} aria-controls={contentId} onClick={collapse}><X size={17} /></button>
       )}

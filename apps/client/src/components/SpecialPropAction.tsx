@@ -1,5 +1,6 @@
 import { SPECIAL_PROPS, SPECIAL_PROP_RANGE, getPlacedAssetBounds, type WorldObject, type WorldPlayer } from "@workhard/shared";
 import type { DisplaySpecialPropUse } from "../special-props";
+import { StableLabel } from "./StableLabel";
 
 interface SpecialPropActionProps {
   object: WorldObject;
@@ -20,7 +21,8 @@ export function SpecialPropAction({ object, player, unavailable, uses, now, onUs
     Math.max(bounds.x - player.x, 0, player.x - bounds.x - bounds.width),
     Math.max(bounds.y - player.y, 0, player.y - bounds.y - bounds.height),
   ) <= SPECIAL_PROP_RANGE;
-  if (unavailable) return <button className="secondary-button" disabled>In meeting</button>;
-  if (remaining) return <button className="secondary-button" disabled>Ready in {remaining}s</button>;
-  return <button className="primary-button" onClick={inRange ? onUse : onApproach}>{inRange ? prop.action : "Walk to object"}</button>;
+  const label = (text: string) => <StableLabel options={["In meeting", "Ready in 0s", "Walk to object", prop.action]}>{text}</StableLabel>;
+  if (unavailable) return <button className="secondary-button" disabled>{label("In meeting")}</button>;
+  if (remaining) return <button className="secondary-button" disabled>{label(`Ready in ${remaining}s`)}</button>;
+  return <button className="primary-button" onClick={inRange ? onUse : onApproach}>{label(inRange ? prop.action : "Walk to object")}</button>;
 }

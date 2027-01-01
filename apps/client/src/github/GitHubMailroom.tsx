@@ -119,9 +119,9 @@ export function GitHubMailroom({ object, repository, onRepositoryChange, unavail
           </div>
           <div className="github-mailroom-summary">
             <span role="status">{visible ? `${visible.total} pull request${visible.total === 1 ? "" : "s"}` : busy ? "Loading…" : ""}</span>
+            {arrival && visible && <a key={arrival.number} className="github-merge-arrival" role="status" href={arrival.url} target="_blank" rel="noopener noreferrer"><Send size={17} aria-hidden="true" />Merged #{arrival.number}</a>}
             <button className="icon-button" aria-label="Refresh pull requests" disabled={busy} onClick={() => setRefresh((value) => value + 1)}><RefreshCw size={16} className={busy ? "github-spinner" : ""} /></button>
           </div>
-          {arrival && visible && <a key={arrival.number} className="github-merge-arrival" role="status" href={arrival.url} target="_blank" rel="noopener noreferrer"><Send size={17} aria-hidden="true" />Merged #{arrival.number}</a>}
           {error && <p role="alert" className="github-error">{error}</p>}
           {visible && <ul className="github-pull-requests" aria-label="Pull requests" aria-busy={busy}>
             {visible.pullRequests.map((pull) => <li key={pull.number} data-state={pull.state === "merged" ? "merged" : pull.draft ? "draft" : "open"}>
@@ -140,13 +140,13 @@ export function GitHubMailroom({ object, repository, onRepositoryChange, unavail
             </li>)}
           </ul>}
           {visible?.pullRequests.length === 0 && <p className="github-empty">Tray clear.</p>}
-          {(cursors.length > 1 || visible?.nextCursor) && <div className="github-pagination">
-            <button className="secondary-button" disabled={cursors.length === 1 || busy} onClick={() => setPagination({ key: scope, cursors: cursors.slice(0, -1) })}>Previous</button>
-            <button className="secondary-button" disabled={!visible?.nextCursor || busy} onClick={() => setPagination({ key: scope, cursors: [...cursors, visible!.nextCursor] })}>Next</button>
-          </div>}
         </>}
       </>}
       </div>
+      {connected && !unavailable && repository && (cursors.length > 1 || visible?.nextCursor) && <div className="github-pagination">
+        <button className="secondary-button" disabled={cursors.length === 1 || busy} onClick={() => setPagination({ key: scope, cursors: cursors.slice(0, -1) })}>Previous</button>
+        <button className="secondary-button" disabled={!visible?.nextCursor || busy} onClick={() => setPagination({ key: scope, cursors: [...cursors, visible!.nextCursor] })}>Next</button>
+      </div>}
     </div>
   </div>;
 }

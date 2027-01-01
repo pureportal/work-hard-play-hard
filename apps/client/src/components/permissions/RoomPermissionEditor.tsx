@@ -4,6 +4,8 @@ import { PermissionEditor } from "./PermissionEditor";
 import { PermissionPreview } from "./PermissionPreview";
 import { applyRoomPreset, getRoomPreset, roomAccessAllows, validatePersonalSpaces, type RoomPreset } from "@workhard/shared";
 import { PersonalSpacesEditor } from "./PersonalSpacesEditor";
+import { MessageSlot } from "../MessageSlot";
+import { StableLabel } from "../StableLabel";
 
 interface RoomPermissionEditorProps {
   room: Room;
@@ -31,10 +33,13 @@ export function RoomPermissionEditor({ room, members, organisation, settings, ed
   let spacesError: string | undefined;
   try { validatePersonalSpaces(room, draft, members.map((member) => member.id)); }
   catch { spacesError = "Keep each area inside the room, without overlaps."; }
+  const problem = missingOwner ? "Choose a room owner."
+    : ownerNeedsAccess ? "Give the owner room access to skip approval."
+    : spacesError ?? (needsDoor ? "Add a door before restricting access." : undefined);
   return <div className="room-permission-editor">
     <form onSubmit={(event) => {
       event.preventDefault();
-      if (!editable || pending || !changed || needsDoor || ownerNeedsAccess || missingOwner || spacesError || !draft.name.trim()) return;
+      if (!editable || pending || !changed || problem || !draft.name.trim()) return;
       onSave({ name: draft.name.trim(), color: draft.color, meetingRoom: Boolean(draft.meetingRoom), access: draft.access, build: draft.build ?? { mode: "default", assignedPersonIds: [] },
         ...(draft.ownerUserId ? { ownerBuildApproval } : {}),
         ...(draft.organisationUnitId ? { organisationUnitId: draft.organisationUnitId } : {}),
@@ -43,7 +48,7 @@ export function RoomPermissionEditor({ room, members, organisation, settings, ed
       <fieldset disabled={!editable || pending} className="permission-form-fields">
         <div className="permission-room-name"><label>Name<input value={draft.name} maxLength={60} required onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
           <label>Color<input type="color" value={draft.color} onChange={(event) => setDraft({ ...draft, color: event.target.value })} /></label></div>
-        <label>Room type<select value={preset} onChange={(event) => {
+        <div className="permission-room-type"><label>Room type<select value={preset} onChange={(event) => {
           const value = event.target.value as RoomPreset | "custom";
           if (value === "custom") return;
           setPreset(value);
@@ -51,13 +56,12 @@ export function RoomPermissionEditor({ room, members, organisation, settings, ed
         }}><option value="shared">Shared room</option><option value="personal" disabled={!room.privateEligible}>Personal room</option><option value="meeting">Meeting room</option>
           {preset === "custom" && <option value="custom" disabled>Custom</option>}
         </select></label>
+          <MessageSlot role="status">{room.meetingRoom && !draft.meetingRoom && "Turning this off ends the room call."}</MessageSlot></div>
         {(preset === "personal" || draft.ownerUserId) && <label>Room owner<select value={draft.ownerUserId ?? ""} onChange={(event) => {
           const ownerUserId = event.target.value;
           if (preset === "personal") setDraft(applyRoomPreset(draft, "personal", ownerUserId));
           else { const next = { ...draft, personalAreas: [] }; if (ownerUserId) next.ownerUserId = ownerUserId; else { delete next.ownerUserId; delete next.ownerBuildApproval; } setDraft(next); }
         }}><option value="">Select owner</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}
-        {room.meetingRoom && !draft.meetingRoom && <p>Turning this off ends the room call.</p>}
-        {room.personalAreas?.length && !draft.personalAreas?.length ? <p>This removes the room’s personal areas.</p> : null}
       </fieldset>
       <button type="button" className="secondary-button" disabled={pending} aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>Advanced</button>
       <fieldset disabled={!editable || pending} className="permission-form-fields">
@@ -82,11 +86,13 @@ export function RoomPermissionEditor({ room, members, organisation, settings, ed
             <option value="vote">With approval</option><option value="direct" disabled={!room.privateEligible || !accessibleMemberIds.has(draft.ownerUserId)}>Apply directly</option>
           </select></label>}
         </div>}
-        {missingOwner && <p role="alert">Choose a room owner.</p>}
-        {ownerNeedsAccess && <p role="alert">Give the owner room access to skip approval.</p>}
-        {spacesError && <p role="alert">{spacesError}</p>}
-        {needsDoor && <p role="alert">Add a door before restricting access.</p>}
-        {editable && <div className="room-settings-save"><button className="primary-button" type="submit" disabled={!changed || !draft.name.trim() || needsDoor || ownerNeedsAccess || missingOwner || Boolean(spacesError)}>{pending ? "Submitting…" : "Propose changes"}</button></div>}
+        {editable && <div className="room-settings-save message-actions">
+          <div className="message-stack">
+            <MessageSlot lines={2}>{problem}</MessageSlot>
+            <MessageSlot role="status" lines={2}>{!problem && room.personalAreas?.length && !draft.personalAreas?.length ? "This removes the room’s personal areas." : null}</MessageSlot>
+          </div>
+          <button className="primary-button" type="submit" disabled={!changed || !draft.name.trim() || Boolean(problem)}><StableLabel options={["Submitting…", "Propose changes"]}>{pending ? "Submitting…" : "Propose changes"}</StableLabel></button>
+        </div>}
       </fieldset>
     </form>
     {!editable && <p className="room-settings-readonly">You cannot change this room’s settings.</p>}

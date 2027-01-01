@@ -39,6 +39,13 @@ export function TopBar({ guide, officeName, floors, floorId, roomName, connectio
           )}
         </div>
         <div className="top-bar-actions">
+          {coinBalance !== undefined && (
+            <span className="top-bar-coins" aria-label={`Personal balance ${coinBalance.toLocaleString()} coins`}>
+              <Coins size={15} aria-hidden="true" />
+              <span>Personal</span><strong>{coinBalance.toLocaleString()}</strong>
+            </span>
+          )}
+          {sharedBalance !== undefined && onOpenSharedTransfer && <SharedMoneyButton balance={sharedBalance} onClick={onOpenSharedTransfer} className="top-bar-shared-money" />}
           {guide}
           {onColorThemeChange && (
             <IconButton
@@ -48,13 +55,6 @@ export function TopBar({ guide, officeName, floors, floorId, roomName, connectio
               onClick={() => onColorThemeChange(colorTheme === "dark" ? "light" : "dark")}
             />
           )}
-          {coinBalance !== undefined && (
-            <span className="top-bar-coins" aria-label={`Personal balance ${coinBalance.toLocaleString()} coins`}>
-              <Coins size={15} aria-hidden="true" />
-              <span>Personal</span><strong>{coinBalance.toLocaleString()}</strong>
-            </span>
-          )}
-          {sharedBalance !== undefined && onOpenSharedTransfer && <SharedMoneyButton balance={sharedBalance} onClick={onOpenSharedTransfer} className="top-bar-shared-money" />}
           <span className="sr-only" role="status" aria-live="polite">{connectionLabel}</span>
           <label className="floor-picker">
             <select aria-label="Floor" value={floorId} onChange={(event) => onFloorChange(event.target.value)}>

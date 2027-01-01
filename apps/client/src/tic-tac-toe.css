@@ -92,6 +92,7 @@
   padding: 24px;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable both-edges;
 }
 
 .tic-tac-toe-players {
@@ -171,14 +172,35 @@
 }
 
 .tic-tac-toe-status {
-  padding-top: 14px;
-  font-size: 14px;
-  font-weight: 600;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: min(480px, 100%);
+  min-height: 44px;
+  margin-top: 3px;
 }
 
-.tic-tac-toe-status.is-won {
+.tic-tac-toe-status > [role="status"] {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tic-tac-toe-status > .is-won {
   color: var(--success);
+}
+
+.tic-tac-toe-status > .game-result-actions {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
 }
 
 .tic-tac-toe-rules {
@@ -205,7 +227,7 @@
   display: grid;
   place-items: center;
   width: 100%;
-  padding-top: 18px;
+  padding-top: 6px;
 }
 
 .tic-tac-toe-board,
@@ -647,9 +669,18 @@
     grid-template-columns: 1fr;
   }
   .tic-tac-toe-status {
+    flex-direction: column;
     grid-column: 1;
     grid-row: 2;
-    padding: 0;
+    align-items: stretch;
+    gap: 8px;
+    min-height: 0;
+    margin: 0;
+  }
+  .tic-tac-toe-status > .game-result-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
   }
   .tic-tac-toe-rules {
     grid-column: 1;

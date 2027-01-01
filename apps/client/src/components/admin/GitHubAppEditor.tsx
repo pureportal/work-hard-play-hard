@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { GitHubAdminSettings, GitHubAppSettings } from "@workhard/shared";
 import { fetchGitHubAdminSettings, updateGitHubAdminSettings } from "../../office-api/github";
+import { MessageSlot } from "../MessageSlot";
+import { StableLabel } from "../StableLabel";
 import { OAuthRedirectUriField } from "./OAuthRedirectUriField";
 import { getRecommendedRedirectUri } from "./oauth-redirect-uri";
 
@@ -26,7 +28,7 @@ export function GitHubAppEditor() {
   const changed = Boolean(saved && (saved.clientId !== settings.clientId || saved.appSlug !== settings.appSlug
     || saved.redirectUri !== settings.redirectUri || clientId && clientSecret.trim()));
   const hasSavedSecret = Boolean(saved?.hasClientSecret && saved.clientId === clientId);
-  return <form className="admin-settings-form" onSubmit={async (event) => {
+  return <form className="admin-settings-form" aria-busy={!saved && !error} onSubmit={async (event) => {
     event.preventDefault();
     if (!saved || busy || !changed && !saved.needsApply) return;
     setBusy(true);
@@ -41,7 +43,7 @@ export function GitHubAppEditor() {
   }}>
     <div className="admin-integration-setup">
       <a href="https://github.com/settings/apps" target="_blank" rel="noopener noreferrer">Open GitHub Apps</a>
-      <details open={saved?.clientId === ""}>
+      <details>
         <summary>Setup steps</summary>
         <ol>
           <li>Create a GitHub App and use your workspace URL as its Homepage URL.</li>
@@ -63,12 +65,15 @@ export function GitHubAppEditor() {
       </div>
       <OAuthRedirectUriField provider="github" value={draft.redirectUri} recommendedUri={recommendedUri} required={Boolean(clientId)}
         onChange={(redirectUri) => setDraft({ ...draft, redirectUri })} />
-      {saved && !saved.encryptionReady && <p role="status">Set GITHUB_TOKEN_KEY on the server to enable GitHub.</p>}
-      {(changed || saved?.needsApply) && saved?.clientId && <p>{clientId ? "Saving disconnects GitHub for everyone." : "Saving disables GitHub and disconnects everyone."}</p>}
-      {saved?.needsApply && !error && <p role="alert">GitHub settings could not be applied. Save again to retry.</p>}
-      <button className="primary-button" disabled={(!changed && !saved?.needsApply) || Boolean(clientId && !saved?.encryptionReady)}>{busy ? "Saving…" : "Save GitHub"}</button>
+      <MessageSlot role="status">{saved && !saved.encryptionReady && (clientId || !changed)
+        ? "Set GITHUB_TOKEN_KEY on the server to enable GitHub."
+        : (changed || saved?.needsApply) && saved?.clientId && (clientId ? "Saving disconnects GitHub for everyone." : "Saving disables GitHub and disconnects everyone.")}</MessageSlot>
+      <div className="message-actions">
+        <button className="primary-button" disabled={(!changed && !saved?.needsApply) || Boolean(clientId && !saved?.encryptionReady)}>
+          <StableLabel options={["Save GitHub", "Saving…"]}>{busy ? "Saving…" : "Save GitHub"}</StableLabel>
+        </button>
+        <MessageSlot className="settings-error">{error ?? (saved?.needsApply && "GitHub settings could not be applied. Save again to retry.")}</MessageSlot>
+      </div>
     </fieldset>
-    {error && <p role="alert">{error}</p>}
-    {!saved && !error && <p role="status">Loading…</p>}
   </form>;
 }

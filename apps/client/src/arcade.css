@@ -76,6 +76,7 @@
   margin-top: 3px;
   color: var(--muted);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .game-header .icon-button {
@@ -106,15 +107,15 @@
 }
 
 .interaction-panel {
+  --interaction-navigation-height: 44px;
   position: absolute;
   z-index: 35;
   display: flex;
   flex-direction: column;
-  top: calc(84px + env(safe-area-inset-top));
+  top: calc(84px + var(--interaction-navigation-height) + env(safe-area-inset-top));
   right: 20px;
   width: min(316px, calc(100% - 40px));
-  max-height: min(580px, calc(100% - 176px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
-  overflow: hidden;
+  max-height: min(580px, calc(100% - 176px - var(--interaction-navigation-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -125,6 +126,7 @@
 .interaction-content {
   min-height: 0;
   overflow: auto;
+  border-radius: 15px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scroll-padding-block: 12px;
@@ -202,13 +204,20 @@
 }
 
 .interaction-navigation {
+  position: absolute;
+  right: -1px;
+  bottom: calc(100% + 5px);
+  left: -1px;
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
-  padding: 4px;
-  border-bottom: 1px solid var(--line);
+  box-sizing: border-box;
+  height: var(--interaction-navigation-height);
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
   background: var(--accent-soft);
+  box-shadow: var(--shadow);
 }
 
 .interaction-navigation button {
@@ -401,18 +410,6 @@
   justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 14px;
-  border-top: 1px solid var(--line);
-  flex-shrink: 0;
-}
-
-.chess-bot-error {
-  padding: 12px;
-  font-size: 13px;
-}
-
-.chess-bot-error p {
-  margin: 0 0 8px;
 }
 
 @media (max-width: 700px) {
@@ -445,16 +442,13 @@
     height: 34px;
     border-radius: 10px;
   }
-  .game-result-actions {
-    padding-bottom: max(14px, env(safe-area-inset-bottom));
-  }
   .interaction-panel {
     right: max(10px, env(safe-area-inset-right));
     width: min(300px, calc(100% - 20px - env(safe-area-inset-right)));
-    max-height: min(56dvh, calc(100% - 184px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    max-height: min(56dvh, calc(100% - 184px - var(--interaction-navigation-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
   }
   .interaction-panel:has(.game-lobby) {
-    max-height: min(82dvh, calc(100% - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    max-height: min(82dvh, calc(100% - 104px - var(--interaction-navigation-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
   }
 }
 
@@ -477,6 +471,9 @@
 }
 
 @media (pointer: coarse) {
+  .interaction-panel {
+    --interaction-navigation-height: 50px;
+  }
   .interaction-navigation button,
   .interaction-dismiss {
     width: 44px;

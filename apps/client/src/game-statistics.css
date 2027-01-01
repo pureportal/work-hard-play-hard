@@ -21,7 +21,7 @@
 
 .game-statistics-dialog {
   width: min(420px, calc(100vw - 24px));
-  max-height: min(680px, calc(100dvh - 24px));
+  height: min(520px, calc(100dvh - 24px));
   padding: 0;
   overflow: hidden;
   color: var(--ink);
@@ -29,6 +29,11 @@
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: var(--shadow);
+}
+
+.game-statistics-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .game-statistics-dialog::backdrop {
@@ -89,10 +94,11 @@
 }
 
 .game-statistics-body {
-  min-height: 180px;
-  max-height: min(510px, calc(100dvh - 165px));
+  flex: 1;
+  min-height: 0;
   padding: 16px 18px 18px;
   overflow: auto;
+  scrollbar-gutter: stable both-edges;
   scrollbar-width: thin;
 }
 

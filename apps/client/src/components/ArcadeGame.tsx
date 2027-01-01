@@ -26,6 +26,8 @@ export function ArcadeGame({ state, members, currentUserId, onCommand, onClose, 
   const dialogRef = useModalFocus<HTMLElement>(close);
   const player = state.players.find((entry) => entry.userId === currentUserId);
   const interactive = active && !player?.finished && !confirmingExit;
+  const showsLives = !["game-territory-rush", "game-mini-golf", "game-sketch-guess"].includes(state.definitionId);
+  const showsControls = ["game-snake-scramble", "game-bomb-arena", "game-space-defense"].includes(state.definitionId);
   const stageLabel = state.definitionId === "game-mini-golf" ? "Hole" : state.definitionId === "game-space-defense" ? "Wave" : "Round";
   const showsStage = ["game-memory-sprint", "game-sketch-guess", "game-mini-golf", "game-space-defense"].includes(state.definitionId);
   const ranked = [...state.players].sort((a, b) => compareArcadePlayers(b, a, state.definitionId));
@@ -35,8 +37,13 @@ export function ArcadeGame({ state, members, currentUserId, onCommand, onClose, 
   else if (state.definitionId === "game-minefield-relay") resultLabel = state.teamWon ? "Field cleared" : "Field uncleared";
   else if (state.players.length > 1) resultLabel = !winner ? "Draw" : winner.userId === currentUserId ? "You win" : `${members.find((member) => member.id === winner.userId)?.name ?? "Opponent"} wins`;
 
+  const result = active ? null : <div className="arcade-result">
+    <strong role="status">{resultLabel}</strong>
+    <GameResultActions onClose={onClose} onPlayAgain={onPlayAgain} />
+  </div>;
+
   useEffect(() => {
-    if (!interactive || !["game-bomb-arena", "game-snake-scramble", "game-space-defense"].includes(state.definitionId)) return;
+    if (!interactive || !showsControls) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const direction = ({ ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" } as Record<string, ArcadeDirection>)[event.key];
       if (direction) { event.preventDefault(); onCommand({ kind: state.definitionId === "game-snake-scramble" ? "turn" : "move", direction }); }
@@ -44,7 +51,7 @@ export function ArcadeGame({ state, members, currentUserId, onCommand, onClose, 
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [interactive, onCommand, state.definitionId]);
+  }, [interactive, onCommand, showsControls, state.definitionId]);
 
   return <div className="modal-backdrop game-backdrop">
     <section className="arcade-game arcade-new-game" ref={dialogRef} role="dialog" aria-modal="true" aria-label={game.name} tabIndex={-1} style={{ "--arcade-accent": game.accent } as React.CSSProperties}>
@@ -55,17 +62,19 @@ export function ArcadeGame({ state, members, currentUserId, onCommand, onClose, 
           <span className="arcade-player-dot" style={{ background: playerColors[index % playerColors.length] }} />
           <span>{entry.userId === currentUserId ? "You" : members.find((member) => member.id === entry.userId)?.name ?? "Player"}</span>
           <strong>{entry.score}</strong>
-          {entry.lives < 3 && state.definitionId !== "game-territory-rush" && state.definitionId !== "game-mini-golf" && state.definitionId !== "game-sketch-guess" && <small>{entry.lives} ♥</small>}
+          {showsLives && <small style={{ visibility: entry.lives < 3 ? undefined : "hidden" }}>{entry.lives} ♥</small>}
         </div>)}</div>
-        {state.definitionId === "game-sketch-guess" ? <SketchBoard state={state} currentUserId={currentUserId} members={members} interactive={interactive} onCommand={onCommand} />
+        {state.definitionId === "game-sketch-guess" ? <SketchBoard state={state} currentUserId={currentUserId} members={members} interactive={interactive} result={result} onCommand={onCommand} />
           : state.definitionId === "game-mini-golf" ? <GolfBoard state={state} playerId={currentUserId} interactive={interactive} onCommand={onCommand} />
             : <TileBoard state={state} playerId={currentUserId} interactive={interactive} onCommand={onCommand} />}
-        {state.definitionId === "game-memory-sprint" && state.phase !== "result" && <div className="arcade-sequence" aria-live="polite">{state.phase === "preview" ? "Watch the pads" : `Repeat · ${player?.progress ?? 0}/${state.sequenceLength ?? 0}`}</div>}
         {state.definitionId === "game-space-defense" && <div className="arcade-station"><span>Station</span><progress max={24} value={state.stationHealth ?? 0} aria-label="Station health" /><strong>{state.stationHealth ?? 0}</strong></div>}
-        {state.definitionId === "game-snake-scramble" || state.definitionId === "game-bomb-arena" || state.definitionId === "game-space-defense" ? <Controls kind={state.definitionId} interactive={interactive} onCommand={onCommand} /> : null}
-        {state.phase === "result" && <div className="arcade-result" role="status">{resultLabel}</div>}
+        {state.definitionId !== "game-sketch-guess" && <div className="arcade-footer">
+          {state.definitionId === "game-memory-sprint" && <div className="arcade-sequence" aria-live="polite">{state.phase === "preview" ? "Watch the pads" : `Repeat · ${player?.progress ?? 0}/${state.sequenceLength ?? 0}`}</div>}
+          {state.definitionId === "game-mini-golf" && <span>Tap course to putt · {String(player?.strokes ?? 0).padStart(2, "\u2007")} strokes</span>}
+          {showsControls && <Controls kind={state.definitionId} interactive={interactive} onCommand={onCommand} />}
+          {result}
+        </div>}
       </div>
-      {state.phase === "result" && <GameResultActions onClose={onClose} onPlayAgain={onPlayAgain} />}
     </section>
   </div>;
 }
@@ -150,7 +159,7 @@ function PressControl({ label, className, interactive, command, repeatMs, onComm
   >{children}</button>;
 }
 
-function SketchBoard({ state, currentUserId, members, interactive, onCommand }: { state: ArcadeGameState; currentUserId: string; members: Member[]; interactive: boolean; onCommand: (command: ArcadeCommand) => void }) {
+function SketchBoard({ state, currentUserId, members, interactive, result, onCommand }: { state: ArcadeGameState; currentUserId: string; members: Member[]; interactive: boolean; result: React.ReactNode; onCommand: (command: ArcadeCommand) => void }) {
   const drawing = currentUserId === state.currentPlayerId;
   const guessed = state.guessedUserIds?.includes(currentUserId) ?? false;
   const [color, setColor] = useState(colors[0]!);
@@ -202,9 +211,12 @@ function SketchBoard({ state, currentUserId, members, interactive, onCommand }: 
       {state.strokes?.map((stroke, index) => <polyline key={index} points={toPoints(stroke.points)} stroke={stroke.color} fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />)}
       {draft.length >= 4 && <polyline points={toPoints(draft)} stroke={color} fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
     </svg>
-    {drawing ? <div className="arcade-palette">{colors.map((option) => <button key={option} type="button" aria-label={`Color ${option}`} aria-pressed={color === option} style={{ background: option }} onClick={() => setColor(option)} />)}</div>
-      : <form className="arcade-guess" onSubmit={(event) => { event.preventDefault(); if (guess.trim() && !guessed) { onCommand({ kind: "guess", text: guess }); setGuess(""); } }}><input value={guess} onChange={(event) => setGuess(event.target.value)} aria-label="Your guess" placeholder={guessed ? "Correct" : "Your guess"} maxLength={40} disabled={!interactive || guessed} /><button type="submit" disabled={!interactive || guessed || !guess.trim()}>Guess</button></form>}
-    {state.message && <div className="arcade-sketch-message" role="status">{state.message}</div>}
+    <div className="arcade-footer">
+      {drawing ? <div className="arcade-palette">{colors.map((option) => <button key={option} type="button" aria-label={`Color ${option}`} aria-pressed={color === option} style={{ background: option }} onClick={() => setColor(option)} />)}</div>
+        : <form className="arcade-guess" onSubmit={(event) => { event.preventDefault(); if (guess.trim() && !guessed) { onCommand({ kind: "guess", text: guess }); setGuess(""); } }}><input value={guess} onChange={(event) => setGuess(event.target.value)} aria-label="Your guess" placeholder={guessed ? "Correct" : "Your guess"} maxLength={40} disabled={!interactive || guessed} /><button type="submit" disabled={!interactive || guessed || !guess.trim()}>Guess</button></form>}
+      {result}
+    </div>
+    <div className="arcade-sketch-message" role="status">{state.message}</div>
   </div>;
 }
 
@@ -268,5 +280,5 @@ function GolfBoard({ state, playerId, interactive, onCommand }: { state: ArcadeG
     <circle cx="140" cy="60" r="5" fill="#293d3a" />
     {state.players.map((entry, index) => <circle key={entry.userId} cx={entry.x * 10} cy={entry.y * 10} r="3.5" fill={playerColors[index % playerColors.length]} stroke="white" strokeWidth="1" />)}
     {interactive && aim && player && <line x1={player.x * 10} y1={player.y * 10} x2={aim.x} y2={aim.y} stroke="#fff" strokeDasharray="3 3" />}
-  </svg><span>Tap course to putt · {player?.strokes ?? 0} strokes</span></div>;
+  </svg></div>;
 }

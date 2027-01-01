@@ -2,6 +2,9 @@
 .server-admin-content { max-width: 760px; margin-inline: auto; }
 .server-admin-content .settings-section { padding: 0; border: 0; }
 .server-admin-content label, .admin-settings-form label { display: grid; gap: 7px; font-size: 13px; }
+.server-admin-content .settings-error { color: color-mix(in srgb, var(--danger) 70%, var(--ink)); font-size: 12px; }
+.admin-settings-form .message-slot[role="status"] { margin-block: -9px; }
+.approval-rates-form .message-actions { margin-top: 18px; }
 .server-admin-content .permission-toggle { display: flex; align-items: center; gap: 10px; min-height: 36px; }
 .server-admin-content .permission-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .server-admin-content input:not([type="checkbox"]):not([type="color"]), .server-admin-content select {
@@ -24,8 +27,13 @@
 .admin-redirect-input { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .admin-redirect-input input { flex: 1; }
 .admin-redirect-input button { flex-shrink: 0; }
-.admin-redirect-recommendation { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
-.admin-member-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.admin-redirect-recommendation { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.admin-redirect-recommendation.is-applied { visibility: hidden; }
+.admin-redirect-recommendation p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-redirect-recommendation button { flex-shrink: 0; }
+.admin-member-toolbar { display: flex; align-items: center; gap: 12px; }
+.admin-member-toolbar > button { min-width: 100px; }
+.member-administration > .message-slot { padding-block: 4px; line-height: 1.2; }
 .admin-member-toolbar .panel-search { flex: 1; display: flex; margin: 0; }
 .server-admin-content .admin-member-toolbar .panel-search input { border: 0; background: transparent; padding: 0; min-height: 26px; box-shadow: none; }
 .admin-invite-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, .7fr) auto; align-items: end; gap: 12px; padding: 18px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 12px; }
@@ -41,12 +49,15 @@
 .admin-invitations h3 { font-size: 14px; }
 .server-settings-entry { justify-content: flex-start; width: 100%; }
 .plan-settings { display: grid; gap: 14px; }
+.plan-settings[aria-busy="true"] > :not(h3) { visibility: hidden; }
+.plan-settings > .message-slot { margin-block: -7px; line-height: 1.2; }
 .plan-current { margin: 0; font-size: 18px; font-weight: 600; }
 .plan-offer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
 .plan-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .plan-legal { display: flex; gap: 14px; font-size: 12px; }
 .plan-legal a { color: var(--muted); }
 @media (max-width: 600px) {
+  .admin-settings-form .message-slot[role="status"], .member-administration > .message-slot { min-block-size: 2lh; }
   .server-admin-dialog .dialog-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-user-row { flex-wrap: wrap; padding: 14px; gap: 10px; }
   .admin-user-copy { flex-basis: calc(100% - 60px); }

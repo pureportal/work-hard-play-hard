@@ -10,6 +10,7 @@ import type {
   Member,
 } from "@workhard/shared";
 import { GameResultActions } from "./GameResultActions";
+import { StableLabel } from "./StableLabel";
 import { useModalFocus } from "../hooks/useModalFocus";
 import { Avatar } from "./Avatar";
 import { ChessMark } from "./ChessMark";
@@ -68,6 +69,7 @@ export function ChessGame({
     [match.board],
   );
   const lastMove = match.moves.at(-1);
+  const drawOffered = match.status === "active" && Boolean(match.drawOfferByUserId) && match.drawOfferByUserId !== currentUserId;
   const checkedKingSquare = match.inCheck
     ? match.board.find((piece) => piece.color === match.turn && piece.type === "king")?.square
     : undefined;
@@ -146,7 +148,6 @@ export function ChessGame({
           <IconButton label="Close chess" icon={X} onClick={onClose} />
         </header>
 
-        {match.botError && <div className="chess-bot-error" role="alert"><p>{match.botError}</p><button className="secondary-button" onClick={onRetryBot}>Retry bot</button></div>}
         <div className="chess-game-content">
           <div className="chess-board-column">
             <PlayerBar
@@ -179,29 +180,35 @@ export function ChessGame({
               <span className={`chess-color-dot is-${match.turn}`} />
               <div>
                 <strong>{pending ? "Sending…" : statusTitle(match, currentUserId, ownColor)}</strong>
-                {statusDetail(match) && <span>{statusDetail(match)}</span>}
+                <span>{match.botError ?? (claimingDraw ? "Choose the move for your draw claim." : drawOffered ? "Draw offered" : statusDetail(match))}</span>
               </div>
             </section>
 
-            {match.moves.length > 0 && (
-              <section className="chess-moves">
-                <h3>Moves</h3>
-                <ol ref={moveListRef}>
-                  {Array.from({ length: Math.ceil(match.moves.length / 2) }, (_, index) => (
-                    <li key={index}>
-                      <span>{index + 1}.</span>
-                      <strong>{match.moves[index * 2]?.san}</strong>
-                      <strong>{match.moves[index * 2 + 1]?.san ?? ""}</strong>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            )}
+            <section className="chess-moves">
+              <h3>Moves</h3>
+              <ol ref={moveListRef}>
+                {Array.from({ length: Math.ceil(match.moves.length / 2) }, (_, index) => (
+                  <li key={index}>
+                    <span>{index + 1}.</span>
+                    <strong>{match.moves[index * 2]?.san}</strong>
+                    <strong>{match.moves[index * 2 + 1]?.san ?? ""}</strong>
+                  </li>
+                ))}
+              </ol>
+            </section>
 
-            {match.status === "active" && (
-              <div className="chess-game-actions" inert={pending} aria-busy={pending}>
-                {match.drawClaims.length > 0 && (
-                  <button className="secondary-button chess-claim-button" onClick={() => {
+            <div className={`chess-game-actions${match.settings.bot ? " is-bot" : ""}`} inert={pending} aria-busy={pending}>
+              {match.status === "active" && <>
+                {drawOffered ? <>
+                  <button className="primary-button" onClick={() => onRespondToDraw(true)}><Check size={15} />Accept</button>
+                  <button className="secondary-button" onClick={() => onRespondToDraw(false)}><X size={15} />Decline</button>
+                </> : !match.settings.bot && (
+                  <button className="secondary-button chess-offer-button" disabled={match.drawOfferByUserId === currentUserId} onClick={onOfferDraw}>
+                    <Handshake size={16} /><StableLabel options={["Draw offered", "Offer draw"]}>{match.drawOfferByUserId === currentUserId ? "Draw offered" : "Offer draw"}</StableLabel>
+                  </button>
+                )}
+                {match.botError ? <button className="secondary-button" onClick={onRetryBot}>Retry bot</button> : match.drawClaims.length > 0 && (
+                  <button className="secondary-button" onClick={() => {
                     const immediate = match.drawClaims.find((claim) => !claim.move);
                     if (immediate) {
                       onClaimDraw();
@@ -211,28 +218,16 @@ export function ChessGame({
                     }
                   }}>{claimingDraw ? "Cancel draw claim" : "Claim draw"}</button>
                 )}
-                {claimingDraw && <span>Choose the move for your draw claim.</span>}
-                {match.drawOfferByUserId && match.drawOfferByUserId !== currentUserId ? (
-                  <div className="chess-draw-response">
-                    <span>Draw offered</span>
-                    <button className="primary-button" onClick={() => onRespondToDraw(true)}><Check size={15} />Accept</button>
-                    <button className="secondary-button" onClick={() => onRespondToDraw(false)}><X size={15} />Decline</button>
-                  </div>
-                ) : !match.settings.bot && (
-                  <button className="secondary-button" disabled={match.drawOfferByUserId === currentUserId} onClick={onOfferDraw}>
-                    <Handshake size={16} />{match.drawOfferByUserId === currentUserId ? "Draw offered" : "Offer draw"}
-                  </button>
-                )}
                 <button className="chess-resign-button" onClick={() => setConfirmingResignation(true)}><Flag size={15} />Resign</button>
                 {confirmingResignation && (
                   <ConfirmationDialog title="Resign game?" confirmLabel="Resign" pending={pending}
                     onCancel={() => setConfirmingResignation(false)} onConfirm={onResign} />
                 )}
-              </div>
-            )}
+              </>}
+              {match.status === "completed" && <GameResultActions onClose={onClose} onPlayAgain={onPlayAgain} />}
+            </div>
           </aside>
         </div>
-        {match.status === "completed" && <GameResultActions onClose={onClose} onPlayAgain={onPlayAgain} />}
       </section>
     </div>
   );

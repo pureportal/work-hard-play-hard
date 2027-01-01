@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { ApprovalRates } from "@workhard/shared";
 import { fetchApprovalRates, updateApprovalRates } from "../../office-api/administration";
+import { MessageSlot } from "../MessageSlot";
+import { StableLabel } from "../StableLabel";
 
 const categories: { key: keyof ApprovalRates; label: string }[] = [
   { key: "serverSettings", label: "Server settings" },
@@ -37,15 +39,11 @@ export function ApprovalRatesEditor() {
     return () => { active = false; };
   }, [attempt]);
 
-  if (!draft || !saved) return error
-    ? <div><p role="alert">{error}</p><button className="secondary-button" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div>
-    : <p role="status">Loading…</p>;
+  const changed = Boolean(draft && saved && categories.some(({ key }) => draft[key] !== String(saved[key])));
 
-  const changed = categories.some(({ key }) => draft[key] !== String(saved[key]));
-
-  return <form className="admin-settings-form approval-rates-form" onSubmit={async (event) => {
+  return <form className="admin-settings-form approval-rates-form" aria-busy={!saved && !error} onSubmit={async (event) => {
     event.preventDefault();
-    if (busy || !changed) return;
+    if (busy || !changed || !draft) return;
     const rates: ApprovalRates = {
       serverSettings: Number(draft.serverSettings),
       building: Number(draft.building),
@@ -64,14 +62,20 @@ export function ApprovalRatesEditor() {
       setBusy(false);
     }
   }}>
-    <fieldset disabled={busy}>
+    <fieldset disabled={busy || !draft}>
       {categories.map(({ key, label }) => <label key={key}>{label}
-        <span className="approval-rate-input"><input type="number" aria-label={label} min="0" max="100" step="1" required value={draft[key]}
+        <span className="approval-rate-input"><input type="number" aria-label={label} min="0" max="100" step="1" required value={draft?.[key] ?? ""}
           onChange={(event) => setDraft((current) => ({ ...current!, [key]: event.target.value }))} /><span>%</span></span>
       </label>)}
       <p>0% applies changes immediately.</p>
-      <button className="primary-button" disabled={!changed}>{busy ? "Saving…" : "Save approval rates"}</button>
     </fieldset>
-    {error && <p role="alert">{error}</p>}
+    <div className="message-actions">
+      {!saved && error
+        ? <button type="button" className="secondary-button" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
+        : <button className="primary-button" disabled={busy || !changed}>
+          <StableLabel options={["Save approval rates", "Saving…"]}>{busy ? "Saving…" : "Save approval rates"}</StableLabel>
+        </button>}
+      <MessageSlot className="settings-error">{error}</MessageSlot>
+    </div>
   </form>;
 }

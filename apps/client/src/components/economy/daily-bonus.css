@@ -96,9 +96,9 @@
 .daily-bonus-reward { display: grid; gap: 6px; }
 .daily-bonus-reward > strong { font-size: 54px; line-height: 1; letter-spacing: -2px; font-weight: 900; }
 .daily-bonus-reward strong span { margin-left: 8px; font-size: 20px; letter-spacing: -.5px; }
-.daily-bonus-reward > span { color: #76617e; font-size: 14px; }
-.daily-bonus-streak { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 21px 0 12px; font-size: 13px; font-weight: 750; color: #a15b23; }
-.daily-bonus-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 0; margin: 0 0 22px; list-style: none; }
+.daily-bonus-reward > span { min-block-size: 1lh; color: #76617e; font-size: 14px; }
+.daily-bonus-streak { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 12px 0; font-size: 13px; font-weight: 750; color: #a15b23; }
+.daily-bonus-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 0; margin: 0 0 4px; list-style: none; }
 .daily-bonus-days li { display: grid; justify-items: center; gap: 9px; padding: 11px 0; border: 1px solid #e8dccd; border-radius: 13px; color: #897788; background: #ffffff70; }
 .daily-bonus-days li > span { font-size: 10px; font-weight: 750; white-space: nowrap; }
 .daily-bonus-days li > strong { font-size: 15px; }
@@ -108,8 +108,8 @@
 .daily-bonus-claim { display: flex; justify-content: center; align-items: center; gap: 9px; width: 100%; min-height: 50px; border: 1px solid var(--accent); border-radius: 10px; color: var(--brand-on-primary); background: var(--accent); font-size: 14px; font-weight: 750; transition: background 160ms; }
 .daily-bonus-claim:hover:not(:disabled) { background: var(--accent-dark); }
 .daily-bonus-claim:disabled { opacity: .65; cursor: wait; }
-.daily-bonus-next { margin: 17px 0 0; color: #76617e; font-size: 12px; }
-.daily-bonus-error { color: #a23048; font-size: 13px; margin: 0 0 12px; }
+.daily-bonus-next { min-block-size: 1lh; margin: 12px 0 0; color: #76617e; font-size: 12px; }
+.daily-bonus-error { margin: 0 0 4px; color: #a23048; font-size: 13px; line-height: 1.4; }
 .is-celebrating .daily-bonus-gift { animation: daily-bonus-pop 600ms ease both; }
 .is-celebrating .daily-bonus-reward > strong { animation: daily-bonus-pop 500ms 100ms ease both; }
 .daily-bonus-confetti { position: absolute; inset: 0; pointer-events: none; }
@@ -123,17 +123,17 @@
 @keyframes daily-bonus-confetti { from { opacity: 1; transform: rotate(calc(var(--piece) * 22.5deg)) translateY(20px) rotate(0); } to { opacity: 0; transform: rotate(calc(var(--piece) * 22.5deg)) translateY(145px) rotate(180deg); } }
 @media (max-width: 700px) { .daily-bonus-button span { display: none; } .top-bar .daily-bonus-button { flex-shrink: 0; min-width: 44px; min-height: 44px; padding: 7px; } }
 @media (max-width: 400px) { .daily-bonus-content { padding: 18px 16px 23px; } .daily-bonus-days { gap: 4px; } .daily-bonus-days li { border-radius: 10px; } }
-@media (max-height: 600px) { .daily-bonus-art { height: 104px; transform: scale(.7); margin-top: -15px; margin-bottom: -6px; } .daily-bonus-gift { inset: 0 62px; } .daily-bonus-content { padding-top: 18px; } .daily-bonus-reward > strong { font-size: 38px; } .daily-bonus-streak { margin-top: 14px; } }
+@media (max-height: 600px) { .daily-bonus-art { height: 104px; transform: scale(.7); margin-top: -15px; margin-bottom: -6px; } .daily-bonus-gift { inset: 0 62px; } .daily-bonus-content { padding-top: 18px; } .daily-bonus-reward > strong { font-size: 38px; } .daily-bonus-streak { margin-top: 6px; } }
 @media (max-height: 450px) and (min-width: 540px) {
   .daily-bonus-content { padding: 16px 22px 20px; }
   .daily-bonus-art { position: absolute; top: 22px; left: 12px; margin: 0; transform: scale(.48); transform-origin: top left; }
   .daily-bonus-content h2 { font-size: 20px; }
   .daily-bonus-reward > strong { font-size: 32px; }
-  .daily-bonus-streak { margin: 12px 0 10px; }
-  .daily-bonus-days { margin-bottom: 14px; }
+  .daily-bonus-streak { margin: 6px 0 10px; }
+  .daily-bonus-days { margin-bottom: 0; }
   .daily-bonus-days li { gap: 6px; padding: 8px 0; }
   .daily-bonus-days li.is-current { padding: 7px 0; }
   .daily-bonus-claim { min-height: 44px; }
-  .daily-bonus-next { margin-top: 12px; }
+  .daily-bonus-next { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .daily-bonus-dialog, .daily-bonus-dialog *, .daily-bonus-dialog *::before { animation: none !important; transition: none !important; } .daily-bonus-confetti { display: none; } }

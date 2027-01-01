@@ -56,11 +56,15 @@ export function ProximityCall({ connection, members, muted, cameraOn, onMutedCha
         <button aria-label="Call settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}><Settings size={18} /></button>
         {!expanded && <button className="leave-call" aria-label="Leave conversation" onClick={onLeave}><PhoneOff size={18} /></button>}
       </div></header>
-      {media.errors.length > 0 && <div role="alert">{media.errors.map((error) => <p key={error}>{error}</p>)}</div>}
-      {fullscreenError && <p role="alert">{fullscreenError}</p>}
-      {failed && <p role="alert">Connection interrupted. <button onClick={() => connection.retry()}>Retry</button></p>}
       {settingsOpen && <MediaDeviceSettings media={media} />}
-      <CallVideoStage tiles={tiles} expanded={expanded} className="proximity-call-videos" />
+      <div className="proximity-call-stage">
+        <CallVideoStage tiles={tiles} expanded={expanded} className="proximity-call-videos" />
+        {(media.errors.length > 0 || fullscreenError || failed) && <div className="call-stage-overlay meeting-media-errors" role="alert">
+          {media.errors.map((error) => <p key={error}>{error}</p>)}
+          {fullscreenError && <p>{fullscreenError}</p>}
+          {failed && <p>Connection interrupted. <button onClick={() => connection.retry()}>Retry</button></p>}
+        </div>}
+      </div>
       {expanded && <footer className="meeting-controls proximity-call-controls">
         <button disabled={!mediaSupported} className={muted ? "is-off" : ""} aria-label={muted ? "Unmute" : "Mute"} onClick={() => onMutedChange(!muted)}>{muted ? <MicOff size={20} /> : <Mic size={20} />}</button>
         <button disabled={!mediaSupported} className={cameraOn ? "" : "is-off"} aria-label={cameraOn ? "Turn camera off" : "Turn camera on"} onClick={() => onCameraChange(!cameraOn)}>{cameraOn ? <Camera size={20} /> : <CameraOff size={20} />}</button>

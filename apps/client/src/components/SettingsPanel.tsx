@@ -56,13 +56,13 @@ export function SettingsPanel({ onRescue, connected, members, currentUserId, cor
       </details>}
       {!isNativeClient() && <a className="secondary-button" href={CONNECT_AGENT_PATH}><Bot size={18} />Agents and integrations</a>}
       <PrivacySettingsButton className="secondary-button">Privacy settings</PrivacySettingsButton>
+      <GitHubConnection />
+      <section className="settings-section"><h3>Interactions</h3><PolicyEditor label="Who can carry you" policy={playerSettings.carrierPolicy}
+        members={members.filter((member) => member.id !== currentUserId)} onChange={(carrierPolicy) => onPlayerChange({ carrierPolicy })} /></section>
       {hasEntitlement(plan, "integrations.spotify")
         ? <SpotifySettings />
         : plan && onServerSettings && <section className="settings-section" aria-label="Spotify"><h3>Spotify</h3>
           <button type="button" className="primary-button" onClick={() => { requestPlanTab(); onServerSettings(); }}>Upgrade</button></section>}
-      <GitHubConnection />
-      <section className="settings-section"><h3>Interactions</h3><PolicyEditor label="Who can carry you" policy={playerSettings.carrierPolicy}
-        members={members.filter((member) => member.id !== currentUserId)} onChange={(carrierPolicy) => onPlayerChange({ carrierPolicy })} /></section>
     </div>
     <dl className="settings-versions">
       <dt>Client</dt><dd>v{clientVersion}</dd>

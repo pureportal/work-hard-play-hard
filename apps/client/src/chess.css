@@ -336,7 +336,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 80px;
+  min-width: calc(7ch + 38px);
   padding: 8px;
   font-size: 16px;
   font-variant-numeric: tabular-nums;
@@ -580,7 +580,6 @@
   grid-template-columns: 12px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  min-height: 64px;
 }
 
 .chess-color-dot {
@@ -606,8 +605,10 @@
 }
 
 .chess-status > div > span {
+  min-block-size: 2lh;
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.4;
 }
 
 .chess-moves {
@@ -655,19 +656,47 @@
 
 .chess-game-actions {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(44px, auto));
   gap: 8px;
   padding: 10px;
   grid-row: 3;
 }
 
-.chess-game-actions button {
+.chess-game-actions.is-bot {
+  grid-template-rows: minmax(44px, auto);
+}
+
+.chess-game-actions:empty {
+  visibility: hidden;
+}
+
+.arcade-game .chess-game-actions button {
   justify-content: center;
+  min-width: 0;
   min-height: 44px;
+  padding: 2px 6px;
   font-size: 12px;
+  line-height: 1.15;
+}
+
+.chess-game-actions .game-result-actions {
+  grid-area: 1 / 1 / -1 / -1;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.chess-game-actions .game-result-actions > button {
+  flex: 1;
+}
+
+.chess-offer-button {
+  grid-column: 1 / -1;
 }
 
 .chess-resign-button {
   display: flex;
+  grid-column: 2;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -677,18 +706,6 @@
   border-radius: 8px;
 }
 
-.chess-draw-response {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.chess-draw-response > span {
-  grid-column: 1 / -1;
-  font-size: 12px;
-  text-align: center;
-}
-
 @media (max-width: 700px) {
   .chess-game-content {
     grid-template-columns: 1fr;
@@ -696,6 +713,7 @@
     align-content: start;
     gap: 10px;
     padding: 10px 8px;
+    scrollbar-gutter: stable;
   }
   .chess-board-column {
     gap: 6px;
@@ -707,7 +725,7 @@
     border-width: 5px;
   }
   .chess-game-sidebar {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     grid-template-rows: auto auto;
     gap: 10px;
   }
@@ -719,10 +737,14 @@
   .chess-game-actions {
     grid-column: 2;
     grid-row: 1;
+    gap: 6px;
     padding: 4px;
   }
+  .arcade-game .chess-game-actions button {
+    padding-inline: 2px;
+  }
   .chess-status {
-    min-height: 44px;
+    min-height: 106px;
     padding: 10px;
   }
   .chess-player-bar {
@@ -786,7 +808,7 @@
     padding: 10px;
   }
   .chess-status {
-    min-height: 44px;
+    min-height: 0;
   }
   .chess-game-actions {
     grid-column: 1;

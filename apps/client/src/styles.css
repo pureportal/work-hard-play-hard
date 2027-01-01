@@ -487,13 +487,19 @@ a:focus-visible,
 }
 
 .auth-error {
-  padding: 10px 12px;
+  margin: 0 0 17px;
   color: #a93f3f;
   font-size: 12px;
   line-height: 1.4;
-  background: #e45d5d0d;
-  border: 1px solid #e45d5d2e;
-  border-radius: 9px;
+  text-align: center;
+}
+
+.auth-form > .auth-error {
+  margin-block: -12px;
+}
+
+.auth-server-form > .auth-error {
+  text-align: start;
 }
 
 .auth-card > h2,
@@ -1311,6 +1317,7 @@ button:disabled {
   flex: 1;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   scroll-padding-block: 16px;
   scrollbar-width: thin;
@@ -1492,14 +1499,15 @@ button:disabled {
 }
 
 .person-actions {
-  display: none;
+  display: flex;
   align-items: center;
+  visibility: hidden;
 }
 
 .person-row:hover .person-actions,
 .person-row:focus-within .person-actions,
 .person-row-wrap.expanded .person-actions {
-  display: flex;
+  visibility: visible;
 }
 
 .person-actions .icon-button {
@@ -1658,7 +1666,7 @@ button:disabled {
   height: 100%;
   background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 65%, white));
   border-radius: inherit;
-  transition: width 160ms ease-out;
+  transition: transform 160ms ease-out;
 }
 .desktop-update__track.is-indeterminate > span { width: 38%; animation: desktop-update-sweep 1.3s ease-in-out infinite; }
 @keyframes desktop-update-sweep {
@@ -1688,7 +1696,7 @@ button:disabled {
   .desktop-update__track > span { transition: none; }
 }
 
-.settings-versions dd { margin: 0; font-variant-numeric: tabular-nums; }
+.settings-versions dd { margin: 0; font-variant-numeric: tabular-nums; text-align: end; }
 
 .settings-section {
   display: grid;
@@ -1737,6 +1745,12 @@ button:disabled {
 .corporate-logo-preview:has(.corporate-logo) {
   background: white;
   border: 1px solid var(--line);
+}
+
+.corporate-logo-preview .corporate-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: scale-down;
 }
 
 .corporate-logo-actions {
@@ -1899,6 +1913,7 @@ button:disabled {
 }
 
 .conversation-tabs button {
+  position: relative;
   display: flex;
   align-items: center;
   flex: 0 0 auto;
@@ -1928,6 +1943,9 @@ button:disabled {
 }
 
 .conversation-tabs button b {
+  position: absolute;
+  top: -5px;
+  right: -4px;
   display: grid;
   place-items: center;
   min-width: 16px;
@@ -2085,11 +2103,12 @@ button:disabled {
 .chat-image img {
   display: block;
   width: 100%;
-  max-height: 260px;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
 }
 
 .message-composer-shell {
+  position: relative;
   flex: 0 0 auto;
   margin: 11px 15px max(15px, env(safe-area-inset-bottom));
 }
@@ -2123,11 +2142,21 @@ button:disabled {
   background: #f0ede9;
 }
 
-.composer-error {
-  margin: 6px 3px 0;
+.message-composer-shell > .composer-error {
+  position: absolute;
+  inset: auto 0 100%;
+  min-block-size: 0;
+  margin-block-end: 6px;
   color: #b33f3f;
+  background: var(--panel);
   font-size: 12px;
   line-height: 1.4;
+}
+
+.message-composer-shell > .composer-error:not(:empty) {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
 
 .panel-search:focus-within,
@@ -2383,6 +2412,16 @@ button:disabled {
   background: white;
   border: 1px solid #d7cff8;
   border-radius: 5px;
+}
+
+.build-panel-footer {
+  flex: 0 0 auto;
+  background: var(--panel);
+}
+
+.build-panel-footer > p {
+  margin: 0 14px 10px;
+  font-size: 13px;
 }
 
 .build-selection {
@@ -2794,8 +2833,17 @@ button:disabled {
   align-items: center;
 }
 
+.meeting-card-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+}
+
 .meeting-time {
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: 8px;
+  min-inline-size: 34px;
   color: var(--muted);
   font-size: 11px;
   font-weight: 700;
@@ -2812,7 +2860,7 @@ button:disabled {
 }
 
 .meeting-card h3 {
-  margin: 14px 0 6px;
+  margin: 0 0 6px;
   font-size: 16px;
 }
 
@@ -3054,8 +3102,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: min(230px, calc(100% - 20px));
-  max-width: calc(100% - 20px);
+  width: min(320px, calc(100% - 20px));
   padding: 8px 9px;
   color: white;
   background: rgba(28, 28, 38, 0.95);
@@ -3109,7 +3156,7 @@ button:disabled {
   background: var(--success);
 }
 
-.call-request .call-copy span { font-size: 12px; }
+.call-request .call-copy span { align-content: center; min-block-size: 2lh; font-size: 12px; line-height: 1.2; }
 .call-request button { flex-shrink: 0; background: #45414e; }
 
 .proximity-call {
@@ -3166,12 +3213,12 @@ button:disabled {
 .knock-stack {
   position: absolute;
   z-index: 34;
-  top: max(78px, calc(env(safe-area-inset-top) + 62px));
+  top: max(142px, calc(env(safe-area-inset-top) + 126px));
   left: 50%;
   display: grid;
   gap: 8px;
   width: min(310px, calc(100% - 20px));
-  max-height: calc(100dvh - 170px);
+  max-height: calc(100dvh - 234px);
   overflow-y: auto;
   transform: translateX(-50%);
   scrollbar-width: thin;
@@ -3304,10 +3351,8 @@ button:disabled {
 }
 
 .avatar-dialog-error {
-  margin: 14px 0 0;
   color: #b33d3d;
-  font-size: 11px;
-  text-align: center;
+  font-size: 12px;
 }
 
 .meeting-overlay {
@@ -3422,6 +3467,7 @@ button:disabled {
   gap: 6px;
   color: #c2bfcb;
   font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .meeting-view-button {
@@ -3571,6 +3617,7 @@ button:disabled {
   gap: 13px;
   padding: 14px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .meeting-message-list > div {
@@ -3602,7 +3649,7 @@ button:disabled {
 
 .meeting-chat-image {
   display: block;
-  max-width: 180px;
+  width: min(180px, 100%);
   overflow: hidden;
   border-radius: 8px;
 }
@@ -3610,7 +3657,7 @@ button:disabled {
 .meeting-chat-image img {
   display: block;
   width: 100%;
-  max-height: 150px;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
 }
 
@@ -3813,8 +3860,6 @@ button:disabled {
 
 :root[data-theme="dark"] .auth-error {
   color: #ff9d9d;
-  background: #e45d5d14;
-  border-color: #e45d5d42;
 }
 
 :root[data-theme="dark"] .composer-error,
@@ -4498,7 +4543,7 @@ button:disabled {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }
 .app-context-menu {

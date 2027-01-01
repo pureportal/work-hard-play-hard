@@ -2,6 +2,8 @@ import { ImagePlus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CorporateIdentity, CorporateIdentitySettings } from "@workhard/shared";
 import { BrandMark } from "./BrandMark";
+import { MessageSlot } from "./MessageSlot";
+import { StableLabel } from "./StableLabel";
 
 const LOGO_MAX_BYTES = 5 * 1024 * 1024;
 const acceptedLogoTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
@@ -68,11 +70,11 @@ export function CorporateIdentityEditor({
         </span>
         <div className="corporate-logo-actions">
           <button type="button" className="secondary-button" disabled={busy} onClick={() => fileInput.current?.click()}>
-            <ImagePlus size={14} />{operation === "upload" ? "Uploading…" : "Upload logo"}
+            <ImagePlus size={14} /><StableLabel options={["Upload logo", "Uploading…"]}>{operation === "upload" ? "Uploading…" : "Upload logo"}</StableLabel>
           </button>
           {identity.logoUrl && (
             <button type="button" className="secondary-button" disabled={busy} onClick={() => void perform("remove", onLogoRemove)}>
-              <Trash2 size={14} />{operation === "remove" ? "Removing…" : "Remove"}
+              <Trash2 size={14} /><StableLabel options={["Remove", "Removing…"]}>{operation === "remove" ? "Removing…" : "Remove"}</StableLabel>
             </button>
           )}
           <input
@@ -129,15 +131,17 @@ export function CorporateIdentityEditor({
           <option value="centered">Centered form</option>
         </select>
       </label>
-      {error && <output className="settings-error" role="alert">{error}</output>}
-      <button
-        type="button"
-        className="settings-save"
-        disabled={busy || draft.applicationName.trim().length === 0}
-        onClick={() => void perform("save", () => onSave(draft))}
-      >
-        {operation === "save" ? "Saving…" : "Save appearance"}
-      </button>
+      <div className="message-actions">
+        <button
+          type="button"
+          className="settings-save"
+          disabled={busy || draft.applicationName.trim().length === 0}
+          onClick={() => void perform("save", () => onSave(draft))}
+        >
+          <StableLabel options={["Save appearance", "Saving…"]}>{operation === "save" ? "Saving…" : "Save appearance"}</StableLabel>
+        </button>
+        <MessageSlot className="settings-error">{error}</MessageSlot>
+      </div>
     </section>
   );
 }

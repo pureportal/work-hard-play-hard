@@ -19,6 +19,7 @@ import type { LucideIcon } from "lucide-react";
 import { getAssetOrientationLabel, rotateAssetClockwise } from "../asset-orientation";
 import { IconButton } from "./IconButton";
 import { SurfaceHeader } from "./SurfaceHeader";
+import { StableLabel } from "./StableLabel";
 import { SharedMoneyButton } from "./economy/SharedMoneyButton";
 import { AssetVariantPicker } from "./AssetVariantPicker";
 import { AssetBrowser } from "./AssetBrowser";
@@ -180,31 +181,6 @@ export function BuildPanel({
       {mobile && <button type="button" className="secondary-button build-picker-toggle" aria-expanded={pickerOpen} aria-controls="build-asset-picker"
         onClick={() => setPickerOpen((open) => !open)}>{pickerOpen ? "Hide items" : "Show items"}</button>}
 
-      {selectedItem && selectedItemName && (
-        <section className="build-selection" aria-label={`Selected ${selectedItemName}`} inert={disabled}>
-          <strong>{selectedItemName}</strong>
-          <div>
-            {selectedObject && getAssetDefinition(selectedObject.assetId)?.buildable && onCopySelected && (
-              <button onClick={onCopySelected}><Copy size={16} aria-hidden="true" />Copy</button>
-            )}
-            <button className={itemMatches(selectedItem, movingItem) ? "active" : ""} aria-keyshortcuts="M" onClick={onMoveSelected}>
-              <Move size={16} aria-hidden="true" />{itemMatches(selectedItem, movingItem) ? "Cancel move" : "Move"}<kbd aria-hidden="true">M</kbd>
-            </button>
-            {selectedItem.type !== "opening" && (
-              <button aria-keyshortcuts="R" onClick={onRotateSelected}><RotateCw size={16} aria-hidden="true" />Rotate<kbd aria-hidden="true">R</kbd></button>
-            )}
-            {getAssetDefinition(selectedObject?.assetId ?? "")?.kind !== "portal"
-              && (!selectedObject?.ownerUserId || selectedObject.ownerUserId === currentUserId)
-              && <button className={selectedObject?.ownerUserId ? "" : "danger"} aria-keyshortcuts="D" onClick={onRemoveSelected}>
-              {selectedObject?.ownerUserId ? <Archive size={16} aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}
-              {selectedObject?.ownerUserId ? "Store" : "Remove"}<kbd aria-hidden="true">D</kbd>
-            </button>}
-          </div>
-        </section>
-      )}
-
-      {tool === "asset" && selectedDefinition?.kind === "portal" && <p>Creates a new floor. Cannot be removed.</p>}
-
       <div className="build-workspace" id="build-asset-picker" inert={disabled}>
         <section className="build-section asset-library" aria-label="Assets">
           <AssetBrowser assets={buildableAssets} categoryLabel="Asset categories"
@@ -249,7 +225,32 @@ export function BuildPanel({
         </section>
 
       </div>
-      {projectControls}
+      <div className="build-panel-footer">
+        {tool === "asset" && selectedDefinition?.kind === "portal" && <p>Creates a new floor. Cannot be removed.</p>}
+        {selectedItem && selectedItemName && (
+          <section className="build-selection" aria-label={`Selected ${selectedItemName}`} inert={disabled}>
+            <strong>{selectedItemName}</strong>
+            <div>
+              {selectedObject && getAssetDefinition(selectedObject.assetId)?.buildable && onCopySelected && (
+                <button onClick={onCopySelected}><Copy size={16} aria-hidden="true" />Copy</button>
+              )}
+              <button className={itemMatches(selectedItem, movingItem) ? "active" : ""} aria-keyshortcuts="M" onClick={onMoveSelected}>
+                <Move size={16} aria-hidden="true" /><StableLabel options={["Cancel move", "Move"]}>{itemMatches(selectedItem, movingItem) ? "Cancel move" : "Move"}</StableLabel><kbd aria-hidden="true">M</kbd>
+              </button>
+              {selectedItem.type !== "opening" && (
+                <button aria-keyshortcuts="R" onClick={onRotateSelected}><RotateCw size={16} aria-hidden="true" />Rotate<kbd aria-hidden="true">R</kbd></button>
+              )}
+              {getAssetDefinition(selectedObject?.assetId ?? "")?.kind !== "portal"
+                && (!selectedObject?.ownerUserId || selectedObject.ownerUserId === currentUserId)
+                && <button className={selectedObject?.ownerUserId ? "" : "danger"} aria-keyshortcuts="D" onClick={onRemoveSelected}>
+                {selectedObject?.ownerUserId ? <Archive size={16} aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}
+                {selectedObject?.ownerUserId ? "Store" : "Remove"}<kbd aria-hidden="true">D</kbd>
+              </button>}
+            </div>
+          </section>
+        )}
+        {projectControls}
+      </div>
     </aside>
   );
 }

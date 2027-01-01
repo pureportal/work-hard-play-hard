@@ -148,6 +148,7 @@ import { playGongChime, prepareGongChime } from "./gong-audio";
 import { GONG_EFFECT_DURATION_MS, type DisplayGongRing } from "./gong";
 import { useSpecialProps } from "./special-props";
 import { SpecialPropAction } from "./components/SpecialPropAction";
+import { StableLabel } from "./components/StableLabel";
 import { useRealtime } from "./hooks/useRealtime";
 import { useGameRequest } from "./hooks/useGameRequest";
 import { REACTION_LABEL, REACTION_OPTIONS, type DisplayGroupReaction, type DisplayReaction } from "./reactions";
@@ -186,6 +187,7 @@ type PendingEconomyRequest = { id: string; type: "daily" };
 type MeetingView = "full" | "small";
 
 const REACTION_DURATION_MS = 3_200;
+const GONG_LABELS = ["Ready in 00s", "In meeting", "Ring gong", "Walk to gong"];
 const AFK_TIMEOUT_MS = 5 * 60_000;
 const AFK_CHECK_INTERVAL_MS = 15_000;
 const GROUP_REACTION_DURATION_MS = 2_200;
@@ -2717,7 +2719,7 @@ export function Workspace({
                 disabled={pendingRoomIds.size > 0}
                 onClick={() => knockAtRoom(visibleNearbyDoor.room.id)}
               >
-                <Hand size={16} />{pendingRoomIds.size > 0 ? "Waiting" : "Knock"}
+                <Hand size={16} /><StableLabel options={["Waiting", "Knock"]}>{pendingRoomIds.size > 0 ? "Waiting" : "Knock"}</StableLabel>
               </button>
             )}
             </div>
@@ -2735,7 +2737,7 @@ export function Workspace({
                 <button className="primary-button" onClick={() => messageMember(nearbyMember.id)}>Chat</button>
                 <button className="secondary-button" disabled={Boolean(activeCall) || callRequest.pending || inNearbyCall}
                   onClick={() => callMember(nearbyMember.id)}>
-                  <Phone size={16} />{inNearbyCall ? "In call" : nearbyCallId ? "Join call" : "Call"}
+                  <Phone size={16} /><StableLabel options={["In call", "Join call", "Call"]}>{inNearbyCall ? "In call" : nearbyCallId ? "Join call" : "Call"}</StableLabel>
                 </button>
               </div>
             )}
@@ -2762,11 +2764,12 @@ export function Workspace({
                   <strong>{selectedPlayerMember.name}</strong>
                   <span>{selectedPlayerMember.title}</span>
                 </div>
-                {spotifyActivities[selectedPlayerMember.id] && connection === "online" && <button
+                <button
                   className="icon-button spotify-listening-button" data-keep-context
+                  style={{ visibility: spotifyActivities[selectedPlayerMember.id] && connection === "online" ? undefined : "hidden" }}
                   aria-label={`View ${selectedPlayerMember.name}’s song`} aria-expanded={songUserId === selectedPlayerMember.id}
                   onClick={() => setSongUserId(songUserId === selectedPlayerMember.id ? undefined : selectedPlayerMember.id)}
-                ><Music2 size={18} /></button>}
+                ><Music2 size={18} /></button>
                 <button className="secondary-button" onClick={() => messageMember(selectedPlayerMember.id)}>Chat</button>
                 <button
                   className="primary-button"
@@ -2813,18 +2816,20 @@ export function Workspace({
                   setSelection(undefined);
                 }
               }}>
-                {currentPlayer && canUseWorkObject(selectedWorkObject, layout, currentPlayer)
-                  ? selectedWorkObject.assetId === GITHUB_TRAY_ASSET_ID ? "Open tray" : "Open board"
-                  : selectedWorkObject.assetId === GITHUB_TRAY_ASSET_ID ? "Walk to tray" : "Walk to board"}
+                <StableLabel options={selectedWorkObject.assetId === GITHUB_TRAY_ASSET_ID ? ["Open tray", "Walk to tray"] : ["Open board", "Walk to board"]}>
+                  {currentPlayer && canUseWorkObject(selectedWorkObject, layout, currentPlayer)
+                    ? selectedWorkObject.assetId === GITHUB_TRAY_ASSET_ID ? "Open tray" : "Open board"
+                    : selectedWorkObject.assetId === GITHUB_TRAY_ASSET_ID ? "Walk to tray" : "Walk to board"}
+                </StableLabel>
               </button>
             )}
             {selectedGong && (selectedGongCooldownSeconds > 0 ? (
               <button className="secondary-button gong-action" disabled>
-                <BellRing size={16} />Ready in {selectedGongCooldownSeconds}s
+                <BellRing size={16} /><StableLabel options={GONG_LABELS}>{`Ready in ${selectedGongCooldownSeconds}s`}</StableLabel>
               </button>
             ) : currentMeeting ? (
               <button className="secondary-button gong-action" disabled>
-                <BellRing size={16} />In meeting
+                <BellRing size={16} /><StableLabel options={GONG_LABELS}>In meeting</StableLabel>
               </button>
             ) : selectedGongInRange ? (
               <button
@@ -2834,7 +2839,7 @@ export function Workspace({
                   request({ type: "interaction.ring_gong", requestId: requestId(), objectId: selectedGong.id });
                 }}
               >
-                <BellRing size={16} />Ring gong
+                <BellRing size={16} /><StableLabel options={GONG_LABELS}>Ring gong</StableLabel>
               </button>
             ) : (
               <button
@@ -2844,7 +2849,7 @@ export function Workspace({
                   navigateToDestination(selectedGong.floorId, destination.x, destination.y);
                 }}
               >
-                <BellRing size={16} />Walk to gong
+                <BellRing size={16} /><StableLabel options={GONG_LABELS}>Walk to gong</StableLabel>
               </button>
             ))}
             {selectedObject && <SpecialPropAction
@@ -2887,7 +2892,7 @@ export function Workspace({
                   });
                 }}
               >
-                {selectedSeatOccupied ? "Occupied" : selectedSeat.name}
+                <StableLabel options={["Occupied", selectedSeat.name]}>{selectedSeatOccupied ? "Occupied" : selectedSeat.name}</StableLabel>
               </button>
             ))}
             <IconButton label="Clear selection" icon={X} onClick={() => setSelection(undefined)} />
@@ -2962,11 +2967,7 @@ export function Workspace({
         )}
 
         {activePanel !== "build" && visibleIncomingKnocks.length > 0 && (
-          <div className={`knock-stack ${
-            (activeCall && (activeCall.state === "ringing" || activeCall.state === "accepted")) || proximityCallParticipants.length > 0
-              ? "with-call"
-              : ""
-          }`}>
+          <div className="knock-stack">
             {visibleIncomingKnocks.map(({ knock, room, requester }) => (
               <RoomKnockNotice
                 key={knock.id}

@@ -8,6 +8,7 @@ import { Avatar } from "./Avatar";
 import { ChatImage } from "./ChatImage";
 import { MessageInput } from "./MessageInput";
 import { MessageMarkdown } from "./MessageMarkdown";
+import { MessageSlot } from "./MessageSlot";
 import { SurfaceHeader } from "./SurfaceHeader";
 import { useContextActions, type ContextAction } from "./ContextMenu";
 import "../chat-panel.css";
@@ -318,7 +319,6 @@ export function ChatPanel({
             );
           })}
         </div>
-        {copyError && <p className="composer-error" role="alert">{copyError}</p>}
         {showJumpToLatest && (
           <button className="jump-to-latest" onClick={jumpToLatest}>
             <ArrowDown size={15} aria-hidden="true" />
@@ -351,7 +351,7 @@ export function ChatPanel({
             <Send size={17} />
           </button>
         </form>
-        {imageError && <p className="composer-error" role="alert">{imageError}</p>}
+        <MessageSlot className="composer-error">{imageError ?? copyError}</MessageSlot>
       </div>
       {dragging && <div className="image-drop-target">Drop images</div>}
     </aside>

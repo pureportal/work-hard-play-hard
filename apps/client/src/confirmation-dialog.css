@@ -41,15 +41,16 @@
 }
 
 .confirmation-dialog .confirmation-dialog-error {
-  padding: 10px 12px;
-  color: var(--ink);
-  background: color-mix(in srgb, var(--danger) 8%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--line));
-  border-radius: 10px;
+  flex: 1 1 0;
+  margin: 0;
+  color: color-mix(in srgb, var(--danger) 70%, var(--ink));
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 .confirmation-dialog-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 10px;
@@ -68,6 +69,16 @@
   .confirmation-dialog {
     padding: 22px;
     border-radius: 18px;
+  }
+
+  .confirmation-dialog .confirmation-dialog-error {
+    flex-basis: 100%;
+  }
+
+  .confirmation-dialog-actions {
+    margin-top: 8px;
+    padding-top: 0;
+    border-top: 0;
   }
 
   .confirmation-dialog-actions button {

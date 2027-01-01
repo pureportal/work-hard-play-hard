@@ -4,6 +4,7 @@ import { WHITEBOARD_CARD_LIMIT, WHITEBOARD_DOCUMENT_BYTES, WHITEBOARD_TEXT_LIMIT
 import { useModalFocus } from "../../hooks/useModalFocus";
 import { OfficeApiError } from "../../office-api/client";
 import { IconButton } from "../IconButton";
+import { MessageSlot } from "../MessageSlot";
 import { SurfaceHeader } from "../SurfaceHeader";
 import type { WorkObjectDialogProps } from "../WorkObjectDialog";
 import { WhiteboardBoard } from "./WhiteboardBoard";
@@ -42,6 +43,15 @@ export function WhiteboardDialog({ title, state, unavailable, onUpdate, onUpload
   const full = cards.length >= WHITEBOARD_CARD_LIMIT;
   const peers = selected ? cards.filter((card) => card.status === selected.status) : [];
   const selectedIndex = peers.findIndex((card) => card.id === selectedId);
+  const visibleError = discarding ? "" : error;
+  const completed = cards.filter((card) => card.status === "done").length;
+  const status = visibleError ? ""
+    : discarding ? "Discard unsaved changes?"
+    : unavailable ? unavailable
+    : saving ? "Saving…"
+    : editing.dirty ? "Unsaved changes"
+    : full ? "Remove a card to add another."
+    : saved ? "Saved" : "";
 
   const closeCardEditor = () => {
     setSelectedId(undefined);
@@ -168,20 +178,19 @@ export function WhiteboardDialog({ title, state, unavailable, onUpdate, onUpload
           }} />}
       </div>
       <footer>
-        {full && <p className="work-object-error" role="status">Remove a card to add another.</p>}
-        {unavailable && <p className="work-object-error" role="status">{unavailable}</p>}
-        {error && <p className="work-object-error" role="alert">{error}</p>}
         {editing.conflicts.length > 0 && <WhiteboardConflicts conflicts={editing.conflicts} document={editing.document} remote={editing.base}
           onResolve={(conflict, theirs) => { editing.resolve(conflict, theirs); setError(""); }} />}
-        {discarding ? <div className="work-object-discard">
-          <p>Discard unsaved changes?</p>
-          <div className="work-object-buttons"><button className="secondary-button" onClick={() => { setDiscarding(false); dialogRef.current?.focus(); }}>Keep editing</button><button className="primary-button" onClick={onClose}>Discard</button></div>
-        </div> : <div className="work-object-form">
-          {cards.length > 0 && <div className="whiteboard-progress"><progress aria-label="Cards completed" max={cards.length} value={cards.filter((card) => card.status === "done").length} /><span>{cards.filter((card) => card.status === "done").length}/{cards.length}</span></div>}
-          <span className="work-object-save-state" role="status">{saving ? "Saving…" : editing.dirty ? "Unsaved changes" : saved ? "Saved" : ""}</span>
-          {editing.dirty && <button className="secondary-button" disabled={saving || uploading} onClick={() => setDiscarding(true)}>Discard</button>}
-          <button className="primary-button" disabled={disabled || saving || (!editing.dirty && !error) || Boolean(editing.conflicts.length)} onClick={() => void save()}>Save</button>
-        </div>}
+        <div className="work-object-form">
+          <div className="whiteboard-progress" style={{ visibility: cards.length ? undefined : "hidden" }}><progress aria-label="Cards completed" max={Math.max(1, cards.length)} value={completed} /><span>{completed}/{cards.length}</span></div>
+          <div className="message-stack">
+            <MessageSlot className="work-object-error is-bounded" lines={2}>{visibleError}</MessageSlot>
+            <MessageSlot className="work-object-save-state is-bounded" role="status" lines={2}>{status}</MessageSlot>
+          </div>
+          {discarding
+            ? <div className="work-object-buttons"><button className="secondary-button" onClick={() => { setDiscarding(false); dialogRef.current?.focus(); }}>Keep editing</button><button className="primary-button" onClick={onClose}>Discard</button></div>
+            : <div className="work-object-buttons"><button className="secondary-button" style={{ visibility: editing.dirty ? undefined : "hidden" }} disabled={saving || uploading} onClick={() => setDiscarding(true)}>Discard</button>
+              <button className="primary-button" disabled={disabled || saving || (!editing.dirty && !error) || Boolean(editing.conflicts.length)} onClick={() => void save()}>Save</button></div>}
+        </div>
       </footer>
     </section>
   </div>;

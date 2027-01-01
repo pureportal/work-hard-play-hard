@@ -8,6 +8,8 @@ import {
 } from "@workhard/shared";
 import { useModalFocus } from "../hooks/useModalFocus";
 import { IconButton } from "./IconButton";
+import { MessageSlot } from "./MessageSlot";
+import { StableLabel } from "./StableLabel";
 import { SurfaceHeader } from "./SurfaceHeader";
 import "../work-objects.css";
 import { WhiteboardDialog } from "./whiteboard/WhiteboardDialog";
@@ -43,6 +45,8 @@ function ChecklistDialog({ title, state, unavailable, onUpdate, onClose, modal =
   const stale = Boolean(draft && draft.revision !== state.revision);
   const disabled = saving || Boolean(unavailable);
   const text = draft?.text ?? "";
+  const full = state.items.length >= CHECKLIST_ITEM_LIMIT && !draft?.itemId;
+  const status = error ? "" : unavailable ?? (saving ? "Saving…" : full ? "Remove an item to add another." : saved ? "Saved" : "");
 
   useEffect(() => {
     if (!draft) return;
@@ -116,9 +120,23 @@ function ChecklistDialog({ title, state, unavailable, onUpdate, onClose, modal =
           )}
         </div>
         <footer>
-          {unavailable && <p role="status" className="work-object-error">{unavailable}</p>}
-          {error && <p role="alert" className="work-object-error">{error}</p>}
-          {discarding ? (
+          <form className="work-object-form checklist-form" style={{ visibility: discarding ? "hidden" : undefined }} onSubmit={(event) => { event.preventDefault(); submitDraft(); }}>
+            <input aria-label={draft?.itemId ? "Edit item" : "New item"} placeholder={draft?.itemId ? "Edit item" : "New item"}
+              maxLength={CHECKLIST_TEXT_LIMIT} value={text} disabled={disabled || full}
+              onChange={(event) => changeText(event.target.value)} />
+            <div className="work-object-buttons">
+              <button className="secondary-button" style={{ visibility: draft && !discarding ? undefined : "hidden" }} type="button" disabled={saving}
+                onClick={() => { setDraft(undefined); setError(""); }}>Cancel</button>
+              <button className="primary-button" type="submit" disabled={disabled || !draft || stale || !text.trim()}>
+                <StableLabel options={["Add", "Save"]}>{draft?.itemId ? "Save" : "Add"}</StableLabel>
+              </button>
+            </div>
+            <div className="message-stack">
+              <MessageSlot className="work-object-error is-bounded">{error}</MessageSlot>
+              <MessageSlot className="work-object-save-state is-bounded" role="status">{status}</MessageSlot>
+            </div>
+          </form>
+          {discarding && (
             <div className="work-object-discard">
               <p>Discard unsaved changes?</p>
               <div className="work-object-buttons">
@@ -126,20 +144,6 @@ function ChecklistDialog({ title, state, unavailable, onUpdate, onClose, modal =
                 <button className="primary-button" onClick={onClose}>Discard</button>
               </div>
             </div>
-          ) : (
-            <form className="work-object-form" onSubmit={(event) => { event.preventDefault(); submitDraft(); }}>
-              <input aria-label={draft?.itemId ? "Edit item" : "New item"} placeholder={draft?.itemId ? "Edit item" : "New item"}
-                maxLength={CHECKLIST_TEXT_LIMIT} value={text} disabled={disabled || (!draft?.itemId && state.items.length >= CHECKLIST_ITEM_LIMIT)}
-                onChange={(event) => changeText(event.target.value)} />
-              {state.items.length >= CHECKLIST_ITEM_LIMIT && !draft?.itemId
-                && <p className="work-object-error">Remove an item to add another.</p>}
-              <span className="work-object-save-state" role="status">{saving ? "Saving…" : saved ? "Saved" : ""}</span>
-              {draft && <button className="secondary-button" type="button" disabled={saving}
-                onClick={() => { setDraft(undefined); setError(""); }}>Cancel</button>}
-              <button className="primary-button" type="submit" disabled={disabled || !draft || stale || !text.trim()}>
-                {!draft?.itemId ? "Add" : "Save"}
-              </button>
-            </form>
           )}
         </footer>
       </section>

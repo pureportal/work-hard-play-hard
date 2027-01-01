@@ -5,23 +5,25 @@ import { HORIZONTAL_REPEAT_DELAY_MS, HORIZONTAL_REPEAT_INTERVAL_MS, SOFT_DROP_RE
 
 interface FallingBlocksControlsProps {
   id: string;
+  disabled?: boolean;
   paused: boolean;
   canHold: boolean;
   multiplayer: boolean;
   onCommand: (command: FallingBlocksCommand) => void;
 }
 
-export function FallingBlocksControls({ id, paused, canHold, multiplayer, onCommand }: FallingBlocksControlsProps) {
+export function FallingBlocksControls({ id, disabled = false, paused, canHold, multiplayer, onCommand }: FallingBlocksControlsProps) {
+  const moveDisabled = disabled || paused;
   return (
     <div id={id} className="falling-blocks-controls" role="group" aria-label="Game controls">
-      <ControlButton command="hold" label="Hold" shortcut="C / Shift" disabled={paused || !canHold} onCommand={onCommand}>Hold</ControlButton>
-      <ControlButton command="rotate-counterclockwise" label="Rotate counterclockwise" shortcut="Z" disabled={paused} onCommand={onCommand}><RotateCcw size={20} /></ControlButton>
-      <ControlButton command="rotate" label="Rotate clockwise" shortcut="↑ / X" disabled={paused} onCommand={onCommand}><RotateCw size={20} /></ControlButton>
-      <ControlButton command="left" label="Move left" shortcut="←" repeat disabled={paused} onCommand={onCommand}><ArrowLeft size={20} /></ControlButton>
-      <ControlButton command="down" label="Soft drop" shortcut="↓" repeat disabled={paused} onCommand={onCommand}><ArrowDown size={20} /></ControlButton>
-      <ControlButton command="right" label="Move right" shortcut="→" repeat disabled={paused} onCommand={onCommand}><ArrowRight size={20} /></ControlButton>
-      <ControlButton command="drop" label="Drop" shortcut="Space" disabled={paused} onCommand={onCommand}><ChevronsDown size={20} /><span>Drop</span></ControlButton>
-      {!multiplayer && <ControlButton command="pause" label={paused ? "Resume" : "Pause"} shortcut="P" onCommand={onCommand}>
+      <ControlButton command="hold" label="Hold" shortcut="C / Shift" disabled={moveDisabled || !canHold} onCommand={onCommand}>Hold</ControlButton>
+      <ControlButton command="rotate-counterclockwise" label="Rotate counterclockwise" shortcut="Z" disabled={moveDisabled} onCommand={onCommand}><RotateCcw size={20} /></ControlButton>
+      <ControlButton command="rotate" label="Rotate clockwise" shortcut="↑ / X" disabled={moveDisabled} onCommand={onCommand}><RotateCw size={20} /></ControlButton>
+      <ControlButton command="left" label="Move left" shortcut="←" repeat disabled={moveDisabled} onCommand={onCommand}><ArrowLeft size={20} /></ControlButton>
+      <ControlButton command="down" label="Soft drop" shortcut="↓" repeat disabled={moveDisabled} onCommand={onCommand}><ArrowDown size={20} /></ControlButton>
+      <ControlButton command="right" label="Move right" shortcut="→" repeat disabled={moveDisabled} onCommand={onCommand}><ArrowRight size={20} /></ControlButton>
+      <ControlButton command="drop" label="Drop" shortcut="Space" disabled={moveDisabled} onCommand={onCommand}><ChevronsDown size={20} /><span>Drop</span></ControlButton>
+      {!multiplayer && <ControlButton command="pause" label={paused ? "Resume" : "Pause"} shortcut="P" disabled={disabled} onCommand={onCommand}>
         {paused ? <Play size={18} /> : <Pause size={18} />}
       </ControlButton>}
     </div>

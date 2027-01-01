@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link2, Unlink } from "lucide-react";
 import { isSpotifyJamUrl, type SpotifyStatus } from "@workhard/shared";
 import { connectSpotify, disconnectSpotify, fetchSpotifyStatus, updateSpotifyConnection } from "../office-api/spotify";
+import { MessageSlot } from "../components/MessageSlot";
+import { StableLabel } from "../components/StableLabel";
 import { SpotifyMark } from "./SpotifyMark";
 import { openAuthorization } from "../open-authorization";
 import "./spotify.css";
@@ -74,7 +76,7 @@ export function SpotifySettings() {
 
   return <section className="settings-section spotify-settings" aria-label="Spotify" aria-busy={busy}>
     <h3><SpotifyMark />Spotify</h3>
-    {!status && !error && !loadError && <span className="spotify-muted" role="status">Loading…</span>}
+    {!status && !error && !loadError && <p className="spotify-muted spotify-loading" role="status">Loading…</p>}
     {status && !status.configured && <p className="spotify-muted">Spotify has not been set up for this workspace.</p>}
     {status?.configured && <>
       {status.connected ? <>
@@ -83,8 +85,8 @@ export function SpotifySettings() {
             onChange={(event) => void update(() => updateSpotifyConnection({ sharing: event.target.checked }))} />
           <span>Share listening activity</span>
         </label>
-        {status.sharing && <div className="spotify-jam-settings">
-          {editingJam ? <form onSubmit={(event) => {
+        <div className="spotify-jam-settings">
+          {status.sharing && editingJam ? <form onSubmit={(event) => {
             event.preventDefault();
             const value = jamUrl.trim();
             if (!isSpotifyJamUrl(value)) { setError("Paste a Spotify Jam invite link."); return; }
@@ -98,17 +100,17 @@ export function SpotifySettings() {
               <button type="submit" className="primary-button" disabled={busy}>Share invite</button>
               <button type="button" className="secondary-button" disabled={busy} onClick={() => setEditingJam(false)}>Cancel</button>
             </div>
-          </form> : <button className="secondary-button" disabled={busy} onClick={() => {
+          </form> : <button className="secondary-button" disabled={busy || !status.sharing} onClick={() => {
             if (status.jamUrl) void update(() => updateSpotifyConnection({ jamUrl: null }));
             else { setJamUrl(""); setEditingJam(true); }
-          }}><Link2 size={15} />{status.jamUrl ? "Remove Jam invite" : "Share Jam invite"}</button>}
-        </div>}
+          }}><Link2 size={15} /><StableLabel options={["Share Jam invite", "Remove Jam invite"]}>{status.jamUrl ? "Remove Jam invite" : "Share Jam invite"}</StableLabel></button>}
+        </div>
         <button className="spotify-disconnect" disabled={busy} onClick={() => void update(disconnectSpotify)}><Unlink size={14} />Disconnect Spotify</button>
       </> : <button className="primary-button spotify-connect" disabled={busy} onClick={() => void connect()}>
         <SpotifyMark />{status.needsReconnect ? "Reconnect Spotify" : "Connect Spotify"}
       </button>}
     </>}
-    {(error || loadError || status?.error) && <p className="spotify-error" role="alert">{error || loadError || status?.error}</p>}
     {status?.connected && status.error && <button className="secondary-button" disabled={busy} onClick={() => void connect()}>Reconnect Spotify</button>}
+    <MessageSlot className="spotify-error">{error || loadError || status?.error}</MessageSlot>
   </section>;
 }

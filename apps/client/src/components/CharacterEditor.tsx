@@ -6,6 +6,8 @@ import {
 } from "@workhard/shared";
 import { characterCategories as categories } from "./character-options";
 import { CharacterPreview } from "./CharacterPreview";
+import { MessageSlot } from "./MessageSlot";
+import { StableLabel } from "./StableLabel";
 import { useHorizontalWheelScroll } from "../hooks/useHorizontalWheelScroll";
 
 interface CharacterEditorProps {
@@ -95,10 +97,12 @@ export function CharacterEditor({ appearance, onSave, onClose }: CharacterEditor
           </div>
         </div>
       </div>
-      {error && <p className="avatar-dialog-error" role="alert">{error}</p>}
-      <footer className="character-editor-actions">
+      <footer className="character-editor-actions message-actions">
+        <MessageSlot className="avatar-dialog-error">{error}</MessageSlot>
         <button type="button" className="secondary-button" disabled={saving} onClick={onClose}>Cancel</button>
-        <button type="button" className="primary-button" disabled={saving || !ready} onClick={() => void save()}>{saving ? "Saving…" : "Use character"}</button>
+        <button type="button" className="primary-button" disabled={saving || !ready} onClick={() => void save()}>
+          <StableLabel options={["Use character", "Saving…"]}>{saving ? "Saving…" : "Use character"}</StableLabel>
+        </button>
       </footer>
     </div>
   );

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { availablePublicMoney, getAssetDefinition, projectRequiredMoney, rebaseProjectLayout, type BuildProject, type ClientCommand, type Floor, type FloorLayout, type Member, type OrganisationState, type PublicEconomy, type Room, type SpendingProposal } from "@workhard/shared";
 import { ProposalDetails } from "./ProposalDetails";
 import { useContextActions, type ContextAction } from "../ContextMenu";
+import { MessageSlot } from "../MessageSlot";
 
 export function SpendingProposals({ proposals, economy, organisation, members, userId, pending, onCommand, onReview, onEdit, onOpenBuild, rooms, layouts, floors }: {
   proposals: SpendingProposal[]; economy: PublicEconomy; organisation: OrganisationState; members: Member[]; userId: string; pending: boolean;
@@ -61,18 +62,19 @@ export function SpendingProposals({ proposals, economy, organisation, members, u
       <ProposalDetails action={proposal.action} economy={economy} organisation={organisation} members={members} rooms={rooms} />
       {current && proposal.required > 0 && <div className="proposal-progress"><progress value={approvals} max={proposal.required} aria-label={`${approvals} of ${proposal.required} approvals`} />
         <span>{approvals} / {proposal.required} approvals</span>{ballot && <span>{ballot.approve ? "You approved" : "You rejected"}</span>}</div>}
-      {proposal.status === "approved" && shortfall > 0 && <p role="status">Needs {shortfall.toLocaleString()} more shared coins.</p>}
-      {current && conflicts.length > 0 && <p role="status">{conflicts.some((conflict) => conflict.reason === "overlap") ? "Overlaps" : "Conflicts"}: {conflictNames.join(", ")}. {proposal.proposedBy === userId ? "Edit the draft to apply it." : "The creator must edit the draft."}</p>}
-      <footer><span>{members.find((member) => member.id === proposal.proposedBy)?.name}</span>
+      <footer><div><span>{members.find((member) => member.id === proposal.proposedBy)?.name}</span>
         {proposal.status === "open" && !votingClosed && <time dateTime={proposal.expiresAt} title={new Date(proposal.expiresAt).toLocaleString()}>
           {Date.parse(proposal.expiresAt) - now < 60_000 ? `${Math.ceil((Date.parse(proposal.expiresAt) - now) / 1_000)}s left` : `Until ${new Date(proposal.expiresAt).toLocaleString()}`}
-        </time>}</footer>
+        </time>}</div>
+        {current && <MessageSlot className="is-bounded" role="status" lines={2}>{conflicts.length > 0
+          ? `${conflicts.some((conflict) => conflict.reason === "overlap") ? "Overlaps" : "Conflicts"}: ${conflictNames.join(", ")}. ${proposal.proposedBy === userId ? "Edit the draft to apply it." : "The creator must edit the draft."}`
+          : proposal.status === "approved" && shortfall > 0 ? `Needs ${shortfall.toLocaleString()} more shared coins.` : null}</MessageSlot>}</footer>
       <div className="economy-actions">
         {current && proposal.action.kind === "project" && <button className="secondary-button" onClick={() => { if (proposal.action.kind === "project") onReview(proposal.action.project); }}>View layout</button>}
         {current && project && proposal.proposedBy === userId && <button className="secondary-button" disabled={pending} onClick={() => onEdit(proposal)}>Edit draft</button>}
+        {current && (proposal.status === "approved" || !votingClosed) && proposal.proposedBy === userId && <button className="secondary-button" disabled={pending} onClick={() => onCommand({ type: "public_economy.cancel", requestId: crypto.randomUUID(), proposalId: proposal.id })}>Cancel proposal</button>}
         {canVote && !conflicts.length && <button className="secondary-button" disabled={pending} onClick={() => onCommand({ type: "public_economy.vote", requestId: crypto.randomUUID(), proposalId: proposal.id, approve: false })}>Reject</button>}
         {current && proposal.status === "approved" && (proposal.proposedBy === userId || proposal.electorate.includes(userId)) && <button className="primary-button" disabled={pending || shortfall > 0 || conflicts.length > 0} onClick={() => onCommand({ type: "public_economy.execute", requestId: crypto.randomUUID(), proposalId: proposal.id })}>Apply proposal</button>}
-        {current && (proposal.status === "approved" || !votingClosed) && proposal.proposedBy === userId && <button className="secondary-button" disabled={pending} onClick={() => onCommand({ type: "public_economy.cancel", requestId: crypto.randomUUID(), proposalId: proposal.id })}>Cancel proposal</button>}
       </div>
     </article>;
   };

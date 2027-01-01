@@ -12,8 +12,44 @@
   font-weight: 400 700;
   font-display: swap;
 }
+@font-face {
+  font-family: 'Bricolage Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold'), local('Roboto-Bold');
+  font-weight: 400 800;
+  size-adjust: 97.5%;
+  ascent-override: 95.4%;
+  descent-override: 27.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Bricolage Small Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold'), local('Roboto-Bold');
+  font-weight: 400 800;
+  size-adjust: 101%;
+  ascent-override: 92.1%;
+  descent-override: 26.7%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'DM Sans Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Roboto');
+  font-weight: 400 500;
+  size-adjust: 103%;
+  ascent-override: 96.3%;
+  descent-override: 30.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'DM Sans Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold'), local('Roboto-Bold');
+  font-weight: 600 700;
+  size-adjust: 101%;
+  ascent-override: 98.2%;
+  descent-override: 30.7%;
+  line-gap-override: 0%;
+}
 :root {
-  font-family: 'DM Sans', sans-serif;
+  font-family: 'DM Sans', 'DM Sans Fallback', sans-serif;
   font-synthesis: none;
   color-scheme: light;
   --page: #faf7ef;
@@ -27,6 +63,11 @@
   color: var(--ink);
   background: var(--page);
 }
+:is(html, body)::before, :is(html, body)::after { content: 'a'; position: fixed; visibility: hidden; }
+html::before { font-family: 'Bricolage Fallback'; }
+html::after { font-family: 'Bricolage Small Fallback'; }
+body::before, body::after { font-family: 'DM Sans Fallback'; }
+body::after { font-weight: 700; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 body { margin: 0; min-width: 320px; }
@@ -34,7 +75,8 @@ a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; height: auto; }
 svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
 h1, h2, h3, p, ul { margin: 0; }
-h1, h2, h3, .brand { font-family: Bricolage, sans-serif; }
+h1, h2 { font-family: Bricolage, 'Bricolage Fallback', sans-serif; }
+h3, .brand { font-family: Bricolage, 'Bricolage Small Fallback', sans-serif; }
 h1 em, h2 em { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -.06em; color: var(--coral-strong); }
 ::selection { color: var(--ink); background: #e0cbff; }
 :where(a, button, [tabindex]):focus-visible { outline: 3px solid #7550c4; outline-offset: 5px; }

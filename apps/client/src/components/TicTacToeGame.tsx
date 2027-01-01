@@ -86,7 +86,10 @@ export function TicTacToeGame({ state, members, currentUserId, pending = false, 
             })}
           </div>
 
-          <div className={`tic-tac-toe-status is-${state.status}`} role="status">{status}</div>
+          <div className="tic-tac-toe-status">
+            <span className={`is-${state.status}`} role="status">{status}</span>
+            {state.status !== "playing" && <GameResultActions onClose={onClose} onPlayAgain={onPlayAgain} />}
+          </div>
 
           {rulesOpen && (
             <section id={rulesId} className="tic-tac-toe-rules" aria-label={`${variantName} rules`}>
@@ -106,7 +109,6 @@ export function TicTacToeGame({ state, members, currentUserId, pending = false, 
             )}
           </div>
         </div>
-        {state.status !== "playing" && <GameResultActions onClose={onClose} onPlayAgain={onPlayAgain} />}
       </section>
     </div>
   );

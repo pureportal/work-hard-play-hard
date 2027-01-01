@@ -5,6 +5,7 @@ import type { ServerAdminDialogProps } from "./ServerAdminDialog";
 import { Avatar } from "../Avatar";
 import { IconButton } from "../IconButton";
 import { InvitationLink } from "../InvitationLink";
+import { MessageSlot } from "../MessageSlot";
 
 export function MemberAdministration({ members, currentUser, organization, canInvite, onUpgrade }: ServerAdminDialogProps & {
   canInvite: boolean; onUpgrade: () => void;
@@ -28,6 +29,7 @@ export function MemberAdministration({ members, currentUser, organization, canIn
       {organization.available && (canInvite
         ? <button className="secondary-button" aria-expanded={inviting} onClick={() => { setLink(null); setInviting(!inviting); }}><UserRoundPlus size={16} />Invite</button>
         : <button className="primary-button" onClick={onUpgrade}>Upgrade</button>)}</div>
+    <MessageSlot className="settings-error">{error}</MessageSlot>
     {inviting && canInvite && <form className="admin-invite-form" onSubmit={(event) => {
       event.preventDefault();
       void update("invite", async () => { setLink(await organization.invite(email, role)); setEmail(""); setInviting(false); });
@@ -35,7 +37,6 @@ export function MemberAdministration({ members, currentUser, organization, canIn
       <label>Role<select value={role} onChange={(event) => setRole(event.target.value as typeof role)}>{choices}</select></label>
       <button className="primary-button" disabled={Boolean(busy)}>Invite</button></form>}
     {link && <InvitationLink link={link} />}
-    {error && <p role="alert">{error}</p>}
     <div className="admin-user-list">{members.filter((member) => `${member.name} ${member.email}`.toLowerCase().includes(query.trim().toLowerCase())).map((member) => {
       const editable = member.id !== currentUser.id && member.role !== "owner" && (currentUser.role === "owner" || member.role !== "admin");
       return <div className="admin-user-row" key={member.id}><Avatar member={member} className="avatar" /><div className="admin-user-copy"><strong>{member.name}</strong><span>{member.email}</span></div>

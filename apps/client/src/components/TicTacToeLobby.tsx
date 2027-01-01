@@ -76,6 +76,15 @@ export function TicTacToeLobby({
         ))}
       </div>
 
+      <button
+        className="primary-button tic-tac-toe-start-button"
+        disabled={pending || !ready}
+        onClick={() => onStart(variantId, mode === "solo" ? { difficulty } : undefined)}
+      >
+        <Play size={16} fill="currentColor" />
+        {pending ? "Starting…" : ready ? "Play" : "Waiting for player"}
+      </button>
+
       {mode === "multiplayer" && <section className="game-lobby-roster" aria-label="Players">
         <div className="game-lobby-roster-heading"><h3>Players</h3><span>Wins</span></div>
         <ul>
@@ -90,15 +99,6 @@ export function TicTacToeLobby({
           ))}
         </ul>
       </section>}
-
-      <button
-        className="primary-button tic-tac-toe-start-button"
-        disabled={pending || !ready}
-        onClick={() => onStart(variantId, mode === "solo" ? { difficulty } : undefined)}
-      >
-        <Play size={16} fill="currentColor" />
-        {pending ? "Starting…" : ready ? "Play" : "Waiting for player"}
-      </button>
 
       {statisticsOpen && <GameStatisticsDialog game="Tic-Tac-Toe" onClose={() => setStatisticsOpen(false)} rankingLabel="Wins"
         metrics={[{ label: "Wins vs players", value: String(playerStatistics?.multiplayerWins ?? 0) }, { label: "Games vs players", value: String(playerStatistics?.gamesPlayed ?? 0) }]}

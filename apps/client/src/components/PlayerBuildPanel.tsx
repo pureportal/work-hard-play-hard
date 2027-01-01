@@ -8,6 +8,7 @@ import { AssetBrowser } from "./AssetBrowser";
 import { AssetFeatureIndicators } from "./AssetFeatureIndicators";
 import { AssetVariantPicker } from "./AssetVariantPicker";
 import { SurfaceHeader } from "./SurfaceHeader";
+import { StableLabel } from "./StableLabel";
 import { AssetDispositionDialog } from "./economy/AssetDispositionDialog";
 import { PersonalPlacedAssets } from "./PersonalPlacedAssets";
 import { useContextActions, type ContextAction } from "./ContextMenu";
@@ -115,26 +116,6 @@ export function PlayerBuildPanel({
   const viewingPlayerFloor = layout.floorId === playerFloorId;
   const availableSelectedCopy = selectedObject && (ownership === "shared" || economy.inventory.some((asset) => asset.assetId === selectedObject.assetId
     && !asset.placement && !draftAssetIds.includes(asset.id)));
-  const selectionControls = <>
-    {!viewingPlayerFloor && <p className="personal-floor-notice">Visit this floor to edit or place items.</p>}
-    {selectedObject && selectedAsset && (
-      <section className="build-selection" aria-label={`Selected ${selectedAsset.name}`}>
-        <strong>{selectedObject.label ?? selectedAsset.name}</strong>
-        <div>
-          {availableSelectedCopy && onCopySelected && (
-            <button className="inventory-action" disabled={!viewingPlayerFloor || !canPlaceOnFloor || floorFull || pendingPublicAction || Boolean(pendingEconomyRequest)} onClick={onCopySelected}>
-              <Copy size={16} aria-hidden="true" />Copy
-            </button>
-          )}
-          <button className={`inventory-action${selectedItemMatches(selectedItem, movingItem) ? " active" : ""}`} disabled={!viewingPlayerFloor || pendingPublicAction} aria-keyshortcuts="M" onClick={onMoveSelected}>
-            <Move size={16} aria-hidden="true" />{selectedItemMatches(selectedItem, movingItem) ? "Cancel move" : "Move"}<kbd aria-hidden="true">M</kbd>
-          </button>
-          <button className="inventory-action" disabled={!viewingPlayerFloor || pendingPublicAction} aria-keyshortcuts="R" onClick={onRotateSelected}><RotateCw size={16} aria-hidden="true" />Rotate<kbd aria-hidden="true">R</kbd></button>
-          {selectedAsset.kind !== "portal" && (!selectedObject.ownerUserId || selectedObject.ownerUserId === currentUserId) && <button className="inventory-action inventory-action-store" disabled={pendingPublicAction || !selectedObject.ownerUserId && !viewingPlayerFloor} aria-keyshortcuts="D" onClick={onRemoveSelected}><Archive size={16} aria-hidden="true" />{selectedObject.ownerUserId ? "Store" : "Remove"}<kbd aria-hidden="true">D</kbd></button>}
-        </div>
-      </section>
-    )}
-  </>;
   return (
     <aside className="side-panel build-panel player-build-panel" aria-label="Build">
       <SurfaceHeader className="panel-header" title="Build" closeLabel="Close build tools" onClose={onClose}
@@ -149,7 +130,7 @@ export function PlayerBuildPanel({
         <button className="secondary-button" onClick={onOpenSharedTransfer}>Shared funds · {availablePublicMoney(publicEconomy, "workspace").toLocaleString()}</button>
         <button className="secondary-button" onClick={onOpenStructure}>Structure</button>
       </div>
-      {selectionControls}
+      {!viewingPlayerFloor && <p className="personal-floor-notice">Visit this floor to edit or place items.</p>}
       <button className="secondary-button furnishing-placed-toggle" aria-expanded={placedOpen} onClick={() => setPlacedOpen(!placedOpen)}>Placed items</button>
       {placedOpen && <div className="panel-scroll build-panel-scroll">
         <PersonalPlacedAssets ownership={ownership} currentUserId={currentUserId} layouts={layouts} floors={floors}
@@ -202,7 +183,26 @@ export function PlayerBuildPanel({
           {!canPlaceOnFloor && <span className="room-validation">No rooms on this floor allow placement.</span>}
         </section>
       </div>}
-      {projectControls}
+      <div className="build-panel-footer">
+        {selectedObject && selectedAsset && (
+          <section className="build-selection" aria-label={`Selected ${selectedAsset.name}`}>
+            <strong>{selectedObject.label ?? selectedAsset.name}</strong>
+            <div>
+              <button className={`inventory-action${selectedItemMatches(selectedItem, movingItem) ? " active" : ""}`} disabled={!viewingPlayerFloor || pendingPublicAction} aria-keyshortcuts="M" onClick={onMoveSelected}>
+                <Move size={16} aria-hidden="true" /><StableLabel options={["Cancel move", "Move"]}>{selectedItemMatches(selectedItem, movingItem) ? "Cancel move" : "Move"}</StableLabel><kbd aria-hidden="true">M</kbd>
+              </button>
+              <button className="inventory-action" disabled={!viewingPlayerFloor || pendingPublicAction} aria-keyshortcuts="R" onClick={onRotateSelected}><RotateCw size={16} aria-hidden="true" />Rotate<kbd aria-hidden="true">R</kbd></button>
+              {selectedAsset.kind !== "portal" && (!selectedObject.ownerUserId || selectedObject.ownerUserId === currentUserId) && <button className="inventory-action inventory-action-store" disabled={pendingPublicAction || !selectedObject.ownerUserId && !viewingPlayerFloor} aria-keyshortcuts="D" onClick={onRemoveSelected}><Archive size={16} aria-hidden="true" />{selectedObject.ownerUserId ? "Store" : "Remove"}<kbd aria-hidden="true">D</kbd></button>}
+              {availableSelectedCopy && onCopySelected && (
+                <button className="inventory-action" disabled={!viewingPlayerFloor || !canPlaceOnFloor || floorFull || pendingPublicAction || Boolean(pendingEconomyRequest)} onClick={onCopySelected}>
+                  <Copy size={16} aria-hidden="true" />Copy
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {projectControls}
+      </div>
       {disposition && disposingAsset && <AssetDispositionDialog asset={disposingAsset} action={disposition.action} pending={pendingPublicAction}
         error={publicActionError}
         onClose={() => setDisposition(undefined)} onConfirm={() => {

@@ -112,12 +112,7 @@ export function MeetingOverlay({ small, meeting, connection, members, currentUse
 
       <div className={`meeting-main show-${mobileView}${chatOpen ? "" : " without-chat"}`}>
         <div className="meeting-stage" id="meeting-video-panel" data-solo={session.participants.length === 1 && screens.length === 0}>
-          {(media.errors.length > 0 || failed || !mediaSupported || fullscreenError) && <div className="meeting-media-errors" role="alert">
-            {media.errors.map((error) => <p key={error}>{error}</p>)}
-            {fullscreenError && <p>{fullscreenError}</p>}
-            {!mediaSupported && <p>Audio and video need a browser with WebRTC support.</p>}
-            {failed && <p>Media connection interrupted. <button onClick={() => connection.retry()}>Retry media</button></p>}
-          </div>}
+          <div className="call-stage-overlay">
           {settingsOpen && <div className="meeting-settings" aria-label="Meeting settings">
             <MediaDeviceSettings media={media} disabled={leaving} />
             <form onSubmit={(event) => { event.preventDefault(); if (invitee && onInvite(invitee)) setInvitee(""); }}>
@@ -132,6 +127,13 @@ export function MeetingOverlay({ small, meeting, connection, members, currentUse
             {assets.length > 0 && <div className="meeting-asset-actions">{assets.map((object) => <button className="secondary-button" key={object.id}
               onClick={() => { setSettingsOpen(false); onOpenAsset(object); }}>{object.label ?? "Open board"}</button>)}</div>}
           </div>}
+          {(media.errors.length > 0 || failed || !mediaSupported || fullscreenError) && <div className="meeting-media-errors" role="alert">
+            {media.errors.map((error) => <p key={error}>{error}</p>)}
+            {fullscreenError && <p>{fullscreenError}</p>}
+            {!mediaSupported && <p>Audio and video need a browser with WebRTC support.</p>}
+            {failed && <p>Media connection interrupted. <button onClick={() => connection.retry()}>Retry media</button></p>}
+          </div>}
+          </div>
           <CallVideoStage tiles={tiles} expanded={!small} />
           {!small && session.participants.length === 1 && screens.length === 0 && eligibleInvitees.length > 0 && <button type="button" className="meeting-invite-prompt" onClick={() => setSettingsOpen(true)}><Users size={18} />Invite someone</button>}
         </div>

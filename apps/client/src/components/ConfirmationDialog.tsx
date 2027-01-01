@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { MessageSlot } from "./MessageSlot";
 import "../confirmation-dialog.css";
 
 interface ConfirmationDialogProps {
@@ -86,8 +87,8 @@ export function ConfirmationDialog({
       {children}
       <h2 id={titleId}>{title}</h2>
       {description && <p id={descriptionId}>{description}</p>}
-      {error && <p className="confirmation-dialog-error" role="alert">{error}</p>}
       <div className="confirmation-dialog-actions">
+        <MessageSlot className="confirmation-dialog-error" lines={2}>{error}</MessageSlot>
         <button ref={cancelRef} type="button" className="secondary-button" disabled={pending} onClick={onCancel}>{cancelLabel}</button>
         <button ref={confirmRef} type="button" className="primary-button" disabled={pending} onClick={onConfirm}>{confirmLabel}</button>
       </div>

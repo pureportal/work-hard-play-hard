@@ -3,6 +3,8 @@ import { Check, Coins, Flame, Gift, Sparkles, X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../../hooks/useModalFocus";
+import { MessageSlot } from "../MessageSlot";
+import { StableLabel } from "../StableLabel";
 import "./daily-bonus.css";
 
 interface DailyBonusDialogProps {
@@ -54,7 +56,7 @@ export function DailyBonusDialog({ reward, pending, online, error, onClaim, onCl
       <h2 id={titleId}>Daily bonus</h2>
       <div className="daily-bonus-reward" role="status" aria-live="polite">
         <strong>+{amount}<span>coins</span></strong>
-        {!reward.claimable && <span>In your pocket!</span>}
+        <span>{!reward.claimable && "In your pocket!"}</span>
       </div>
       <div className="daily-bonus-streak"><Flame size={18} aria-hidden="true" />{reward.streak > 0 ? `${reward.streak}-day streak` : "Start your streak"}</div>
       <ol className="daily-bonus-days" aria-label="Daily rewards">
@@ -69,12 +71,11 @@ export function DailyBonusDialog({ reward, pending, online, error, onClaim, onCl
           </li>;
         })}
       </ol>
-      {error && <p className="daily-bonus-error" role="alert">{error}</p>}
-      {!online && <p className="daily-bonus-error" role="status">Reconnect to collect your bonus.</p>}
+      <MessageSlot className="daily-bonus-error" lines={2}>{online ? error : "Reconnect to collect your bonus."}</MessageSlot>
       {reward.claimable ? <button type="button" className="daily-bonus-claim" disabled={pending || !online} onClick={onClaim}>
-        <Coins size={20} aria-hidden="true" />{pending ? "Collecting…" : `Claim ${amount} coins`}
+        <Coins size={20} aria-hidden="true" /><StableLabel options={["Collecting…", `Claim ${amount} coins`]}>{pending ? "Collecting…" : `Claim ${amount} coins`}</StableLabel>
       </button> : <button type="button" className="daily-bonus-claim" onClick={onClose}><Check size={20} aria-hidden="true" />Let’s play</button>}
-      {!reward.claimable && <p className="daily-bonus-next">Next bonus: {new Date(reward.nextClaimAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</p>}
+      <p className="daily-bonus-next">{!reward.claimable && `Next bonus: ${new Date(reward.nextClaimAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}`}</p>
     </div>
   </dialog>, document.body);
 }

@@ -1,6 +1,7 @@
 .meeting-overlay { grid-template-columns: minmax(0, 1fr); }
 
 .meeting-stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -20,9 +21,13 @@
 .meeting-chat .message-list-shell { flex: 1; min-height: 0; }
 .meeting-chat .meeting-message-list { height: 100%; overflow-y: auto; }
 
+.call-stage-overlay { position: absolute; z-index: 4; inset: 0 0 auto; max-height: 100%; overflow-y: auto; }
 .meeting-media-errors { padding: 8px 16px; color: #fff; background: #653d35; font-size: 12px; }
 .meeting-media-errors p { margin: 4px 0; }
 .meeting-media-errors button { color: inherit; background: transparent; border: 0; text-decoration: underline; }
+.proximity-call-stage { position: relative; }
+.proximity-call .meeting-media-errors { border-radius: 8px; }
+.proximity-call .meeting-media-errors button { min-width: 0; min-height: 0; background: transparent; }
 
 .meeting-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; color: #f4f2f7; background: #22222d; font-size: 12px; }
 .meeting-settings label { display: grid; gap: 5px; min-width: 0; }
@@ -228,6 +233,8 @@
 .proximity-call.proximity-call-expanded:fullscreen { border: 0; border-radius: 0; }
 .proximity-call-expanded > header { flex: 0 0 auto; min-height: 64px; margin: 0; padding: 12px 18px; background: #22222d; }
 .proximity-call-expanded > header strong { font-size: 16px; }
+.proximity-call-expanded .proximity-call-stage { display: flex; flex: 1; min-height: 0; }
+.proximity-call-expanded .meeting-media-errors { border-radius: 0; }
 .proximity-call-expanded .proximity-call-videos { flex: 1; min-height: 0; max-height: none; overflow: hidden; }
 .proximity-call-expanded .video-grid { max-height: none; padding: clamp(10px, 1.4vw, 20px); }
 .proximity-call-expanded .video-tile { min-height: 0; }

@@ -17,7 +17,7 @@
 .arcade-score-strip { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; width: 100%; }
 .arcade-score-strip > div { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); font-size: 13px; }
 .arcade-score-strip > div.is-you { border-color: var(--arcade-accent); }
-.arcade-score-strip strong { color: color-mix(in srgb, var(--arcade-accent) 62%, var(--ink)); font-variant-numeric: tabular-nums; }
+.arcade-score-strip strong { min-width: calc(3ch + 1px); color: color-mix(in srgb, var(--arcade-accent) 62%, var(--ink)); font-variant-numeric: tabular-nums; text-align: end; }
 .arcade-score-strip small { font-size: 11px; color: var(--muted); }
 .arcade-player-dot { width: 9px; height: 9px; border-radius: 50%; }
 
@@ -44,10 +44,14 @@ button.arcade-cell:focus-visible { outline: 2px solid #fff; outline-offset: -3px
 .arcade-cell.game-memory-sprint { border-radius: 12px; color: #202840; background: linear-gradient(145deg, color-mix(in srgb, var(--arcade-accent) 78%, white), var(--arcade-accent)); font-size: 23px; box-shadow: inset 0 -5px 0 #12162c45; }
 .arcade-cell.game-memory-sprint:disabled { opacity: .7; }
 .arcade-cell.game-memory-sprint.is-previewed:disabled { opacity: 1; background: #fff4c7; color: #604b31; box-shadow: 0 0 0 4px #fff7, 0 0 24px var(--arcade-accent); transform: scale(1.04); }
-.arcade-sequence { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; min-height: 34px; font-weight: 700; }
+.arcade-footer { display: grid; align-items: center; justify-items: center; justify-self: stretch; min-height: 44px; }
+.arcade-footer > * { grid-area: 1 / 1; }
+.arcade-footer:has(> .arcade-result) > :not(.arcade-result) { visibility: hidden; }
+.arcade-footer > span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.arcade-sequence { font-weight: 700; font-variant-numeric: tabular-nums; }
 .arcade-station { display: flex; align-items: center; gap: 10px; width: min(100%, 560px); font-size: 13px; font-weight: 700; }
 .arcade-station progress { flex: 1; height: 10px; accent-color: var(--arcade-accent); }
-.arcade-station strong { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.arcade-station strong { min-width: calc(2ch + 1px); text-align: right; font-variant-numeric: tabular-nums; }
 .arcade-controls { display: flex; align-items: center; gap: 22px; }
 .arcade-dpad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 44px); gap: 3px; }
 .arcade-dpad button, .arcade-action { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); font-size: 23px; font-weight: 800; touch-action: none; user-select: none; }
@@ -58,10 +62,11 @@ button.arcade-cell:focus-visible { outline: 2px solid #fff; outline-offset: -3px
 .arcade-dpad button:nth-child(3) { grid-column: 2; grid-row: 2; }
 .arcade-dpad button:nth-child(4) { grid-column: 3; grid-row: 2; }
 .arcade-action { min-width: 80px; height: 48px; padding: 8px; background: var(--arcade-accent); color: #202840; font-size: 15px; }
-.arcade-result { font-size: 22px; font-weight: 800; color: color-mix(in srgb, var(--arcade-accent) 62%, var(--ink)); }
+.arcade-result { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 18px; width: 0; min-width: 100%; }
+.arcade-result > strong { min-width: 0; font-size: 22px; font-weight: 800; color: color-mix(in srgb, var(--arcade-accent) 62%, var(--ink)); overflow-wrap: anywhere; }
 
 .arcade-sketch { display: grid; justify-items: center; gap: 10px; width: min(100%, 520px); }
-.arcade-sketch-status { min-height: 25px; font-weight: 750; color: color-mix(in srgb, var(--arcade-accent) 62%, var(--ink)); }
+.arcade-sketch-status { justify-self: stretch; min-height: 25px; font-weight: 750; text-align: center; color: color-mix(in srgb, var(--arcade-accent) 62%, var(--ink)); }
 .arcade-sketch-canvas { width: min(100%, 420px); aspect-ratio: 1; border: 5px solid color-mix(in srgb, var(--arcade-accent) 40%, #47516a); border-radius: 13px; background: #fffdf7; touch-action: none; cursor: crosshair; }
 .arcade-palette { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(4px, 1vw, 9px); }
 .arcade-palette button { width: 44px; height: 44px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #8f8b9a; }
@@ -72,7 +77,6 @@ button.arcade-cell:focus-visible { outline: 2px solid #fff; outline-offset: -3px
 .arcade-sketch-message { min-height: 20px; font-size: 12px; }
 .arcade-golf { display: grid; justify-items: center; gap: 9px; width: 100%; }
 .arcade-golf svg { width: min(100%, 600px); aspect-ratio: 4 / 3; max-height: 56vh; border: 7px solid #896c51; border-radius: 18px; cursor: crosshair; touch-action: none; box-shadow: 0 16px 30px #1b312a40; }
-.arcade-golf span { font-size: 13px; color: var(--muted); }
 
 @media (max-width: 540px) { .arcade-new-content { padding: 12px; gap: 10px; } .arcade-tile-board { padding: 5px; border-width: 4px; gap: 1px; } .arcade-score-strip > div { padding: 5px 7px; font-size: 11px; } }
 
@@ -83,10 +87,9 @@ button.arcade-cell:focus-visible { outline: 2px solid #fff; outline-offset: -3px
   .arcade-new-content:has(.arcade-controls) { grid-template-columns: minmax(0, 1fr) auto; }
   .arcade-new-content:has(.arcade-controls) .arcade-score-strip { grid-column: 1 / -1; }
   .arcade-new-content:has(.arcade-controls) .arcade-tile-board { width: min(100%, var(--board-landscape-width)); }
-  .arcade-new-content:has(.arcade-controls) .arcade-controls { grid-column: 2; grid-row: 2; }
-  .arcade-sketch { grid-template-columns: minmax(0, 1fr) auto; }
+  .arcade-new-content:has(.arcade-controls) .arcade-footer { grid-column: 2; grid-row: 2; }
+  .arcade-sketch { grid-template-columns: minmax(0, 1fr) min(310px, 38vw); }
   .arcade-sketch-status { grid-column: 1 / -1; }
   .arcade-sketch-canvas { grid-column: 1; grid-row: 2; width: min(100%, calc(100dvh - 160px)); }
-  .arcade-palette, .arcade-guess { grid-column: 2; grid-row: 2; align-self: center; }
-  .arcade-guess { width: min(230px, 38vw); }
+  .arcade-sketch .arcade-footer { grid-column: 2; grid-row: 2; align-self: center; }
 }

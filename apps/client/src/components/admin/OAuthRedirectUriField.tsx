@@ -1,4 +1,6 @@
 import { useId, useState } from "react";
+import { MessageSlot } from "../MessageSlot";
+import { StableLabel } from "../StableLabel";
 
 export function OAuthRedirectUriField({ provider, value, recommendedUri, required, onChange }: {
   provider: "github" | "spotify"; value: string; recommendedUri: string | null; required: boolean; onChange: (value: string) => void;
@@ -15,16 +17,18 @@ export function OAuthRedirectUriField({ provider, value, recommendedUri, require
         setCopyFailed(false); setCopiedUri(undefined);
         try { await navigator.clipboard.writeText(value.trim()); setCopiedUri(value.trim()); }
         catch { setCopyFailed(true); }
-      }}>{copiedUri === value.trim() ? "Copied" : "Copy URI"}</button>
+      }}><StableLabel options={["Copy URI", "Copied"]}>{copiedUri === value.trim() ? "Copied" : "Copy URI"}</StableLabel></button>
     </div>
-    <p id={`${id}-help`}>{provider === "github" ? "Use this exact URI as the Callback URL in GitHub." : "Add this exact URI to Redirect URIs in Spotify."}</p>
-    {recommendedUri && value.trim() !== recommendedUri && <div className="admin-redirect-recommendation">
-      <p>Recommended: <code>{recommendedUri}</code></p>
+    <div className="message-stack">
+      <p id={`${id}-help`}>{provider === "github" ? "Use this exact URI as the Callback URL in GitHub." : "Add this exact URI to Redirect URIs in Spotify."}</p>
+      <MessageSlot className="settings-error">{copyFailed && "Could not copy. Select the URI and copy it manually."}</MessageSlot>
+    </div>
+    {recommendedUri && <div className={`admin-redirect-recommendation${value.trim() === recommendedUri ? " is-applied" : ""}`}>
+      <p title={recommendedUri}>Recommended: <code>{recommendedUri}</code></p>
       <button type="button" className="secondary-button" onClick={() => {
         setCopyFailed(false); setCopiedUri(undefined); onChange(recommendedUri);
       }}>Use recommended URI</button>
     </div>}
     {!recommendedUri && <p>Open the server using HTTPS, or a loopback IP such as 127.0.0.1 for local setup, to get a recommended URI.</p>}
-    {copyFailed && <p role="alert">Could not copy. Select the URI and copy it manually.</p>}
   </div>;
 }

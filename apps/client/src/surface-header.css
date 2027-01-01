@@ -40,6 +40,24 @@
   min-width: 0;
 }
 
+.surface-header:has(.surface-header-error) .surface-header-title {
+  flex: none;
+}
+
+.surface-header:has(.surface-header-error) .surface-header-actions {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.surface-header-error {
+  max-block-size: 40px;
+  overflow-y: auto;
+  color: color-mix(in srgb, var(--danger) 70%, var(--ink));
+  font-size: 12px;
+  line-height: 1.1;
+  text-align: end;
+}
+
 .surface-header .icon-button {
   flex: 0 0 auto;
   width: 40px;
